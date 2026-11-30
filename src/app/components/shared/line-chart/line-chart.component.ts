@@ -117,6 +117,40 @@ const STRIP_GAP_PX = 5;
 const STRIP_HEIGHT_PX = 8;
 const AXIS_LABEL_MARGIN_PX = 8;
 
+/** The time axis' labels at least this far apart (px): a month in a side panel's chart a label a week, not one every four days. */
+const TIME_LABEL_GAP_PX = 60;
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+/** The steps between the time axis' labels, the shortest that keeps them {@link TIME_LABEL_GAP_PX} apart. */
+const TIME_LABEL_STEPS_MS = [15, 30, 60, 120, 180, 240, 360, 720].map((m) => m * MINUTE_MS).concat([1, 2, 7, 14, 28].map((d) => d * DAY_MS));
+
+/**
+ * The time axis' labels for a window of `spanMs` over a plot `plotPx` wide: ECharts ticks it finely (every quarter-hour, hour or
+ * day — `splitNumber`) and `shown` keeps the ticks on a step the width allows, in local time — on the hour's multiples (6 AM,
+ * 12 PM), on alternate days, or on Mondays a week or more apart — so they never crowd and don't move as the window does.
+ */
+export function timeAxisLabels(spanMs: number, plotPx: number): { splitNumber: number; shown: (ts: number) => boolean } | null {
+  if (!(spanMs > 0) || !(plotPx > 0)) {
+    return null;
+  }
+  const unit = spanMs <= 12 * HOUR_MS ? 15 * MINUTE_MS : spanMs <= 4 * DAY_MS ? HOUR_MS : DAY_MS;
+  const step = TIME_LABEL_STEPS_MS.find((s) => s >= unit && (s * plotPx) / spanMs >= TIME_LABEL_GAP_PX) ?? TIME_LABEL_STEPS_MS[TIME_LABEL_STEPS_MS.length - 1];
+  const shown = (ts: number) => {
+    const d = new Date(ts);
+    if (step < DAY_MS) {
+      return (d.getHours() * 60 + d.getMinutes()) % (step / MINUTE_MS) === 0 && d.getSeconds() === 0;
+    }
+    if (d.getHours() || d.getMinutes() || d.getSeconds()) {
+      return false;
+    }
+    // Its local day's number (1970-01-01, a Thursday, is 0): a week or more apart from a Monday (4).
+    const day = Math.floor((ts - d.getTimezoneOffset() * MINUTE_MS) / DAY_MS);
+    return (day - (step >= 7 * DAY_MS ? 4 : 0)) % (step / DAY_MS) === 0;
+  };
+  return { splitNumber: Math.ceil(spanMs / unit), shown };
+}
+
 /**
  * Reusable multi-series line chart with visible axes, a bottom legend and a
  * themed tooltip, rendered with the bundled Apache ECharts (SVG renderer).
@@ -714,6 +748,12 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
       });
     }
 
+    // The time labels spaced for the plot's width (the window's span, or the lines' when it isn't given).
+    const times = plotted.flatMap((p) => (p.points.length ? [p.points[0][0], p.points[p.points.length - 1][0]] : []));
+    const spanFrom = this.xMin ?? (times.length ? Math.min(...times) : NaN);
+    const spanTo = this.xMax ?? (times.length ? Math.max(...times) : NaN);
+    const timeLabels = timeAxisLabels(spanTo - spanFrom, el.clientWidth - PLOT_INSET_PX);
+
     this.chart.setOption(
       {
         // Animation settings copied from ThingsBoard's time-series chart
@@ -771,14 +811,18 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
           // when the data doesn't fill it; otherwise ECharts fits to the data.
           min: this.xMin ?? "dataMin",
           max: this.xMax ?? "dataMax",
+          splitNumber: timeLabels?.splitNumber,
           axisLabel: {
             color: axisText,
             fontSize: 11,
             hideOverlap: true,
             // A state bar under the plot: the labels under it.
             margin: AXIS_LABEL_MARGIN_PX + (this.strip ? STRIP_GAP_PX + STRIP_HEIGHT_PX : 0),
-            // 12-hour clock ("2 PM", "2:30 PM"); midnight ticks show the date.
+            // 12-hour clock ("2 PM", "2:30 PM"); midnight ticks show the date. Only the ticks the plot's width has room for.
             formatter: (v: number) => {
+              if (timeLabels && !timeLabels.shown(v)) {
+                return "";
+              }
               const d = new Date(v);
               return d.getHours() === 0 && d.getMinutes() === 0 ? formatShortDate(d) : formatClockTime(d, true);
             },

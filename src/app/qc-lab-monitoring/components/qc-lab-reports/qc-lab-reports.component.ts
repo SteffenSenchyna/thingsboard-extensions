@@ -34,8 +34,8 @@ import { QcReport } from "./qc-lab-reports.models";
  * the time out of range, the longest excursion, the devices always in range, the devices reporting and the devices without a
  * range), its cards (out of range by device, excursions by device, out of range now) and, with ambience sensors in it, theirs (their
  * time in range, temperature and humidity), then its charts — the hours out of range a day (too cold, too warm — too dry, too wet
- * with a humidity; a plain stacked bar chart) beside this period against the last, and the temperature channels' highest,
- * average and lowest readings an hour with their limits — then its folded sections: its days (hours), its devices and its
+ * with a humidity; a plain stacked bar chart) beside this period against the last, and the tank probes' temperature channels'
+ * highest, average and lowest readings an hour with their limits (never an ambience sensor's) — then its folded sections: its days (hours), its devices and its
  * excursions. The dashboard builds the report ({@link buildQcReport}).
  */
 @Component({

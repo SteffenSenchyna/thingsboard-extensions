@@ -544,8 +544,9 @@ export interface QcReport {
   /** Hours out of range a slot (an hour of a day's window, else a day): too cold, too warm — too dry, too wet with a humidity in the
    *  report — a plain stacked bar chart. */
   outOfRange: { categories: string[]; titles: string[]; series: BarChartSeries[] };
-  /** The temperature channels' readings an hour (a day past {@link QC_HOURLY_MAX_DAYS}): their highest, average and lowest, the limits most of them use. */
-  temperature: { series: LineChartSeries[]; thresholds: LineChartThreshold[]; xMin: number; xMax: number };
+  /** The tank probes' temperature channels an hour (a day past {@link QC_HOURLY_MAX_DAYS}) — never an ambience sensor's: their highest,
+   *  average and lowest readings, the limits most of them use; `shown` while the report has a probe. */
+  temperature: { shown: boolean; series: LineChartSeries[]; thresholds: LineChartThreshold[]; xMin: number; xMax: number };
   details: { slots: Record<string, unknown>[]; devices: Record<string, unknown>[]; excursions: Record<string, unknown>[] };
 }
 
@@ -885,9 +886,10 @@ export function buildQcReport(input: QcReportInput): QcReport {
     series: shownWays.map((w) => ({ name: OUT_WAYS[w].label, color: OUT_WAYS[w].color, data: slotFigures.map((f) => hours(f.ways[w])) })),
   };
 
-  // The temperature channels an hour (a day past QC_HOURLY_MAX_DAYS): their highest, average and lowest readings; their limits.
+  // The tank probes' temperature channels an hour (a day past QC_HOURLY_MAX_DAYS) — never an ambience sensor's (a room, not a
+  // tank): their highest, average and lowest readings; their limits. The Days section's lowest and highest are theirs too.
   const bucket = days <= QC_HOURLY_MAX_DAYS ? HOUR_MS : DAY_MS;
-  const temps = rows.filter((r) => r.c.quantity === "temperature");
+  const temps = rows.filter((r) => r.c.quantity === "temperature" && !r.c.ambience);
   // Each bucket: its readings' highest, sum and count, lowest — from the channels' hours (stored) or readings.
   const buckets = new Map<number, HourStats>();
   temps.forEach((r) =>
@@ -915,12 +917,13 @@ export function buildQcReport(input: QcReportInput): QcReport {
   };
   const limit = "var(--c-bg-major-normal)";
   const temperature = {
+    shown: temps.length > 0,
     series: [
       { name: "Highest", color: "var(--c-chart-2)", data: line((h) => h.max) },
       { name: "Average", color: "var(--c-chart-1)", data: line((h) => h.sum / h.n) },
       { name: "Lowest", color: "var(--c-chart-3)", data: line((h) => h.min) },
     ],
-    // The range's lower and upper limits, each the one most temperature channels use.
+    // The range's lower and upper limits, each the one most of the probes' channels use.
     thresholds: [...usual(temps.map((r) => r.c.range?.low)), ...usual(temps.map((r) => r.c.range?.high))].map((v) => ({ value: v, color: limit, label: `${num1(v)} °C` })),
     xMin: start,
     xMax: toNow ? now : end,

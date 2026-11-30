@@ -113,7 +113,13 @@ over a window as one thin bar (in a table cell): `tb-run-strip`; a bar
 chart's slots with no data at all
 (`tb-bar-chart [gaps]`: a striped grey bar the plot's height, "No data" — never a zero), the slot hovered
 (`(categoryHover)` — the Fuel Reports page's strip reads for it), its
-ticks compact from a thousand ("1.2k"); an alarm's limit a threshold
+ticks compact from a thousand ("1.2k"); a line chart's time labels
+spaced for its width, at least 60px apart (`timeAxisLabels`: ECharts
+ticks the window finely, and only the ticks on a step the plot has room
+for are labelled — the hour's multiples, alternate days, or Mondays a
+week or more apart, in local time, so they don't move as the window does;
+a month in a side panel a label a week — the user's pick, 30 November
+2026); an alarm's limit a threshold
 line (`tb-line-chart [thresholds]`, `MetricChartSection.thresholds`: a
 dashed line in the Major orange, `LINE_CHART_THRESHOLD_COLOR`, captioned
 with its value — a threshold alarm's limits while it's on, by its

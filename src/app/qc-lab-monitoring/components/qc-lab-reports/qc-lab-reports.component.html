@@ -41,8 +41,9 @@
   </tb-collapsible-card>
 </div>
 
-<!-- The temperature channels' readings an hour: their highest, average and lowest — the lower and upper limits most of them use. -->
-<tb-collapsible-card title="Temperature" [collapsible]="false" info="Highest, average and lowest temperature readings">
+<!-- The tank probes' temperature readings an hour (never an ambience sensor's): their highest, average and lowest — the lower and upper
+     limits most of them use; none with no probe in the report. -->
+<tb-collapsible-card *ngIf="report.temperature.shown" title="Temperature" [collapsible]="false" info="Tank probes' highest, average and lowest readings">
   <tb-line-chart [series]="report.temperature.series" unit="°C" [thresholds]="report.temperature.thresholds" [xMin]="report.temperature.xMin"
                  [xMax]="report.temperature.xMax" [yDecimals]="1" height="260px" [dark]="dark" [animated]="false" [loading]="wireframe"></tb-line-chart>
 </tb-collapsible-card>

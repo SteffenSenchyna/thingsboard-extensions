@@ -45,8 +45,9 @@ and the one before, the last three states before them and its hours
 over the window — three light reads a device, 24 at a time
 (`readStoredWindow`, `storedChannelStats`: the raw rules' figures,
 checked window for window on 60 days of every device's readings); a
-window from before the stored history (`QC_STORED_SINCE`, 2025-04-10)
-its raw readings (`channelStats`). A reading from before the window
+window from before the stored history (`QC_STORED_SINCE`, 2026-07-01 —
+before it the probes reported every minute, ~21 million readings to
+rebuild) its raw readings (`channelStats`). A reading from before the window
 holds into it (the raw path showed only the window's readings: time in
 range within 0.1 point). "QC out of range" keeps each device's
 `qcOutOfRange` (its latest states, a server attribute) and "QC devices
@@ -77,9 +78,12 @@ once — its channel out the longest — how long and the reading, the
 longest first; a past window's "Out of range at the end") — no Ranges
 card, no Time in range by site card (the user's picks); Hours out of
 range a slot (too cold / too warm, a plain stacked bar chart) beside
-This period vs last; the temperature channels' Highest / Average /
-Lowest an hour, the lower and upper limits drawn — each the one most of
-them use (one tank at 23–25 °C never hides the others' 21 °C); Days,
-Devices (a row a device, never a channel's) and Excursions folded. A
+This period vs last; the tank probes' temperature channels' Highest /
+Average / Lowest an hour — never an ambience sensor's, a room's, not a
+tank's (the user's pick, 29 November 2026; the card hidden with no probe
+in the report) — the lower and upper limits drawn, each the one most of
+them use (one tank at 23–25 °C never hides the others' 21 °C); Days (its
+lowest and highest the probes' too), Devices (a row a device, never a
+channel's — an ambience sensor's its own) and Excursions folded. A
 channel set to "None" counts when it sent readings (a row without the
 attribute says "None").

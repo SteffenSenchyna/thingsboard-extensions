@@ -117,11 +117,12 @@ import { TimeMachinePickerComponent } from "../../../components/shared/time-mach
 const TIME_MACHINE_SETTINGS = "qcLab";
 
 /**
- * The "QC compliance" calculated fields' stored history reaches back to here (2025-04-10, Edmonton midnight: their rebuild's
- * start, before the first QC device): a window (and the one before it) from here on is read from what they store — each device's
- * states, its out of range readings kept and its hours, three light reads — an older one from the raw readings.
+ * The "QC compliance" calculated fields' stored history reaches back to here (2026-07-01, Edmonton midnight: their rebuild's
+ * start — before it the probes reported every minute, ~21 million readings, days of the server's time to rebuild): a window (and
+ * the one before it) from here on is read from what they store — each device's states, its out of range readings kept and its
+ * hours, three light reads — an older one from the raw readings.
  */
-const QC_STORED_SINCE = Date.UTC(2025, 3, 10, 6);
+const QC_STORED_SINCE = Date.UTC(2026, 6, 1, 6);
 /** The Reports page's reads of what's stored at once (each a few kilobytes). */
 const REPORT_STORED_READS_AT_ONCE = 24;
 
