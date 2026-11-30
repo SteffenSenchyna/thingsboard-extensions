@@ -79,12 +79,14 @@ import { AsphaltReportsComponent } from "../../components/asphalt-reports/asphal
 import {
   AsphaltReport,
   ReportTank,
+  bucketStoredAverages,
   buildAsphaltReport,
   fullTonnesOf,
   inventoryInterval,
   movementWindows,
   previousInventoryWindow,
   refineMovement,
+  storedAverageKey,
 } from "../../components/asphalt-reports/asphalt-reports.models";
 import { ASPHALT_SETTINGS_SECTIONS, AsphaltSettingsComponent } from "../../components/asphalt-settings/asphalt-settings.component";
 import { TankFormComponent } from "../../components/tank-form/tank-form.component";
@@ -115,9 +117,6 @@ const PRODUCT_SWATCHES = ["var(--c-chart-1)", "var(--c-chart-2)", "var(--c-chart
 type DashboardPage = "devices" | "reports" | "settings";
 /** Tanks or Burners: the Devices page's tables; Reports: the inventory over a window; Settings: its sections. */
 type DashboardView = "tanks" | "burners" | "reports" | "settings";
-
-/** ThingsBoard refuses an aggregated read of more than 700 intervals: a longer window is read in parts of this many. */
-const TS_MAX_INTERVALS = 690;
 
 /** Its pages — its own rail's (with Settings after them), and nested in Home, Asphalt's menu in Home's rail (as Fuel's). */
 const ASPHALT_PAGES: NavRailItem[] = [
@@ -1605,28 +1604,19 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
   }
 
   /**
-   * A tank's tonnage over [start, end], averaged a bucket of `interval` with ThingsBoard's own AVG — a point a bucket (none where it
-   * didn't report; none at all when the read fails). Past ThingsBoard's intervals a read: in parts, each a whole number of intervals.
+   * A tank's tonnage over [start, end], averaged a bucket of `interval`: its stored averages of that length ({@link storedAverageKey}),
+   * read as they're stored — one query, however long the window — each at its bucket's middle ({@link bucketStoredAverages}); none
+   * where it didn't report, none at all when the read fails.
    */
   private readTonnage(deviceId: string, start: number, end: number, interval: number): Observable<TrendPoint[]> {
-    const span = TS_MAX_INTERVALS * interval;
-    if (end - start > span) {
-      const parts: Observable<TrendPoint[]>[] = [];
-      for (let from = start; from < end; from += span) {
-        parts.push(this.readTonnage(deviceId, from, Math.min(end, from + span), interval));
-      }
-      return forkJoin(parts).pipe(map((lists) => lists.flat()));
-    }
-    const key = this.settings.tonnageKey;
+    const key = storedAverageKey(this.settings.tonnageKey, interval);
     const id = { entityType: EntityType.DEVICE, id: deviceId };
+    // Every bucket the window could hold, and one either side.
+    const limit = Math.ceil((end - start) / interval) + 4;
     return this.ctx.attributeService
-      .getEntityTimeseries(id, [key], start, end, Math.ceil((end - start) / interval) + 2, AggregationType.AVG, interval, undefined, undefined, QUIET_REQUEST)
+      .getEntityTimeseries(id, [key], start - interval, end, limit, AggregationType.NONE, undefined, undefined, undefined, QUIET_REQUEST)
       .pipe(
-        map((data: any) =>
-          ((data?.[key] ?? []) as { ts: number; value: unknown }[])
-            .map((pt) => ({ ts: Number(pt.ts), value: Number(pt.value) }))
-            .filter((pt) => Number.isFinite(pt.ts) && Number.isFinite(pt.value))
-        ),
+        map((data: any) => bucketStoredAverages(data?.[key], start, end, interval)),
         catchError(() => of([] as TrendPoint[]))
       );
   }

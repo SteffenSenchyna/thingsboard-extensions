@@ -331,6 +331,40 @@
   height: 100%;
 }
 
+// A spread (an ambience sensor's readings), on a scale the card's rows share: its lowest to highest filled, its average a dot
+// ringed in the card's surface, the range it should keep to a faint green band behind.
+.sc-spread {
+  position: relative;
+  overflow: visible;
+}
+
+.sc-spread-band,
+.sc-spread-fill {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 2px;
+}
+
+.sc-spread-band {
+  background: color-mix(in srgb, var(--c-bg-success-normal) 45%, transparent);
+}
+
+.sc-spread-fill {
+  background: var(--c-chart-1);
+}
+
+.sc-spread-mark {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c-chart-1);
+  box-shadow: 0 0 0 2px var(--c-bg-neutral-extralight);
+  translate: -50% -50%;
+}
+
 // Value tones (a row's icon takes its tone too): the shared status scale — the
 // same colours as the pills and a table's count marks — or the brand's.
 .sc-tone--brand {

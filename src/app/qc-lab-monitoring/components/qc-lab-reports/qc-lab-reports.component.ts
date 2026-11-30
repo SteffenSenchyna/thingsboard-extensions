@@ -63,6 +63,8 @@ export class QcLabReportsComponent {
   @Input() dark = false;
   /** Its cards' and charts' wireframes — the window's readings are being read. */
   @Input() wireframe = false;
+  /** The window before's readings are being read (after the window's): the figures strip and This period vs last wireframed alone. */
+  @Input() previousWireframe = false;
 
   get outOfRangeTitle(): string {
     return this.dayWindow ? "Hours out of range per hour" : "Hours out of range per day";

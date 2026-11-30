@@ -65,6 +65,56 @@ export function inventoryInterval(days: number): number {
   return days <= INVENTORY_HOURLY_MAX_DAYS ? 60 * MINUTE : DAY_MS;
 }
 
+/**
+ * The stored averages a bucket length reads: the AsphaltTank profile's "Tonnage … averages" (ENTITY_AGGREGATION calculated
+ * fields, Edmonton time — `<tonnage key>Avg10m`, `Avg30m`, `AvgHr`, `AvgDay`), one for each of {@link inventoryInterval}'s lengths.
+ * Never ThingsBoard's own AVG over the window: it runs a database query a bucket, and the page's reads at once — a month's six tanks,
+ * twice — took 83 s, most of them failing at its 30 s timeout (29 November 2026).
+ */
+export function storedAverageKey(tonnageKey: string, interval: number): string {
+  if (interval <= 10 * MINUTE) {
+    return `${tonnageKey}Avg10m`;
+  }
+  if (interval <= 30 * MINUTE) {
+    return `${tonnageKey}Avg30m`;
+  }
+  return interval <= 60 * MINUTE ? `${tonnageKey}AvgHr` : `${tonnageKey}AvgDay`;
+}
+
+/** A stored point as ThingsBoard returns it. */
+export interface StoredPoint {
+  ts: number | string;
+  value: unknown;
+}
+
+/**
+ * Stored averages — each at its interval's start, one a bucket of `interval` — as the page's buckets from `start`: each placed at
+ * its bucket's middle (a last, shorter one at the middle of what it covers), as ThingsBoard's AVG placed them. A stored interval
+ * goes to the bucket starting nearest it (a day's midnight an hour off the window's grid across a clock change); two in one
+ * bucket, their mean.
+ */
+export function bucketStoredAverages(points: StoredPoint[] | undefined, start: number, end: number, interval: number): TrendPoint[] {
+  const buckets = new Map<number, { sum: number; count: number }>();
+  for (const pt of points ?? []) {
+    const ts = Number(pt.ts);
+    const value = Number(pt.value);
+    if (!Number.isFinite(ts) || !Number.isFinite(value)) {
+      continue;
+    }
+    const from = start + Math.round((ts - start) / interval) * interval;
+    if (from < start || from >= end) {
+      continue;
+    }
+    const bucket = buckets.get(from) ?? { sum: 0, count: 0 };
+    bucket.sum += value;
+    bucket.count += 1;
+    buckets.set(from, bucket);
+  }
+  return [...buckets.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([from, b]) => ({ ts: from + Math.floor((Math.min(from + interval, end) - from) / 2), value: b.sum / b.count }));
+}
+
 /** A tank's dead band (t): {@link MOVE_BAND_SHARE} of its full tonnage, at least {@link MOVE_MIN_TONNES}. */
 export function moveBand(fullTonnes: number | null): number {
   return Math.max(MOVE_MIN_TONNES, (fullTonnes ?? 0) * MOVE_BAND_SHARE);

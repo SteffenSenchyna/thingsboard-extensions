@@ -22,53 +22,53 @@
 // The page frame every dashboard shares (styles/_dashboard.scss): the host
 // (font, light tokens, themed scrollbars), the root (icon rail | main column,
 // dark tokens under `.dark`) and the main column with its 16px frame.
-@include dashboard.tb-dashboard-frame(".ad-dashboard", ".ad-main");
+@include dashboard.tb-dashboard-frame(".asph-dashboard", ".asph-main");
 
 /* ---- Sidebar ------------------------------------------------------------ */
 
-.ad-sidebar {
+.asph-sidebar {
   @include dashboard.tb-dashboard-sidebar;
 }
 
 // Its filters (or the Settings sections), scrolling under the tab group (the nested app's views).
-.ad-filters {
+.asph-filters {
   @include dashboard.tb-dashboard-filters;
 }
 
 /* ---- Views -------------------------------------------------------------- */
 
 // The active view's table (tb-data-table fillHeight) fills the main area.
-.ad-view {
+.asph-view {
   @include dashboard.tb-dashboard-view;
 }
 
 // A phone: Tanks | Burners atop the page, its own height.
-.ad-phone-views {
+.asph-phone-views {
   flex: 0 0 auto;
 }
 
 /* ---- Cells -------------------------------------------------------------- */
 
-.ad-strong {
+.asph-strong {
   font-weight: 500;
 }
 
-.ad-muted {
+.asph-muted {
   color: var(--c-text-neutral-semilight);
 }
 
-.ad-nowrap {
+.asph-nowrap {
   white-space: nowrap;
 }
 
-.ad-alarm-value {
+.asph-alarm-value {
   color: status.$error;
   font-weight: 500;
 }
 
 // The level: "62% (1.24 m)" beside a bar of the percentage, in the first chart
 // colour; red while the level is in alarm.
-.ad-level {
+.asph-level {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -78,11 +78,11 @@
   white-space: nowrap;
 }
 
-.ad-level-text {
+.asph-level-text {
   min-width: 96px;
 }
 
-.ad-bar {
+.asph-bar {
   flex: 0 0 72px;
   height: 8px;
   border-radius: 4px;
@@ -90,26 +90,26 @@
   overflow: hidden;
 }
 
-.ad-bar-fill {
+.asph-bar-fill {
   display: block;
   height: 100%;
   border-radius: 4px;
   background: var(--c-chart-1);
 }
 
-.ad-level-alarm {
-  .ad-level-text {
+.asph-level-alarm {
+  .asph-level-text {
     color: status.$error;
     font-weight: 500;
   }
 
-  .ad-bar-fill {
+  .asph-bar-fill {
     background: status.$error;
   }
 }
 
 /* ---- Tank panel ----------------------------------------------------------- */
 
-.ad-insights {
+.asph-insights {
   @include card.tb-card-stack;
 }

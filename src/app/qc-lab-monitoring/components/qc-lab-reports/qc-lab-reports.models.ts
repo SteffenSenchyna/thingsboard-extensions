@@ -33,6 +33,9 @@ import { fmtNumber } from "../../../components/shared/value-utils";
 /** A reading stands for at most this long: a longer silence is no data (neither in range nor out). */
 export const MAX_HOLD_MS = 2 * 60 * 60 * 1000;
 
+/** A ranked card's lines: its top five (the Devices section lists every device). */
+const CARD_ROWS = 5;
+
 /** A channel in range for less of the time than this (%) is named (an insight). */
 export const LOW_IN_RANGE_PERCENT = 95;
 
@@ -53,12 +56,15 @@ export type Quantity = "temperature" | "humidity";
 /** Which way a reading was out of its range: too cold or too warm (a temperature), too dry or too wet (a humidity). */
 export type OutWay = "cold" | "warm" | "dry" | "wet";
 
-/** A way out as shown: its words, its pill's tone and icon, its colour in the out of range chart (the chart palette, in order). */
+/**
+ * A way out as shown: its words, its pill's tone and icon, and its colour in the out of range chart — its pill's (the light blue,
+ * the red, the amber, the brand blue), so a bar reads as the excursions' pills do.
+ */
 export const OUT_WAYS: Record<OutWay, { label: string; tone: StatusPillTone; icon: string; color: string }> = {
-  cold: { label: "Too cold", tone: "sky", icon: "ac_unit", color: "var(--c-chart-1)" },
-  warm: { label: "Too warm", tone: "error", icon: "local_fire_department", color: "var(--c-chart-2)" },
-  dry: { label: "Too dry", tone: "minor", icon: "humidity_low", color: "var(--c-chart-3)" },
-  wet: { label: "Too wet", tone: "brand", icon: "humidity_high", color: "var(--c-chart-4)" },
+  cold: { label: "Too cold", tone: "sky", icon: "ac_unit", color: "var(--c-bg-sky-normal)" },
+  warm: { label: "Too warm", tone: "error", icon: "local_fire_department", color: "var(--c-bg-error-normal)" },
+  dry: { label: "Too dry", tone: "minor", icon: "humidity_low", color: "var(--c-bg-minor-normal)" },
+  wet: { label: "Too wet", tone: "brand", icon: "humidity_high", color: "var(--c-chart-1)" },
 };
 
 const WAYS = Object.keys(OUT_WAYS) as OutWay[];
@@ -398,6 +404,8 @@ interface DeviceFigures {
   highest: number | null;
   /** Each quantity's readings: their average (its channels' readings together), lowest and highest; null: none. */
   spread: Record<Quantity, { mean: number; min: number; max: number } | null>;
+  /** Each quantity's range — its first ranged channel's (an ambience sensor has one of each); null: none set. */
+  rangeOf: Record<Quantity, ChannelRange | null>;
   readings: number;
 }
 
@@ -448,6 +456,10 @@ function deviceFigures(rows: { c: ReportChannel; s: ChannelStats }[]): DeviceFig
       lowest: temps.length ? Math.min(...temps.map((r) => r.s.min!)) : null,
       highest: temps.length ? Math.max(...temps.map((r) => r.s.max!)) : null,
       spread: { temperature: spreadOf("temperature"), humidity: spreadOf("humidity") },
+      rangeOf: {
+        temperature: ranged.find((r) => r.c.quantity === "temperature")?.c.range ?? null,
+        humidity: ranged.find((r) => r.c.quantity === "humidity")?.c.range ?? null,
+      },
       readings: list.reduce((t, r) => t + r.s.readings, 0),
     };
   });
@@ -535,12 +547,12 @@ export function buildQcReport(input: QcReportInput): QcReport {
     note: asOf,
   };
   const items: StatItem[] = [
-    { label: "Excursions", value: String(excursions.length), note: ongoing.length ? `${ongoing.length} ongoing` : undefined, info: "Runs of readings out of range" },
-    { label: "Out of range", value: duration(sumOut), info: "Each device's time out of range, added up" },
+    { label: "Excursions", value: String(excursions.length), note: ongoing.length ? `${ongoing.length} ongoing` : undefined, info: "Times a channel went out of range" },
+    { label: "Out of range", value: duration(sumOut), info: "Total time out of range, all devices" },
     { label: "Longest excursion", value: longest ? duration(longest.end - longest.start) : "—", note: longest ? longest.device : undefined },
     { label: "Always in range", value: String(alwaysIn), unit: `/ ${rangedDevices.length} devices` },
     { label: "Devices reporting", value: String(reporting.size), unit: `/ ${deviceIds.length}` },
-    { label: "Without a range", value: String(unranged), unit: unranged === 1 ? "device" : "devices", info: "Devices with a reading whose threshold alarm is off: that reading is left out of the time in range" },
+    { label: "Without a range", value: String(unranged), unit: unranged === 1 ? "device" : "devices", info: "Threshold alarm off, so not in time in range" },
   ];
   const versus: StatItem[] = [
     { label: "Time in range", value: pctText(inPct), unit: inPct === null ? "" : "%", caption: `Period before: ${pctText(prevPct)}${prevPct === null ? "" : "%"}` },
@@ -548,26 +560,29 @@ export function buildQcReport(input: QcReportInput): QcReport {
     { label: "Out of range", value: duration(sumOut), note: changeText(sumOut, prevOut), caption: `Period before: ${duration(prevOut)}` },
   ];
 
-  // The cards: the devices by their time out of range, by their excursions, and those out of range now.
+  // The cards: the devices by their time out of range — its share of the time it reported, its % and its bar the same figure
+  // (a full bar: out the whole window) — by their excursions, and those out of range now.
   const worst = devices.filter((d) => d.outMs > 0).sort((a, b) => b.outMs - a.outMs);
   const deviceRows: SummaryRow[] = worst.length
-    ? worst.slice(0, 10).map((d) => ({
-        label: d.device,
-        meta: sumOut ? `${Math.round((d.outMs / sumOut) * 100)}%` : "",
-        value: duration(d.outMs),
-        share: worst[0].outMs ? d.outMs / worst[0].outMs : 0,
-      }))
+    ? worst.slice(0, CARD_ROWS).map((d) => {
+        const share = d.heldMs ? d.outMs / d.heldMs : 0;
+        return { label: d.device, meta: `${Math.round(share * 100)}%`, value: duration(d.outMs), share };
+      })
     : [{ label: "Always in range", value: "" }];
   // How often each device went out of range: a probe sitting at its limit goes out again and again, a short while each time.
-  const excursionsBy = new Map<string, number>();
-  excursions.forEach((e) => excursionsBy.set(e.device, (excursionsBy.get(e.device) ?? 0) + 1));
-  const busiest = [...excursionsBy].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  // Its excursions' average length beside the count: many short ones (a probe at its limit) or a few long ones.
+  const excursionsBy = new Map<string, { n: number; ms: number }>();
+  excursions.forEach((e) => {
+    const had = excursionsBy.get(e.device) ?? { n: 0, ms: 0 };
+    excursionsBy.set(e.device, { n: had.n + 1, ms: had.ms + e.end - e.start });
+  });
+  const busiest = [...excursionsBy].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0]));
   const excursionRows: SummaryRow[] = busiest.length
-    ? busiest.slice(0, 10).map(([device, n]) => ({
+    ? busiest.slice(0, CARD_ROWS).map(([device, x]) => ({
         label: device,
-        meta: `${Math.round((n / excursions.length) * 100)}%`,
-        value: String(n),
-        share: n / busiest[0][1],
+        meta: `avg ${duration(x.ms / x.n)}`,
+        value: String(x.n),
+        share: x.n / busiest[0][1].n,
       }))
     : [{ label: "No excursions", value: "" }];
   // The sites by their time in range, worst first (an insight's, where the viewer sees more than one).
@@ -595,7 +610,7 @@ export function buildQcReport(input: QcReportInput): QcReport {
     });
   const nowList = [...outNow.values()].sort((a, b) => a.start - b.start);
   const nowRows: SummaryRow[] = nowList.length
-    ? nowList.slice(0, 10).map((e) => {
+    ? nowList.slice(0, CARD_ROWS).map((e) => {
         const reading = ranged.find((r) => r.c.id === e.channelId)?.s.last ?? null;
         return {
           label: e.device,
@@ -607,12 +622,12 @@ export function buildQcReport(input: QcReportInput): QcReport {
       })
     : [{ label: "Every device in range", value: "" }];
   const summary: SummaryCard[] = [
-    { id: "devices", title: "Out of range by device", info: "The time any of a device's channels was out of range", rows: deviceRows },
-    { id: "excursions", title: "Excursions by device", info: "How often each device went out of range", rows: excursionRows },
+    { id: "devices", title: "Out of range by device", info: "Time out of range; % and bar: share of its time", rows: deviceRows },
+    { id: "excursions", title: "Excursions by device", info: "Times out of range, average length; bar vs the most", rows: excursionRows },
     {
       id: "now",
       title: toNow ? "Out of range now" : "Out of range at the end",
-      info: toNow ? "Devices out of range at their latest reading: that reading, and how long they've been out" : "Devices out of range at the window's end: their reading then, and how long they'd been out",
+      info: toNow ? "Latest reading and time out of range" : "Reading at the window's end and time out of range",
       rows: nowRows,
     },
   ];
@@ -622,7 +637,7 @@ export function buildQcReport(input: QcReportInput): QcReport {
   const slotWord = dayWindow ? "hour" : "day";
   const ambienceRanked: SummaryRow[] = [...ambient]
     .sort((a, b) => (a.inPct ?? 101) - (b.inPct ?? 101) || a.device.localeCompare(b.device))
-    .slice(0, 10)
+    .slice(0, CARD_ROWS)
     .map((d) => {
       // Its time out of range a slot, up to the last shown (a window of a month or less: a bar a slot stays readable).
       const outBy = slots.length <= 31 && d.inPct !== null ? slots.slice(0, lastSlot + 1).map((ts, i) => overlapMs(d.out, ts, slotEnd(i))) : undefined;
@@ -637,26 +652,44 @@ export function buildQcReport(input: QcReportInput): QcReport {
         trendTip: outBy && peak >= 0 && outBy[peak] > 0 ? `Out of range a ${slotWord} · most ${titles[peak]}: ${duration(outBy[peak])}` : undefined,
       };
     });
-  // A quantity's line a sensor, by name: its average, its lowest and highest before it.
-  const ambienceSpread = (q: Quantity, unit: string): SummaryRow[] =>
-    [...ambient]
-      .sort((a, b) => a.device.localeCompare(b.device))
-      .slice(0, 10)
-      .map((d) => {
-        const s = d.spread[q];
-        const r1 = (v: number) => num1(Math.round(v * 10) / 10);
-        return s ? { label: d.device, meta: `${r1(s.min)}–${r1(s.max)}`, value: r1(s.mean), unit } : { label: d.device, meta: "No readings", value: "—" };
-      });
+  // A quantity's line a sensor, by name: its average, its lowest and highest before it, and its bar — its lowest to highest, its
+  // average a dot, its range a band — on a scale the card's sensors share (their lowest reading or limit to their highest).
+  const ambienceSpread = (q: Quantity, unit: string): SummaryRow[] => {
+    const shown = [...ambient].sort((a, b) => a.device.localeCompare(b.device)).slice(0, 10);
+    const r1 = (v: number) => num1(Math.round(v * 10) / 10);
+    const ends = shown
+      .flatMap((d) => [d.spread[q]?.min, d.spread[q]?.max, d.rangeOf[q]?.low, d.rangeOf[q]?.high])
+      .filter((v): v is number => typeof v === "number");
+    const lo = ends.length ? Math.min(...ends) : 0;
+    const hi = ends.length ? Math.max(...ends) : 1;
+    const pad = (hi - lo) * 0.04 || 1;
+    const at = (v: number) => (v - lo + pad) / (hi - lo + 2 * pad);
+    return shown.map((d): SummaryRow => {
+      const s = d.spread[q];
+      if (!s) {
+        return { label: d.device, meta: "No readings", value: "—", share: 0 };
+      }
+      const range = d.rangeOf[q];
+      const band = range && !range.inverted ? { from: range.low === null ? 0 : at(range.low), to: range.high === null ? 1 : at(range.high) } : undefined;
+      return {
+        label: d.device,
+        meta: `${r1(s.min)}–${r1(s.max)}`,
+        value: r1(s.mean),
+        unit,
+        spread: { from: at(s.min), to: at(s.max), mark: at(s.mean), band },
+      };
+    });
+  };
   const ambience: SummaryCard[] = ambient.length
     ? [
         {
           id: "ambienceInRange",
           title: "Ambience in range",
-          info: `Each ambience sensor's time in range, its temperature and humidity together — worst first, its time out of range a ${slotWord} beside it`,
+          info: `Temperature and humidity together; bars show time out per ${slotWord}`,
           rows: ambienceRanked,
         },
-        { id: "ambienceTemperature", title: "Ambience temperature", info: "Each ambience sensor's average temperature, its lowest and highest before it", rows: ambienceSpread("temperature", "°C") },
-        { id: "ambienceHumidity", title: "Ambience humidity", info: "Each ambience sensor's average humidity, its lowest and highest before it", rows: ambienceSpread("humidity", "%") },
+        { id: "ambienceTemperature", title: "Ambience temperature", info: "Average; bar runs low to high, band is its range", rows: ambienceSpread("temperature", "°C") },
+        { id: "ambienceHumidity", title: "Ambience humidity", info: "Average; bar runs low to high, band is its range", rows: ambienceSpread("humidity", "%") },
       ]
     : [];
 

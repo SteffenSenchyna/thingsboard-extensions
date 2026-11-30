@@ -14,9 +14,11 @@
 /// limitations under the License.
 ///
 
-import { ChangeDetectorRef, Component, HostBinding, Input, OnDestroy } from "@angular/core";
+import { ChangeDetectorRef, Component, HostBinding, Input, OnDestroy, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
+import { HttpClient } from "@angular/common/http";
 import { SharedModule } from "@shared/public-api";
+import { watchBundleUpdates } from "../dashboard/bundle-updates";
 
 /** A toast's tone: the shared status scale, or `info` (the brand blue). */
 export type ToastTone = "success" | "warning" | "error" | "info";
@@ -27,6 +29,13 @@ export interface ToastOptions {
   title?: string;
   /** How long it stays, in ms (0 = until closed). Defaults per tone: 4 s, warnings 6 s, errors 8 s. */
   duration?: number;
+  /** A link under the message ("Reload"): runs, then the toast closes. */
+  action?: ToastAction;
+}
+
+export interface ToastAction {
+  label: string;
+  run: () => void;
 }
 
 interface Toast {
@@ -36,6 +45,7 @@ interface Toast {
   title: string;
   message: string;
   duration: number;
+  action: ToastAction | null;
   /** Popped in (the enter animation's class). */
   shown: boolean;
   /** Sliding out (removed after the exit animation). */
@@ -79,13 +89,26 @@ const EXIT_MS = 160;
   standalone: true,
   imports: [CommonModule, SharedModule],
 })
-export class ToastsComponent implements OnDestroy {
+export class ToastsComponent implements OnInit, OnDestroy {
   /** In an app opened inside Home (no rail of its own — Home's is outside its root): at its root's edge, not a rail past it. */
   @Input() @HostBinding("class.tbt-nested") nested = false;
   toasts: Toast[] = [];
   private nextId = 1;
+  private readonly http = inject(HttpClient, { optional: true });
+  /** Takes this dashboard's notice of a newer bundle off. */
+  private stopUpdates: (() => void) | null = null;
 
   constructor(private cd: ChangeDetectorRef) {}
+
+  ngOnInit(): void {
+    // A newer bundle on the server than the page runs (bundle-updates.ts): the page's dashboard says so — Home's for an app inside
+    // it, so one notice — until closed, with Reload (a page holding unapplied edits: the browser's own warning first).
+    if (!this.nested && this.http) {
+      this.stopUpdates = watchBundleUpdates(this.http, () =>
+        this.show("A new version is available", { tone: "info", duration: 0, action: { label: "Reload", run: () => window.location.reload() } })
+      );
+    }
+  }
 
   show(message: string, opts: ToastOptions = {}): void {
     const tone = opts.tone ?? "info";
@@ -96,6 +119,7 @@ export class ToastsComponent implements OnDestroy {
       title: opts.title ?? "",
       message,
       duration: opts.duration ?? DEFAULT_DURATION[tone],
+      action: opts.action ?? null,
       shown: false,
       leaving: false,
       remaining: 0,
@@ -162,7 +186,14 @@ export class ToastsComponent implements OnDestroy {
     return t.id;
   }
 
+  /** The toast's link: its action, then the toast goes. */
+  runAction(toast: Toast): void {
+    toast.action?.run();
+    this.dismiss(toast);
+  }
+
   ngOnDestroy(): void {
+    this.stopUpdates?.();
     this.toasts.forEach((t) => this.stop(t));
   }
 

@@ -3,4 +3,4 @@
   <span [hidden]="busy && !!busyLabel"><ng-content></ng-content></span><ng-container *ngIf="busy && busyLabel">{{ busyLabel }}</ng-container><span
     *ngIf="busy" class="tbma-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>
 </button>
-<tb-info-icon *ngIf="info" [text]="info" align="right"></tb-info-icon>
+<tb-info-icon *ngIf="info" [text]="info"></tb-info-icon>

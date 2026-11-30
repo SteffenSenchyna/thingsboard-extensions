@@ -1,5 +1,2 @@
-<span #icon class="ii" tabindex="0" role="img" aria-label="Info" (mouseenter)="place()" (focus)="place()">
-  <mat-icon>info</mat-icon>
-  <span #tip class="ii-tip" [class.ii-tip--right]="horizontal === 'right'" [class.ii-tip--left]="horizontal === 'left'"
-        [class.ii-tip--below]="below">{{ text }}</span>
-</span>
+<!-- The icon; its note in the dashboards' bubble (tbTip): above it, or beside it on its right. -->
+<span class="ii" tabindex="0" role="img" aria-label="Info" [tbTip]="text" [tbTipPlacement]="placement"><mat-icon>info</mat-icon></span>

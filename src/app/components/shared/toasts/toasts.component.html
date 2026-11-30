@@ -7,6 +7,7 @@
     <div class="tbt-body">
       <div *ngIf="t.title" class="tbt-title">{{ t.title }}</div>
       <div class="tbt-message">{{ t.message }}</div>
+      <button *ngIf="t.action" type="button" class="tbt-action" (click)="runAction(t)">{{ t.action.label }}</button>
     </div>
     <button type="button" class="tbt-close" aria-label="Close" (click)="dismiss(t)">
       <mat-icon>close</mat-icon>

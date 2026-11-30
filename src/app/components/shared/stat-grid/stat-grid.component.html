@@ -34,7 +34,7 @@
 <ng-template #figure let-s>
   <div class="sg-label">
     <span>{{ s.label }}</span>
-    <tb-info-icon *ngIf="s.info" [text]="s.info"></tb-info-icon>
+    <tb-info-icon *ngIf="s.info" [text]="s.info" placement="right"></tb-info-icon>
   </div>
   <!-- Its value being worked out again: a placeholder in its place. -->
   <span *ngIf="wireframe; else shown" class="sg-wf" aria-hidden="true"></span>

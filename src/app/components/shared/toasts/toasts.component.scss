@@ -14,6 +14,7 @@
 /// limitations under the License.
 ///
 
+@use "../styles/button";
 @use "../styles/card";
 @use "../styles/icon-button";
 @use "../styles/motion";
@@ -154,6 +155,17 @@
     line-height: 18px;
     color: var(--c-text-neutral-semilight);
   }
+}
+
+// The toast's link under its message ("Reload"): a text link in the tone's colour.
+.tbt-action {
+  @include button.tb-text-link;
+  @include button.tb-link-underline;
+  display: block;
+  margin-top: 4px;
+  color: var(--tbt-fg);
+  font-weight: 500;
+  line-height: 20px;
 }
 
 .tbt-close {

@@ -98,6 +98,52 @@ export interface ReportBucket {
   denied: number;
 }
 
+/** A stored point as ThingsBoard returns it. */
+export interface StoredPoint {
+  ts: number | string;
+  value: unknown;
+}
+
+/** A quarter-hour: the "Fuel Daily Totals" chain's step. */
+export const QUARTER_MS = 15 * 60 * 1000;
+
+/**
+ * A pump's stored quarter-hour totals (`fuelQtr*`, read as they're stored) summed into buckets of `interval` from `start`, each placed
+ * at its middle (a last, shorter one at the middle of what it covers), as ThingsBoard's own SUM placed them; a bucket only where
+ * something was stored. Summed here, never by ThingsBoard: its SUM runs a database query a bucket and a key — a month by the hour
+ * ~2 200 a pump — and the Reports page's reads at once took 13 s (29 November 2026); the quarters, stored only where a pump was used,
+ * come back in one query a key.
+ */
+export function sumQuarterTotals(
+  points: { litres?: StoredPoint[]; dispenses?: StoredPoint[]; denied?: StoredPoint[] },
+  start: number,
+  end: number,
+  interval: number
+): ReportBucket[] {
+  const buckets = new Map<number, ReportBucket>();
+  const add = (list: StoredPoint[] | undefined, field: "litres" | "dispenses" | "denied") => {
+    for (const pt of list ?? []) {
+      const ts = Number(pt.ts);
+      const value = Number(pt.value);
+      if (!Number.isFinite(ts) || !Number.isFinite(value) || ts < start || ts >= end) {
+        continue;
+      }
+      const from = start + Math.floor((ts - start) / interval) * interval;
+      let bucket = buckets.get(from);
+      if (!bucket) {
+        const to = Math.min(from + interval, end);
+        bucket = { ts: from + Math.floor((to - from) / 2), litres: 0, dispenses: 0, denied: 0 };
+        buckets.set(from, bucket);
+      }
+      bucket[field] += value;
+    }
+  };
+  add(points.litres, "litres");
+  add(points.dispenses, "dispenses");
+  add(points.denied, "denied");
+  return [...buckets.entries()].sort((a, b) => a[0] - b[0]).map(([, bucket]) => bucket);
+}
+
 /** A pump's sums over the previous window ({@link previousReportWindow}): the "vs last" figures'. */
 export interface ReportPrevious {
   litres: number;

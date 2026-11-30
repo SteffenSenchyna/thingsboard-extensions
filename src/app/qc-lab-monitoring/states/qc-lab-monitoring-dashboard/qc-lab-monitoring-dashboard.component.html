@@ -64,7 +64,8 @@
 
       <!-- Reports: how well each channel kept to its range over the window — its readings against its threshold alarm's range. -->
       <div *ngIf="page === 'reports'" class="qc-reports">
-        <tb-qc-lab-reports [report]="report" [dayWindow]="reportDays <= 1" [dark]="darkMode" [wireframe]="reportLoading"></tb-qc-lab-reports>
+        <tb-qc-lab-reports [report]="report" [dayWindow]="reportDays <= 1" [dark]="darkMode" [wireframe]="reportLoading"
+                           [previousWireframe]="reportPreviousLoading"></tb-qc-lab-reports>
       </div>
 
       <!-- Content: with the "Time Machine" switch on, its view (the timeline at the left, the device cards); else the table. Kept while

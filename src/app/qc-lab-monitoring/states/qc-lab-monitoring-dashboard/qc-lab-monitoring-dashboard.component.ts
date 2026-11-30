@@ -38,8 +38,8 @@ import {
   EntityKeyType,
   EntityType,
 } from "@shared/public-api";
-import { Observable, forkJoin, from, of } from "rxjs";
-import { catchError, map, mergeMap, toArray } from "rxjs/operators";
+import { Observable, Subscription, asapScheduler, forkJoin, from, of } from "rxjs";
+import { catchError, map, mergeMap, observeOn, retry, switchMap, tap, toArray } from "rxjs/operators";
 import type { AlarmService } from "@core/http/alarm.service";
 import { CopyBoxComponent } from "../../../components/shared/copy-box/copy-box.component";
 import { CountMarkComponent } from "../../../components/shared/count-mark/count-mark.component";
@@ -106,6 +106,17 @@ import { TimeMachinePickerComponent } from "../../../components/shared/time-mach
 /** The user settings' prefix of its Time Machine view's switches and window (`qcLabLargeCharts`, `qcLabAlarmsFirst`, `qcLabTimeframe`,
  *  `qcLabRange`) — the "Time Machine" switch itself is never saved. */
 const TIME_MACHINE_SETTINGS = "qcLab";
+
+/**
+ * The Reports page's raw reads cover at most this many days each — a longer window is read in pieces: a month of a device reporting
+ * every minute or two in one read takes ~20 s and stops at its 20 000 points (cutting off the window's start), a week's well under a
+ * second.
+ */
+const REPORT_PIECE_DAYS = 7;
+/** The Reports page's reads at once (the server speaks HTTP/2: they share one connection). */
+const REPORT_READS_AT_ONCE = 12;
+/** A piece read this recently is reused: the page opened again, or a window picked again, comes at once. */
+const REPORT_PIECE_CACHE_MS = 2 * 60 * 1000;
 
 /**
  * Its pages: the devices (Temperature | Ambience, a button group atop the sidebar) and the Reports page — its own rail's, and
@@ -417,7 +428,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
       kind: "toggle",
       key: "historyEnable",
       label: "History",
-      info: "Stores readings locally so data survives network outages (needed for historical-data requests).",
+      info: "Keeps readings on the device through outages, for history requests.",
     },
     {
       kind: "segmented",
@@ -445,7 +456,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
       max: 1440,
       step: 1,
       unit: "min",
-      info: "Interval for transmitting data to the network server.",
+      info: "How often it sends data.",
     },
     {
       kind: "slider",
@@ -455,7 +466,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
       max: 1200,
       step: 10,
       unit: "s",
-      info: "Interval between resent data packets.",
+      info: "Time between resent packets.",
     },
     {
       kind: "buttons",
@@ -549,7 +560,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
       kind: "toggle",
       key: "alarmReleaseEnable",
       label: "Alarm release",
-      info: "Send a release message to clear the alarm when the reading returns within the thresholds.",
+      info: "Sends a clear message once the reading is back in range.",
     },
     {
       kind: "slider",
@@ -558,7 +569,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
       min: 1,
       max: 5,
       step: 1,
-      info: "How many alarm packets are sent each time the alarm triggers.",
+      info: "Alarm messages sent per trigger.",
     },
     {
       kind: "slider",
@@ -568,7 +579,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
       max: 10,
       step: 1,
       unit: "min",
-      info: "Interval between alarm reports while the alarm condition persists.",
+      info: "Time between alarm reports while it lasts.",
     },
   ];
   //    plus alarmConfig = {alarmCounts, alarmInterval}.
@@ -616,7 +627,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   bulkObjectCards: DeviceSettingObjectCard[] = [];
   private readonly calibrationCard: DeviceSettingObjectCard = {
     title: "Calibration",
-    info: "Adds a fixed offset to each channel's temperature reading.",
+    info: "A fixed offset added to each channel's reading.",
     flatFields: true,
     groups: [
       {
@@ -629,7 +640,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   };
   private readonly thresholdCard: DeviceSettingObjectCard = {
     title: "Threshold alarm",
-    info: "Triggers an alarm when the reading crosses the configured min/max thresholds.",
+    info: "Alarms when the reading crosses its min or max.",
     flatFields: true,
     groups: [
       {
@@ -642,7 +653,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   };
   private readonly mutationCard: DeviceSettingObjectCard = {
     title: "Mutation alarm",
-    info: "Triggers an alarm when the reading changes by more than the set amount between samples.",
+    info: "Alarms when the reading jumps more than the set amount between samples.",
     flatFields: true,
     groups: [
       {
@@ -1341,8 +1352,14 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   reportSiteOptions: FilterListOption[] = [];
   /** The report — built from {@link reportReadings} for the devices in its filters. */
   report: QcReport = buildQcReport({ start: Date.now(), end: Date.now(), toNow: true, days: 7, channels: [], loading: true });
-  /** The window's readings (and the window before's) are being read: the page's wireframes. */
+  /** The window's readings are being read: the page's wireframes. */
   reportLoading = true;
+  /** The window before's readings are being read (after the window's): the figures strip's and This period vs last's wireframes. */
+  reportPreviousLoading = true;
+  /** The reads under way (a new window cancels them). */
+  private reportReads?: Subscription;
+  /** Each piece read lately, by device, piece and keys ({@link REPORT_PIECE_CACHE_MS}). */
+  private readonly reportPieces = new Map<string, { at: number; data: Record<string, TrendPoint[]> }>();
   /** The window read last (its start, days and end): a change reads again. */
   private reportKey = "";
   /** Each device's raw readings over the window and the window before, by key. */
@@ -1417,8 +1434,8 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
 
   /**
    * Read the Reports page's window: each device's raw readings — a probe's two channels, an ambience sensor's temperature and
-   * humidity — over it and over the window before (the same days, to the same time), six devices at a time; the report built once
-   * they're all in.
+   * humidity — over it, the page shown as soon as they're in; then over the window before (the same days, to the same time), which
+   * only the figures strip and This period vs last wait on. A new window cancels the reads under way.
    */
   private loadReport(): void {
     if (!this.devicesLoaded) {
@@ -1428,6 +1445,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     const key = this.reportWindowKey;
     this.reportKey = key;
     this.reportLoading = true;
+    this.reportPreviousLoading = true;
     this.reportReadings = new Map();
     this.buildReport();
     const back = (ts: number) => {
@@ -1436,36 +1454,95 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
       return d.getTime();
     };
     const end = Math.min(w.end, Date.now());
-    from(this.devicesRows)
+    const now = Date.now();
+    this.reportPieces.forEach((piece, id) => now - piece.at >= REPORT_PIECE_CACHE_MS && this.reportPieces.delete(id));
+    this.reportReads?.unsubscribe();
+    this.reportReads = this.readReportWindow(w.start, end)
       .pipe(
-        mergeMap(
-          (r) => {
-            const keys = r.kind === "ambience" ? ["temperature", "humidity"] : ["temperatureChn1", "temperatureChn2"];
-            return forkJoin([this.readRaw(r.deviceId, keys, w.start, end), this.readRaw(r.deviceId, keys, back(w.start), back(end))]).pipe(
-              map(([cur, prev]) => [r.deviceId, { cur, prev }] as const)
-            );
-          },
-          6
-        ),
-        toArray(),
+        tap((cur) => {
+          this.reportReadings = new Map([...cur].map(([id, readings]) => [id, { cur: readings, prev: {} }]));
+          this.reportReadAt = Date.now();
+          this.reportLoading = false;
+          this.buildReport();
+          this.cd.detectChanges();
+        }),
+        switchMap(() => this.readReportWindow(back(w.start), back(end))),
         takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe((list) => {
+      .subscribe((prev) => {
         if (this.reportKey !== key) {
           return; // another window was asked for meanwhile
         }
-        this.reportReadings = new Map(list);
-        this.reportReadAt = Date.now();
-        this.reportLoading = false;
+        prev.forEach((readings, id) => {
+          const had = this.reportReadings.get(id);
+          if (had) {
+            had.prev = readings;
+          }
+        });
+        this.reportPreviousLoading = false;
         this.buildReport();
         this.cd.detectChanges();
       });
   }
 
-  /** A device's raw readings of `keys` over [start, end], by key, oldest first (none where the read fails). */
-  private readRaw(deviceId: string, keys: string[], start: number, end: number): Observable<Record<string, TrendPoint[]>> {
+  /**
+   * Every device's raw readings over [start, end], by device and key, oldest first: read in pieces of at most
+   * {@link REPORT_PIECE_DAYS} days, {@link REPORT_READS_AT_ONCE} at a time, each device's pieces joined in order.
+   */
+  private readReportWindow(start: number, end: number): Observable<Map<string, Record<string, TrendPoint[]>>> {
+    const step = REPORT_PIECE_DAYS * 24 * 3600 * 1000;
+    const pieces: [number, number][] = [];
+    for (let at = start; at < end; at += step) {
+      pieces.push([at, Math.min(end, at + step)]);
+    }
+    const jobs = this.devicesRows.flatMap((r) =>
+      pieces.map(([pieceStart, pieceEnd]) => ({
+        id: r.deviceId,
+        keys: r.kind === "ambience" ? ["temperature", "humidity"] : ["temperatureChn1", "temperatureChn2"],
+        pieceStart,
+        pieceEnd,
+      }))
+    );
+    return from(jobs).pipe(
+      mergeMap((j) => this.readPiece(j.id, j.keys, j.pieceStart, j.pieceEnd).pipe(map((data) => ({ id: j.id, pieceStart: j.pieceStart, data }))), REPORT_READS_AT_ONCE),
+      toArray(),
+      map((read) => {
+        const byDevice = new Map<string, Record<string, TrendPoint[]>>();
+        read
+          .sort((a, b) => a.pieceStart - b.pieceStart)
+          .forEach(({ id, data }) => {
+            const into = byDevice.get(id) ?? byDevice.set(id, {}).get(id)!;
+            Object.entries(data).forEach(([k, points]) => (into[k] = into[k] ? into[k].concat(points) : points));
+          });
+        // A reading on a piece's edge comes in both: once.
+        byDevice.forEach((byKey) => Object.keys(byKey).forEach((k) => (byKey[k] = byKey[k].filter((p, i, all) => !i || p.ts !== all[i - 1].ts))));
+        return byDevice;
+      })
+    );
+  }
+
+  /** One piece of a device's readings: read lately ({@link REPORT_PIECE_CACHE_MS}), that read again — kept only when it didn't fail. */
+  private readPiece(deviceId: string, keys: string[], start: number, end: number): Observable<Record<string, TrendPoint[]>> {
+    const id = `${deviceId}|${keys.join(",")}|${start}|${end}`;
+    const kept = this.reportPieces.get(id);
+    if (kept && Date.now() - kept.at < REPORT_PIECE_CACHE_MS) {
+      return of(kept.data).pipe(observeOn(asapScheduler)); // never at once: the page's change detection isn't re-entered
+    }
+    return this.readRaw(deviceId, keys, start, end).pipe(
+      map((data) => {
+        if (data) {
+          this.reportPieces.set(id, { at: Date.now(), data });
+        }
+        return data ?? Object.fromEntries(keys.map((k) => [k, [] as TrendPoint[]]));
+      })
+    );
+  }
+
+  /** A device's raw readings of `keys` over [start, end], by key, oldest first — tried twice; null when it still fails. */
+  private readRaw(deviceId: string, keys: string[], start: number, end: number): Observable<Record<string, TrendPoint[]> | null> {
     const id = { entityType: EntityType.DEVICE, id: deviceId };
     return this.ctx.attributeService.getEntityTimeseries(id, keys, start, end, 20000, AggregationType.NONE, undefined, undefined, undefined, QUIET_REQUEST).pipe(
+      retry({ count: 1, delay: 1000 }),
       map((data: any) =>
         Object.fromEntries(
           keys.map((k) => [
@@ -1477,7 +1554,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
           ])
         )
       ),
-      catchError(() => of(Object.fromEntries(keys.map((k) => [k, [] as TrendPoint[]]))))
+      catchError(() => of(null))
     );
   }
 
@@ -1509,12 +1586,14 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
       this.reportSites = this.reportSites.filter((id) => listed.has(id));
     }
     const w = this.reportWindow;
+    const reported = this.devicesRows.filter((r) => byKind(r) && bySite(r));
+    const names = this.reportNames(reported);
     this.report = buildQcReport({
       start: w.start,
       end: w.end,
       toNow: this.reportTimeframe !== TB_CUSTOM_TIMEFRAME,
       days: w.days,
-      channels: this.devicesRows.filter((r) => byKind(r) && bySite(r)).flatMap((r) => this.reportChannelsOf(r)),
+      channels: reported.flatMap((r) => this.reportChannelsOf(r, names.get(r.deviceId) ?? r.name)),
       loading: this.reportLoading,
       readAt: this.reportReadAt,
     });
@@ -1523,16 +1602,16 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   /**
    * A device's channels in the report: a probe's two (but a contact switch's, and one set to "None" that sent no readings — a row
    * without the attribute says "None"), each its threshold alarm's range; an ambience sensor's temperature and humidity, each its
-   * own alarm's. A device showing °F has its thresholds in °F.
+   * own alarm's. A device showing °F has its thresholds in °F. `name`: what the report calls it ({@link reportNames}).
    */
-  private reportChannelsOf(r: DeviceRow): ReportChannel[] {
+  private reportChannelsOf(r: DeviceRow, name: string): ReportChannel[] {
     const read = this.reportReadings.get(r.deviceId);
     const fahrenheit = String(r.deviceSettings[this.tempUnitFrom.key] ?? "").toLowerCase() === "fahrenheit";
     const site = r.siteCode ? (r.siteLabel ? `${r.siteLabel} (${r.siteCode})` : r.siteCode) : "";
     const channel = (key: string, label: string, quantity: "temperature" | "humidity", configKey: string): ReportChannel => ({
       id: `${r.deviceId}|${key}`,
       deviceId: r.deviceId,
-      device: r.name,
+      device: name,
       channel: label,
       site,
       siteId: r.siteId,
@@ -1552,6 +1631,29 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
         return set !== "contactSwitch" && (set !== "none" || !!read?.cur[`temperatureChn${n}`]?.length);
       })
       .map((n) => channel(`temperatureChn${n}`, `Channel ${n}`, "temperature", `temperatureChn${n}AlarmConfig`));
+  }
+
+  /**
+   * What the report calls each device: its label — one shared with another device in the report (two "Shrinkage Room"s), its site's
+   * code after it ("Shrinkage Room · 4R20"), or its own name when they share the site too — so its rows, cards and counts never mix.
+   */
+  private reportNames(rows: DeviceRow[]): Map<string, string> {
+    const tally = (key: (r: DeviceRow) => string) => {
+      const n = new Map<string, number>();
+      rows.forEach((r) => n.set(key(r), (n.get(key(r)) ?? 0) + 1));
+      return n;
+    };
+    const byName = tally((r) => r.name);
+    const bySite = tally((r) => `${r.name}|${r.siteCode}`);
+    return new Map(
+      rows.map((r) => {
+        if ((byName.get(r.name) ?? 0) < 2) {
+          return [r.deviceId, r.name];
+        }
+        const apart = r.siteCode && (bySite.get(`${r.name}|${r.siteCode}`) ?? 0) < 2 ? r.siteCode : r.label;
+        return [r.deviceId, apart && apart !== r.name ? `${r.name} · ${apart}` : r.name];
+      })
+    );
   }
 
   /** Clear an alarm from either alarm list (the shared tb-alarm-list emits it). */
@@ -1708,7 +1810,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   private readonly ambienceCards: DeviceSettingObjectCard[] = [
     {
       title: "Threshold alarm",
-      info: "Triggers an alarm when the reading crosses the configured min/max thresholds.",
+      info: "Alarms when the reading crosses its min or max.",
       flatFields: true,
       groups: [
         {

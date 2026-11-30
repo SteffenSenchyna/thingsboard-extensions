@@ -28,7 +28,7 @@
     <div class="sc-rows">
       <!-- A ranked line ("Top …", "By …"): its share under it, a thin bar — the list's largest a full one. -->
       <div *ngFor="let r of c.rows; trackBy: trackByLabel" class="sc-row" [class.sc-part]="isPart(c, r)" [class.sc-off]="isOff(c, r)"
-           [class.sc-ranked]="r.share !== undefined" [tbTip]="partsTip(r)" tbTipAnchor=".sc-share"
+           [class.sc-ranked]="r.share !== undefined || !!r.spread" [tbTip]="partsTip(r)" tbTipAnchor=".sc-share"
            [attr.role]="isPart(c, r) ? 'button' : null" [attr.tabindex]="isPart(c, r) ? 0 : null" [attr.aria-pressed]="isPart(c, r) ? !isOff(c, r) : null"
            (click)="togglePart(c, r)" (keydown.enter)="togglePart(c, r, $event)" (keydown.space)="togglePart(c, r, $event)">
         <span class="sc-label">
@@ -58,6 +58,11 @@
         <span *ngIf="r.share !== undefined" class="sc-share" aria-hidden="true"><span class="sc-share-fill" [class.sc-share-fill--parts]="!!r.shareParts?.length"
               [style.width.%]="shareWidth(r)"><span *ngFor="let p of r.shareParts" class="sc-share-part" [style.width.%]="partWidth(p)"
               [style.background]="p.color"></span></span></span>
+        <!-- Its spread: its lowest to highest filled, its average a dot, its range a faint band behind — the card's scale. -->
+        <span *ngIf="r.spread as sp" class="sc-share sc-spread" aria-hidden="true"><span *ngIf="sp.band" class="sc-spread-band"
+              [style.left.%]="spreadAt(sp.band.from)" [style.width.%]="spreadAt(sp.band.to) - spreadAt(sp.band.from)"></span><span
+              class="sc-spread-fill" [style.left.%]="spreadAt(sp.from)" [style.width.%]="spreadWidth(sp)"></span><span
+              *ngIf="sp.mark !== undefined" class="sc-spread-mark" [style.left.%]="spreadAt(sp.mark)"></span></span>
       </div>
     </div>
     </ng-template>

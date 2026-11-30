@@ -14,16 +14,13 @@
 /// limitations under the License.
 ///
 
-@use "../styles/tooltip";
-
 :host {
   display: inline-flex;
   vertical-align: middle;
 }
 
-// Info icon + hover tooltip (same pill style as the chart info icons, above).
+// The info icon; its note is the shared bubble (tbTip), drawn at the top of the page so nothing cuts it.
 .ii {
-  position: relative;
   display: inline-flex;
   align-items: center;
   cursor: help;
@@ -33,111 +30,5 @@
     width: 15px;
     height: 15px;
     color: var(--c-brand-accent); // brand blue
-  }
-
-  // Shown: the shared pop (instant, a tiny scale-in).
-  &:hover .ii-tip,
-  &:focus .ii-tip {
-    opacity: 1;
-    visibility: visible;
-    transform: translateX(-50%) translateY(0);
-    @include tooltip.tb-tooltip-shown;
-  }
-
-  // The edge-anchored variants keep their own (no horizontal translate) on hover.
-  &:hover .ii-tip.ii-tip--right,
-  &:focus .ii-tip.ii-tip--right,
-  &:hover .ii-tip.ii-tip--left,
-  &:focus .ii-tip.ii-tip--left {
-    transform: translateY(0);
-  }
-}
-
-.ii-tip {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  // Centred on the icon (caret too) so the tooltip extends equally both ways
-  // and is far less likely to clip the edge of a narrow card.
-  left: 50%;
-  max-width: 220px;
-  width: max-content;
-  padding: 8px 12px;
-  border-radius: 10px;
-  @include tooltip.tb-tooltip-surface;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.4;
-  text-align: left; // never inherit a right-aligned column's alignment
-  white-space: normal;
-  overflow-wrap: anywhere; // never force the tooltip wider than max-width
-  opacity: 0;
-  visibility: hidden;
-  transform: translateX(-50%) translateY(4px);
-  // The shared pop, from the edge facing the icon (each placement sets its own origin below).
-  @include tooltip.tb-tooltip-pop(bottom center);
-  pointer-events: none;
-  z-index: 30;
-
-  // Downward caret pointing at the icon centre below.
-  &::before {
-    content: "";
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    border: 6px solid transparent;
-    border-top-color: var(--c-tooltip-bg);
-  }
-
-  // Right-aligned variant: tooltip is anchored to the icon's right edge and
-  // extends left (caret stays near the right). Used when an icon sits in the
-  // far-right column where a centred tooltip would still overflow.
-  &.ii-tip--right {
-    left: auto;
-    right: -10px;
-    transform: translateY(4px);
-    transform-origin: bottom right;
-
-    &::before {
-      left: auto;
-      right: 11px;
-      transform: none;
-    }
-  }
-
-  // Left-aligned variant: anchored to the icon's left edge and extends right
-  // (caret near the left). For an icon in the far-left column of a panel.
-  &.ii-tip--left {
-    left: -10px;
-    transform: translateY(4px);
-    transform-origin: bottom left;
-
-    &::before {
-      left: 11px;
-      transform: none;
-    }
-  }
-
-  // Below the icon (no room above, e.g. the first row of a scrolling panel):
-  // the caret points up at the icon instead.
-  &.ii-tip--below {
-    top: calc(100% + 8px);
-    bottom: auto;
-    transform-origin: top center;
-
-    &.ii-tip--right {
-      transform-origin: top right;
-    }
-
-    &.ii-tip--left {
-      transform-origin: top left;
-    }
-
-    &::before {
-      top: auto;
-      bottom: 100%;
-      border-top-color: transparent;
-      border-bottom-color: var(--c-tooltip-bg);
-    }
   }
 }

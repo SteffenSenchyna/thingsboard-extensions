@@ -1,20 +1,20 @@
-<div tbDashboardRoot [class.dark]="darkMode" class="ad-dashboard">
+<div tbDashboardRoot [class.dark]="darkMode" class="asph-dashboard">
   <!-- Icon rail (as on the fuel dashboard): Devices | Reports | Settings; at its foot the alarms (with their count) and the theme toggle. -->
   <!-- Its own rail — none when nested in the Home dashboard (its pages are in Home's rail). -->
   <tb-nav-rail [ctx]="ctx" *ngIf="!host" [items]="pages" [active]="page" (activeChange)="selectPage($event)" [bottomItems]="railBottomItems" (bottomClick)="onRailBottomClick($event)"></tb-nav-rail>
 
-  <div class="ad-main">
+  <div class="asph-main">
     <!-- The sidebar beside the content: the Devices page's Tanks | Burners atop it, then the tanks' search and filters (Burners: the
          group alone); the Reports page's window and filters; the Settings page's sections. A phone: Burners has no sheet (its group is
          atop the page there, nothing else is in it). -->
     <tb-sidebar-layout [(open)]="sidebarOpen" [width]="300" [collapseToggle]="true" [hasSidebar]="!phone || view !== 'burners'">
       <!-- Sidebar: the Tanks page's search and filters; the Reports page's window and filters; the Settings page's sections. -->
-      <div sidebar class="ad-sidebar">
+      <div sidebar class="asph-sidebar">
         <!-- The Devices page's lists: Tanks | Burners (a phone: atop the page instead, below), as the Fuel Activity page's. -->
         <tb-segmented-control *ngIf="page === 'devices' && !phone" [options]="viewOptions" [selected]="view" [showActiveLabel]="true"
                               [fullWidth]="true" tooltipPosition="below" (selectedChange)="selectView($event)"></tb-segmented-control>
         <!-- The filters (or the Settings sections), scrolling under the tab group (outside their scroll). -->
-        <div class="ad-filters">
+        <div class="asph-filters">
         <!-- Tanks page: the table's search lives here (the table has no header of its own). -->
         <tb-search-box *ngIf="view === 'tanks'" [(terms)]="tankSearchTerms" [(text)]="tankSearchText" (searchChange)="tankSearch = $event"></tb-search-box>
 
@@ -62,19 +62,19 @@
       </div>
 
       <!-- Settings: the alarm rules, the tanks and the data keys. -->
-      <div *ngIf="view === 'settings'" class="ad-view">
+      <div *ngIf="view === 'settings'" class="asph-view">
         <tb-asphalt-settings [section]="settingsSection" [settings]="settings" [tanks]="tanks" [loading]="tanksLoading" [tankIcon]="tankIcon" (tankClick)="onSettingsTank($event)"></tb-asphalt-settings>
       </div>
 
       <!-- A phone: Tanks | Burners atop the page, over its list. -->
-      <tb-segmented-control *ngIf="page === 'devices' && phone" class="ad-phone-views" [options]="viewOptions" [selected]="view"
+      <tb-segmented-control *ngIf="page === 'devices' && phone" class="asph-phone-views" [options]="viewOptions" [selected]="view"
                             [showActiveLabel]="true" [fullWidth]="true" tooltipPosition="below" (selectedChange)="selectView($event)"></tb-segmented-control>
 
       <!-- Burners: beside the sidebar (its group atop it). -->
       <ng-container *ngIf="view === 'burners'" [ngTemplateOutlet]="burnersView"></ng-container>
 
       <!-- Reports: the tanks' inventory over the window, in tonnes — each tank's averaged tonnage, its fills and draws. -->
-      <div *ngIf="view === 'reports'" class="ad-view">
+      <div *ngIf="view === 'reports'" class="asph-view">
         <tb-asphalt-reports [report]="report" [dayWindow]="reportDays <= 1" [dark]="darkMode" [wireframe]="reportLoading"></tb-asphalt-reports>
       </div>
 
@@ -82,7 +82,7 @@
       <tb-summary-cards *ngIf="view === 'tanks'" [cards]="tankSummary"></tb-summary-cards>
 
       <!-- Tanks: one row per tank; a row opens the tank panel. -->
-      <div *ngIf="view === 'tanks'" class="ad-view">
+      <div *ngIf="view === 'tanks'" class="asph-view">
         <tb-data-table
           [showHeader]="false"
           [search]="tankSearch"
@@ -100,27 +100,27 @@
           loadingText="Loading tanks…"
         >
           <ng-template tbDataTableCell="name" let-row>
-            <span class="ad-strong">{{ row.name }}</span>
+            <span class="asph-strong">{{ row.name }}</span>
           </ng-template>
           <ng-template tbDataTableCell="product" let-row>
-            <span class="ad-muted">{{ row.product || "—" }}</span>
+            <span class="asph-muted">{{ row.product || "—" }}</span>
           </ng-template>
           <!-- The level: its percentage (with the sensor's reading) beside a bar, red while the level is in alarm. -->
           <ng-template tbDataTableCell="level" let-row>
-            <span class="ad-level" [class.ad-level-alarm]="row.levelAlarm">
-              <span class="ad-level-text">{{ levelText(row) }}</span>
-              <span *ngIf="row.levelPercent !== null" class="ad-bar">
-                <span class="ad-bar-fill" [style.width.%]="row.levelPercent"></span>
+            <span class="asph-level" [class.asph-level-alarm]="row.levelAlarm">
+              <span class="asph-level-text">{{ levelText(row) }}</span>
+              <span *ngIf="row.levelPercent !== null" class="asph-bar">
+                <span class="asph-bar-fill" [style.width.%]="row.levelPercent"></span>
               </span>
             </span>
           </ng-template>
           <ng-template tbDataTableCell="temperature" let-row>
-            <span class="ad-nowrap" [class.ad-alarm-value]="row.temperatureAlarm" [class.ad-muted]="row.temperature === null">{{
+            <span class="asph-nowrap" [class.asph-alarm-value]="row.temperatureAlarm" [class.asph-muted]="row.temperature === null">{{
               row.temperature === null ? "—" : fmt(row.temperature, 1) + " °C"
             }}</span>
           </ng-template>
           <ng-template tbDataTableCell="tonnage" let-row>
-            <span class="ad-nowrap" [class.ad-muted]="row.tonnage === null">{{ row.tonnage === null ? "—" : fmt(row.tonnage, 1) + " t" }}</span>
+            <span class="asph-nowrap" [class.asph-muted]="row.tonnage === null">{{ row.tonnage === null ? "—" : fmt(row.tonnage, 1) + " t" }}</span>
           </ng-template>
           <!-- Active-alarm count with its warning icon (muted at zero), as on the QC Lab dashboard. -->
           <ng-template tbDataTableCell="alarms" let-row>
@@ -135,7 +135,7 @@
     <!-- Burners: one row per burner — each state a pill, green while OK and red on a fault (low temperature on, or a power phase
          off) — and its active alarms. A row opens the burner panel. -->
     <ng-template #burnersView>
-    <div class="ad-view">
+    <div class="asph-view">
       <tb-data-table
         [showHeader]="false"
         [columns]="burnerColumns"
@@ -151,7 +151,7 @@
         loadingText="Loading burners…"
       >
         <ng-template tbDataTableCell="name" let-row>
-          <span class="ad-strong">{{ row.name }}</span>
+          <span class="asph-strong">{{ row.name }}</span>
         </ng-template>
         <ng-template tbDataTableCell="lowTemperature" let-row>
           <ng-container *ngTemplateOutlet="burnerState; context: { $implicit: row.lowTemperature }"></ng-container>
@@ -176,7 +176,7 @@
     <!-- One burner state: "True" / "False" in a pill, green while OK, red on a fault; "—" before it's reported. -->
     <ng-template #burnerState let-state>
       <tb-status-pill *ngIf="state && state.fault !== null; else noState" [tone]="state.fault ? 'error' : 'success'">{{ state.label }}</tb-status-pill>
-      <ng-template #noState><span class="ad-muted">—</span></ng-template>
+      <ng-template #noState><span class="asph-muted">—</span></ng-template>
     </ng-template>
   </div>
 
@@ -198,7 +198,7 @@
       statusMeta[selectedTank.status].label
     }}</tb-status-pill>
 
-    <div insights *ngIf="selectedTank as t" class="ad-insights">
+    <div insights *ngIf="selectedTank as t" class="asph-insights">
       <!-- Its fill level: the shared figure card — the percentage over a meter in the chart blue, red while in alarm. -->
       <tb-figure-card title="Level" [value]="t.levelPercent !== null ? fmt(t.levelPercent, 0) + '%' : '—'"
                       [tone]="t.levelAlarm ? 'error' : 'default'" [meter]="t.levelPercent" [foot]="levelVolumeText(t)"
@@ -264,7 +264,7 @@
 
     <!-- Insights: each state's runs over the last day — green while OK, red on a fault (as the table's pills).
          No picker, legend or tooltips. -->
-    <div insights *ngIf="selectedBurner as b" class="ad-insights">
+    <div insights *ngIf="selectedBurner as b" class="asph-insights">
       <tb-state-timeline
         *ngFor="let tl of burnerTimelines"
         [ctx]="ctx"

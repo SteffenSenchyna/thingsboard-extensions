@@ -72,12 +72,27 @@ export interface SummaryRow {
    * made of, each part named with its figure in the row's bubble ("Online 66 · Offline 60").
    */
   shareParts?: SummaryPart[];
+  /**
+   * Its spread instead of a share, on a scale its card's rows share: its lowest to highest reading filled, its average a dot on it,
+   * the range it should keep to a faint band behind (none set: none) — an ambience sensor's readings.
+   */
+  spread?: SummarySpread;
   /** Its course over the window (a value a period — hours, a day, a week, a month): every period a faint track, its value a bar on it, the row's largest a full one. */
   trend?: number[];
   /** What the trend's bubble says ("Fuel per day · busiest Tue, Nov 10: 62,000 L"). */
   trendTip?: string;
   /** A ranked row's move since the period before: places up (> 0) or down (< 0), "new" when it wasn't ranked then. */
   rankChange?: number | "new";
+}
+
+/** A {@link SummaryRow.spread}: places along its bar, each 0–1. */
+export interface SummarySpread {
+  from: number;
+  to: number;
+  /** Its average: a dot. */
+  mark?: number;
+  /** The range it should keep to: a faint band behind. */
+  band?: { from: number; to: number };
 }
 
 /** A slot of a row's trend ({@link SummaryCardsComponent.trendBars}): its track's place and width, its bar's top and height. */
@@ -280,6 +295,16 @@ export class SummaryCardsComponent implements AfterViewInit, OnChanges, OnDestro
   /** A row's bar parts in its bubble: "Online 66 · Offline 60" (each part's label). */
   partsTip(r: SummaryRow): string {
     return r.shareParts?.length ? r.shareParts.map((p) => p.label).join(" · ") : "";
+  }
+
+  /** A place along a spread's bar (%), kept on it. */
+  spreadAt(v: number): number {
+    return Math.max(0, Math.min(1, v)) * 100;
+  }
+
+  /** A spread's filled part (%): a sliver at least, so a steady reading still shows. */
+  spreadWidth(s: SummarySpread): number {
+    return Math.max(1.5, this.spreadAt(s.to) - this.spreadAt(s.from));
   }
 
   shareWidth(r: SummaryRow): number {

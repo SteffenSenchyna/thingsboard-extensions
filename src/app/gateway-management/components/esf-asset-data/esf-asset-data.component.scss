@@ -22,20 +22,20 @@
   min-width: 0;
 }
 
-.ad-link {
+.eav-link {
   @include button.tb-text-link;
 }
 
-.ad-muted {
+.eav-muted {
   font-size: 13px;
   color: var(--c-text-neutral-light);
 }
 
 // A value to write, in its cell: the shared cell text box (its column has a least width).
-.ad-input {
+.eav-input {
   @include form.tb-cell-text-input;
 }
 
-.ad-error {
+.eav-error {
   color: var(--c-text-error-normal);
 }

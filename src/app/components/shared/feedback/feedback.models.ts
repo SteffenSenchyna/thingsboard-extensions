@@ -140,17 +140,8 @@ function decodeBase64(value: string): string {
   return new TextDecoder().decode(Uint8Array.from(atob(value), (c) => c.charCodeAt(0)));
 }
 
-/**
- * The bundle's build, stamped by `install.js` (`yarn build`) in this
- * placeholder's place — the same length, so the source map still lines up;
- * the dev bundle keeps it: "development".
- */
-const BUILD_STAMP = "__TB_EXT_BUILD_STAMP____________________";
-
-export function appBuild(): string {
-  const stamp = BUILD_STAMP.trim();
-  return stamp.startsWith("__TB_EXT_BUILD") ? "development" : stamp;
-}
+/** The bundle's build (`app-build.ts`, stamped by `install.js`). */
+export { appBuild } from "../app-build";
 
 /** A query parameter that carries a credential (ThingsBoard's `accessToken` / `refreshToken` in a dashboard link, a key, a secret). */
 const SECRET_PARAM = /token|secret|password|passwd|api[-_]?key|^key$|auth/i;

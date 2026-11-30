@@ -156,6 +156,8 @@ import {
   NO_REPORT_PREVIOUS,
   REPORT_HOURLY_MAX_DAYS,
   ReportBucket,
+  QUARTER_MS,
+  sumQuarterTotals,
   ReportPeople,
   ReportDispense,
   ReportPrevious,
@@ -325,12 +327,6 @@ interface PumpEdit {
 
 /** A Stations filter that narrows by where a station (or a pump) is. */
 type LocationFacet = "productLine" | "site";
-
-/**
- * The most intervals one aggregated time-series read may hold: ThingsBoard refuses past 700 ("Number of intervals is to high",
- * `database.ts_max_intervals`) — a month by the hour is 720 — so a longer read goes in parts of this many.
- */
-const TS_MAX_INTERVALS = 690;
 
 /** A pump's events read for the Reports page ({@link REPORT_EVENT_PAGES}): its rows, and from when they're all read (null: all). */
 interface ReportEventRead {
@@ -4301,38 +4297,22 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
   }
 
   /**
-   * A pump's stored totals over [start, end] — its "Fuel Daily Totals"
-   * quarter-hours (litres, dispenses, denials) summed by `interval` with
-   * ThingsBoard's own SUM: a bucket each, at its middle (none when the read
-   * fails). The Reports page's and a station panel's.
+   * A pump's stored totals over [start, end] — its "Fuel Daily Totals" quarter-hours (litres, dispenses, denials), read as they're
+   * stored and summed by `interval` here ({@link sumQuarterTotals}): a bucket each, at its middle (none when the read fails). The
+   * Reports page's and a station panel's.
    */
   private readPumpTotals(pumpId: string, start: number, end: number, interval: number): Observable<ReportBucket[]> {
-    // Past ThingsBoard's intervals a read: in parts, each a whole number of intervals from the window's start, so the buckets line up.
-    const span = TS_MAX_INTERVALS * interval;
-    if (end - start > span) {
-      const parts: Observable<ReportBucket[]>[] = [];
-      for (let from = start; from < end; from += span) {
-        parts.push(this.readPumpTotals(pumpId, from, Math.min(end, from + span), interval));
-      }
-      return forkJoin(parts).pipe(map((lists) => lists.flat()));
-    }
     const s = this.settings;
     const keys = [s.qtrLitresKey, s.qtrDispensesKey, s.qtrDeniedKey];
-    const value = (points: { ts: number; value: unknown }[] | undefined, ts: number) => Number(points?.find((p) => p.ts === ts)?.value) || 0;
     const id = { entityType: EntityType.DEVICE, id: pumpId };
+    // Every quarter the window could hold, a key: none left out, however long the window.
+    const limit = Math.ceil((end - start) / QUARTER_MS) + 2;
     return this.ctx.attributeService
-      .getEntityTimeseries(id, keys, start, end, Math.ceil((end - start) / interval) + 2, AggregationType.SUM, interval, undefined, undefined, QUIET_REQUEST)
+      .getEntityTimeseries(id, keys, start, end, limit, AggregationType.NONE, undefined, undefined, undefined, QUIET_REQUEST)
       .pipe(
-        map((data: any) => {
-          const litres: { ts: number; value: unknown }[] = data?.[s.qtrLitresKey] ?? [];
-          const times = new Set<number>([...litres, ...(data?.[s.qtrDispensesKey] ?? []), ...(data?.[s.qtrDeniedKey] ?? [])].map((pt) => Number(pt.ts)));
-          return [...times].map((ts) => ({
-            ts,
-            litres: value(litres, ts),
-            dispenses: value(data?.[s.qtrDispensesKey], ts),
-            denied: value(data?.[s.qtrDeniedKey], ts),
-          }));
-        }),
+        map((data: any) =>
+          sumQuarterTotals({ litres: data?.[s.qtrLitresKey], dispenses: data?.[s.qtrDispensesKey], denied: data?.[s.qtrDeniedKey] }, start, end, interval)
+        ),
         catchError(() => of([] as ReportBucket[]))
       );
   }

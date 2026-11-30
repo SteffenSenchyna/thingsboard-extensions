@@ -887,6 +887,20 @@ the **shared source**, never one dashboard:
   picked). A panel's "View full activity" opens the Pumps list on its
   entity (a station's: its pumps picked; a code's: the code picked). An older link to Stations' or Codes' Activity tab opens it there
   (`MOVED_VIEWS`).
+- **A report reads what's stored, never ThingsBoard's aggregation over many
+  buckets:** ThingsBoard's AVG / SUM runs a database query a bucket and a key,
+  so a report's reads at once (every device, by the hour over a month, this
+  window and the one before) pile up on the server and fail at its 30 s
+  timeout (29 November 2026: Asphalt's 1M took 83 s, 21 of its 24 reads
+  failing; Fuel's 13 s). Read stored points (a chain's or a calculated
+  field's totals or averages) as stored, one query a key, and bucket them in
+  the page; raw readings in bulk are no way round it (six tanks' months at
+  once timed out too, ~9 MB, uncompressed). A report whose readings have
+  no stored totals gets them first — calculated fields, their history
+  rebuilt by ThingsBoard PE's reprocessing (`GET /api/calculatedField/
+  {id}/reprocess?startTs&endTs`, its job at `…/reprocess/job`, the field's
+  Reprocess dialog), never a script of our own (Asphalt's tonnage averages,
+  29 November 2026).
 - **Fuel totals:** never total a pump's events in the page (a busy pump has
   more than one read returns) — read what the **"Fuel Daily Totals" rule
   chain** stores on each pump (every 2 minutes, from its `event` time
@@ -898,9 +912,12 @@ the **shared source**, never one dashboard:
   Stations — its stations by state, a split bar in its lines' marks'
   colours (offline the neutral mark's grey, `--c-icon-neutral-light`; a
   state with none draws no part), and Needs attention; Dispensing today; Top stations today,
-  ranked lines with their share — `buildStationSummary`); the Reports page sums the quarters by the hour (by the
-  day past `REPORT_HOURLY_MAX_DAYS`) with ThingsBoard's own `SUM`
-  (`buildFuelReport`, `fuel-reports.models.ts`) — and its previous window,
+  ranked lines with their share — `buildStationSummary`); the Reports page reads the quarters as
+  stored (one query a key — they're written only where a pump was used) and sums them by the hour (by
+  the day past `REPORT_HOURLY_MAX_DAYS`) in the page, each bucket at its middle as ThingsBoard's SUM
+  placed it (`sumQuarterTotals`, checked bucket for bucket against SUM; never ThingsBoard's `SUM`,
+  which ran a query a bucket and a key: a month's reads at once took 13 s, now under a second —
+  29 November 2026) (`buildFuelReport`, `fuel-reports.models.ts`) — and its previous window,
   the same window shifted back by its days (`previousReportWindow`: the
   same days, to the same time — today so far against yesterday to now's
   time), as one sum each of litres, dispenses and denials: its figures
@@ -922,8 +939,7 @@ the **shared source**, never one dashboard:
   page's pill)
   (no pump availability: a pump has no online / offline state —
   it reports only when something happens; the PumpConnectivity field is
-  gone, its old events left out of Activity); a long window's totals read in parts (ThingsBoard
-  refuses an aggregated read past 700 intervals — `TS_MAX_INTERVALS`), its
+  gone, its old events left out of Activity); its
   events a page at a time back to its start (`readReportEvents`, at most
   `REPORT_EVENT_PAGES` a pump — past that, a note says from when the
   event figures run) — and so does a station's
@@ -1073,11 +1089,19 @@ the **shared source**, never one dashboard:
   Fuel's: Asphalt's rail and, nested, its menu in Home's rail,
   `nestedPages` Devices — Tanks | Burners, the button group atop its
   sidebar — and Reports):** never a tank's raw
-  readings summed in the page — each tank's `tonnage` averaged a bucket
-  with ThingsBoard's own `AVG` (`inventoryInterval`: 10 minutes up to 3
-  days — the day tank cycles within the hour — 30 up to two weeks, an hour
-  up to 93 days, a day past that; a long window read in parts,
-  `TS_MAX_INTERVALS`), and the window before's the same way (its "vs
+  readings summed in the page, nor ThingsBoard's own `AVG` over the window
+  (a month's took 83 s, most reads failing — see "A report reads what's
+  stored") — each tank's `tonnage` averaged a bucket (`inventoryInterval`:
+  10 minutes up to 3 days — the day tank cycles within the hour — 30 up to
+  two weeks, an hour up to 93 days, a day past that) as the AsphaltTank
+  profile's calculated fields store it ("Tonnage 10-min / 30-min / hourly /
+  daily averages", ENTITY_AGGREGATION, Edmonton time, 2 decimals:
+  `tonnageAvg10m`, `tonnageAvg30m`, `tonnageAvgHr`, `tonnageAvgDay` — each
+  at its interval's start, the current one updated every 5 minutes; their
+  history rebuilt by ThingsBoard PE's own reprocessing, 29 November 2026), read as
+  stored, one query a tank (`storedAverageKey`, `bucketStoredAverages`:
+  each placed at its bucket's middle, as ThingsBoard's AVG placed it), and
+  the window before's the same way (its "vs
   last"), in tonnes alone (the tanks' volumes are in different units).
   Each tank's books are `tankLedger` (`components/asphalt-reports/
   asphalt-reports.models.ts`): a change booked once the level has moved by
@@ -1214,7 +1238,8 @@ the **shared source**, never one dashboard:
   `paletteCharts` colours a card's series one after another across its
   charts) — except a status split, in the status marks' colours: online / offline
   devices (Home's ranked lines' bars, `SummaryRow.shareParts`) `var(--c-bg-success-normal)` and the Offline pill's
-  grey, `var(--c-text-pill-neutral)` — one
+  grey, `var(--c-text-pill-neutral)`; a QC Lab excursion's way (too cold, too warm, too dry, too wet — the Reports
+  page's hours out of range, `OUT_WAYS`) its pill's colour — one
   shared tooltip (`chart-tooltip.ts` — every chart's the Fuel Reports
   page's look: a surface a step above the card, `--c-tooltip-rich-bg` /
   `-text` — white on light, a navy step over the navy card on dark (`#172034`, its edge `#2a3550`) — a
@@ -1275,7 +1300,9 @@ the **shared source**, never one dashboard:
   rows: `tb-summary-cards` — a ranked list ("Top …", "By …": a report's top
   sites, users, vehicles, its stations) is a card of ranked lines, each its
   `share` as a thin bar under it (the list's largest a full one) and its
-  share of the whole muted before its value (`meta`: "23%"), never a
+  share of the whole muted before its value (`meta`: "23%") — a time out of
+  range, its share of its own time, its bar that same share (QC Lab's Out of
+  range by device: a % and its bar never disagree) — never a
   horizontal bar chart of its own; a card whose lines are still read is
   `wireframe`d alone (its title shown, placeholders for its lines — never a
   "Loading…" line); a count per day over the last year (GitHub-style
@@ -2808,7 +2835,17 @@ the **shared source**, never one dashboard:
   ThingsBoard's reason (`apiMessage`: "You don't have permission to perform
   this operation!" for a user who may only look); a shared piece that saves
   takes the dashboard's toasts, `[notices]="toasts"` (`tb-device-settings-card`,
-  `tb-alarm-list`).
+  `tb-alarm-list`). A toast with something to do has a link under its
+  message (`show(…, { action: { label, run } })`: it runs, the toast closes).
+- **A newer bundle than the page runs:** ThingsBoard loads the extension once a
+  page and keeps it until the page is reloaded, so a tab left open across a
+  `yarn upload` runs the old code. Every dashboard's toasts watch
+  for it (`watchBundleUpdates`, `dashboard/bundle-updates.ts` — the bundle's
+  ETag by a HEAD as the page first shows a dashboard, every 5 minutes and as
+  the tab comes back into view; one notice a page, the last non-nested toasts'
+  — Home's for an app inside it): "A new version is available", until closed,
+  with Reload (unapplied edits: the browser's own leave warning). The dev
+  bundle (`appBuild()` "development", `app-build.ts`) never checks.
 - **Access syncs by itself after an edit** (`AccessStore.settle` →
   `syncPending`): a new site, a site whose market or product line
   changed — the groups
@@ -3187,6 +3224,12 @@ the **shared source**, never one dashboard:
   toast when clicked). A field that does need a note (the site's Google
   Chat webhook) gets an info icon beside its label, its text in the `tbTip`
   bubble (`form.tb-label-info`) — never helper text under the field.
+  **An info icon's note is concise** (every `tb-info-icon`: a field's, a
+  figure's, a card's, a chart's): a few plain words, one short line — what
+  the figure counts or the setting does, never its title said again, never a
+  second sentence, no "Each …" / "The …" lead-in ("Total time out of range,
+  by kind" — not "Each device's time out of its range, added up, by which way
+  it was out").
 - Don't add dashboard-only size/colour/timing knobs (CSS variables or inputs a
   single dashboard sets). If a shared piece should look different, change it
   for everyone.
@@ -3195,6 +3238,16 @@ the **shared source**, never one dashboard:
 
 ### Component Conventions
 
+- **No class name or id an ad blocker hides.** Browser ad blockers (Brave's
+  built-in one, uBlock Origin, AdGuard) hide any element whose class or id is
+  on their lists' generic rules — EasyList's and AdGuard's `##.ad-sidebar`,
+  `##.ad-main`, `##.ad-bar`, `##.ad-link`, thousands more — whatever our
+  styles say. Asphalt's prefix was `ad-`: a colleague's Brave hid its whole
+  sidebar (20 November 2026; now `asph-`, the ESF asset view's `eav-`). So no
+  class or id starts with `ad-` / `ads-` / `adv-`, and none is a word like
+  `banner`, `sponsor`, `promo` or `advert`; a new component's prefix is
+  checked against EasyList (`easylist.to/easylist/easylist.txt`: no
+  `##.<class>` or `###<id>` line for it).
 - Component selector prefix: `tb-` (enforced by ESLint). Dashboards import
   ThingsBoard's `SharedModule`, so a selector that ThingsBoard already uses
   clashes at runtime ("NG0300: Multiple components match node with tagname …").
@@ -3267,8 +3320,11 @@ the **shared source**, never one dashboard:
     `tbTipPlacement="below"` — a control at a widget's top; the tab group's
     options' tooltips are `tbTip`, its `tooltipPosition` the side they
     prefer) — or beside it, centred on it, to its right
-    (`tbTipPlacement="right"`: a narrow column's — the Time Machine's — its
-    caret on its left edge; its left when there's no room), kept inside the window
+    (`tbTipPlacement="right"`: a narrow column's — the Time Machine's — and
+    the figures strip's info icons, `tb-info-icon placement="right"`, the
+    value under the label left in view; its caret on its left edge; its left
+    when there's no room; every other `tb-info-icon` opens above — its note
+    is always `tbTip`'s bubble), kept inside the window
     — always on the part of the element in view (a tall one scrolled half out
     of its column: the middle of what shows), following what shows as its
     column scrolls under the resting pointer (the Time Machine scrubbed with
