@@ -36,7 +36,8 @@ import { injectCss } from "../../../components/shared/cdn-loader";
 import { CountMarkComponent } from "../../../components/shared/count-mark/count-mark.component";
 import { DashboardAlarm, alarmsTab, clearDashboardAlarm, countAlarmsByOriginator, subscribeActiveAlarms } from "../../../components/shared/dashboard/dashboard-alarms";
 import { dashboardRailItems, isTenantAdmin, DashboardTheme, readUserSettings } from "../../../components/shared/dashboard/dashboard-preferences";
-import { DashboardHost, NestedDashboard, dashboardWidgetSettings } from "../../../components/shared/dashboard/nested-dashboard";
+import { DashboardHost, NestedDashboard, dashboardWidgetSettings, nestedUrlParams, ownsUrlState } from "../../../components/shared/dashboard/nested-dashboard";
+import { readDashboardUrlState, watchDashboardUrlState, writeDashboardUrlState } from "../../../components/shared/dashboard/dashboard-url-state";
 import { byNamePageLink, removeSubscriptions, subscribeLatestChanges } from "../../../components/shared/dashboard/dashboard-subscriptions";
 import { formatWhen, relativeTime } from "../../../components/shared/time-format";
 import { QUIET_REQUEST, apiMessage, fmtNumber, parseDescription, parseNumber, parseObject } from "../../../components/shared/value-utils";
@@ -518,6 +519,10 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
     this.loadBurners();
     this.subscribeBurners();
     this.subscribeAlarms();
+    // The URL's dashboard state: the page (and the Devices page's list, the Settings page's section) named there shows — a reload
+    // stays on it — and every change to it (the browser's Back / Forward, a pasted link) is followed.
+    watchDashboardUrlState(this.ctx, this.destroyRef, (state) => this.applyUrlState(state));
+    this.applyUrlState();
     this.host?.attach(this);
   }
 
@@ -550,26 +555,91 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
     this.cd.detectChanges();
   }
 
-  /**
-   * A rail page: back to the view it last showed. A list's own id (an older link's "tanks" / "burners") opens the Devices page on
-   * it; an id that isn't one of its pages (Home's) opens the Devices page — else the page has no view, and its sidebar nothing.
-   */
+  /** A rail page (or an older link's list id): a new entry in the URL. */
   selectPage(id: string): void {
+    this.showPage(id);
+    this.writeUrlState();
+  }
+
+  /** The Devices page's list (Tanks | Burners), kept in the URL (rewriting the entry). */
+  selectView(id: string): void {
+    this.showView(id);
+    this.writeUrlState(true);
+  }
+
+  /** The Settings page's section (on its own: nested, it has no Settings page), kept in the URL (rewriting the entry). */
+  selectSettingsSection(id: string): void {
+    this.settingsSection = id;
+    this.writeUrlState(true);
+  }
+
+  /**
+   * A page: back to the view it last showed. A list's own id (an older link's "tanks" / "burners") opens the Devices page on it; an
+   * id that isn't one of its pages (Home's) opens the Devices page — else the page has no view, and its sidebar nothing.
+   */
+  private showPage(id: string): void {
     if (id === "tanks" || id === "burners") {
       this.page = "devices";
-      this.selectView(id);
+      this.showView(id);
       return;
     }
     this.page = id in this.pageView ? (id as DashboardPage) : "devices";
-    this.selectView(this.pageView[this.page]);
+    this.showView(this.pageView[this.page]);
   }
 
   /** A view of the current page: the Devices page's Tanks | Burners (one it doesn't have: Tanks), or the page's own. */
-  selectView(id: string): void {
+  private showView(id: string): void {
     const own = this.page === "devices" ? ["tanks", "burners"] : [this.page];
     this.view = (own.includes(id) ? id : own[0]) as DashboardView;
     this.pageView[this.page] = this.view;
     this.ensureReport();
+  }
+
+  // -- the URL's dashboard state -----------------------------------------------------
+
+  /**
+   * Where the dashboard is, into the URL (`writeDashboardUrlState`; nested, with its app's id), so a reload stays on it: the
+   * Reports page, the Settings page and its section, or the Devices page's list — nothing for its first, Tanks. `replace`
+   * rewrites the current history entry (a list, a section) instead of adding one (a page).
+   */
+  private writeUrlState(replace = false): void {
+    const params =
+      this.page === "reports"
+        ? { page: "reports" }
+        : this.page === "settings"
+          ? { page: "settings", section: this.settingsSection }
+          : this.view === "burners"
+            ? { page: "devices", view: "burners" }
+            : {};
+    writeDashboardUrlState(this.ctx, nestedUrlParams(this.host, params), replace);
+  }
+
+  /** Follow the URL's state (at start, and as it changes): its page, list and section show — none named, the Devices page's Tanks. */
+  private applyUrlState(state?: string | null): void {
+    const params = readDashboardUrlState(this.ctx, state);
+    if (!ownsUrlState(this.host, params)) {
+      return; // nested, and the URL is another app's (or Home's own page)
+    }
+    const named = params["page"];
+    // Settings is its own rail's alone: nested, its sections are Home's.
+    const page: DashboardPage = named === "reports" ? "reports" : named === "settings" && !this.host ? "settings" : "devices";
+    if (page === "settings") {
+      const section = this.settingsSections.find((x) => x.id === params["section"])?.id;
+      if (section) {
+        this.settingsSection = section;
+      }
+    }
+    if (page === "devices") {
+      if (this.page !== "devices") {
+        this.showPage("devices");
+      }
+      this.showView(params["view"] === "burners" ? "burners" : "tanks");
+    } else if (page !== this.page) {
+      this.showPage(page);
+    }
+    if (state !== undefined) {
+      this.cd.detectChanges(); // a change after start (at start, the first render follows)
+    }
   }
 
   toggleTheme(): void {

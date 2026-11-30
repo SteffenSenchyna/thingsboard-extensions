@@ -33,6 +33,7 @@ import {
   AggregationType,
   AliasFilterType,
   AttributeScope,
+  DataSortOrder,
   EntityDataQuery,
   EntityFilter,
   EntityKeyType,
@@ -71,7 +72,15 @@ import { TB_CUSTOM_TIMEFRAME, TB_WINDOW_TIMEFRAMES, TB_WINDOW_TIMEFRAME_OPTIONS,
 import { CheckFilterComponent } from "../../../components/shared/check-filter/check-filter.component";
 import type { TrendPoint } from "../../../components/shared/trend-chart/trend-chart.component";
 import { QcLabReportsComponent } from "../../components/qc-lab-reports/qc-lab-reports.component";
-import { QcReport, ReportChannel, buildQcReport, channelRange } from "../../components/qc-lab-reports/qc-lab-reports.models";
+import {
+  MAX_HOLD_MS,
+  QcReport,
+  ReportChannel,
+  StoredChannel,
+  buildQcReport,
+  channelRange,
+  parseHourStats,
+} from "../../components/qc-lab-reports/qc-lab-reports.models";
 import { MetricChartCardComponent, MetricChartSection } from "../../../components/shared/metric-chart-card/metric-chart-card.component";
 import { LineChartThreshold } from "../../../components/shared/line-chart/line-chart.component";
 import { LorawanSignalCardComponent } from "../../../components/shared/lorawan-signal-card/lorawan-signal-card.component";
@@ -106,6 +115,15 @@ import { TimeMachinePickerComponent } from "../../../components/shared/time-mach
 /** The user settings' prefix of its Time Machine view's switches and window (`qcLabLargeCharts`, `qcLabAlarmsFirst`, `qcLabTimeframe`,
  *  `qcLabRange`) — the "Time Machine" switch itself is never saved. */
 const TIME_MACHINE_SETTINGS = "qcLab";
+
+/**
+ * The "QC compliance" calculated fields' stored history reaches back to here (2025-04-10, Edmonton midnight: their rebuild's
+ * start, before the first QC device): a window (and the one before it) from here on is read from what they store — each device's
+ * states, its out of range readings kept and its hours, three light reads — an older one from the raw readings.
+ */
+const QC_STORED_SINCE = Date.UTC(2025, 3, 10, 6);
+/** The Reports page's reads of what's stored at once (each a few kilobytes). */
+const REPORT_STORED_READS_AT_ONCE = 24;
 
 /**
  * The Reports page's raw reads cover at most this many days each — a longer window is read in pieces: a month of a device reporting
@@ -176,6 +194,8 @@ interface DeviceRow {
   humidityValue: number | null;
   /** The condensed Readings column's sort value: channel 1, or the ambience temperature. */
   readingValue: number | null;
+  /** Each reading's latest time (ms), by key (`temperatureChn1`, …; none: absent) — the Reports page's stored states hold to it. */
+  readingTs: Record<string, number>;
   alarmCount: number;
   /** Whether a "Channel N Threshold" alarm is active — colours that channel's value. */
   chn1Alarm: boolean;
@@ -1362,8 +1382,12 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   private readonly reportPieces = new Map<string, { at: number; data: Record<string, TrendPoint[]> }>();
   /** The window read last (its start, days and end): a change reads again. */
   private reportKey = "";
-  /** Each device's raw readings over the window and the window before, by key. */
+  /** Each device's raw readings over the window and the window before, by key (a window from before the stored history). */
   private reportReadings = new Map<string, { cur: Record<string, TrendPoint[]>; prev: Record<string, TrendPoint[]> }>();
+  /** What each device's QC compliance fields store over the window and the one before, by key; null: the raw readings above. */
+  private reportStored: Map<string, Record<string, StoredChannel>> | null = null;
+  /** Each device's stored read lately, by device and window ({@link REPORT_PIECE_CACHE_MS}). */
+  private readonly reportStoredReads = new Map<string, { at: number; data: Record<string, StoredChannel> }>();
   private reportReadAt: number | undefined;
 
   /** The Reports page's window, in days (a calendar range's span, else the picker's). */
@@ -1433,9 +1457,11 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   }
 
   /**
-   * Read the Reports page's window: each device's raw readings — a probe's two channels, an ambience sensor's temperature and
-   * humidity — over it, the page shown as soon as they're in; then over the window before (the same days, to the same time), which
-   * only the figures strip and This period vs last wait on. A new window cancels the reads under way.
+   * Read the Reports page's window. From what the QC compliance fields store (the window and the one before both from
+   * {@link QC_STORED_SINCE} on): each device's states and kept readings over both, its hours over the window — the page shown once
+   * they're in. Else each device's raw readings — a probe's two channels, an ambience sensor's temperature and humidity — over it,
+   * the page shown as soon as they're in; then over the window before (the same days, to the same time), which only the figures
+   * strip and This period vs last wait on. A new window cancels the reads under way.
    */
   private loadReport(): void {
     if (!this.devicesLoaded) {
@@ -1447,6 +1473,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     this.reportLoading = true;
     this.reportPreviousLoading = true;
     this.reportReadings = new Map();
+    this.reportStored = null;
     this.buildReport();
     const back = (ts: number) => {
       const d = new Date(ts);
@@ -1456,7 +1483,26 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     const end = Math.min(w.end, Date.now());
     const now = Date.now();
     this.reportPieces.forEach((piece, id) => now - piece.at >= REPORT_PIECE_CACHE_MS && this.reportPieces.delete(id));
+    this.reportStoredReads.forEach((read, id) => now - read.at >= REPORT_PIECE_CACHE_MS && this.reportStoredReads.delete(id));
     this.reportReads?.unsubscribe();
+    if (back(w.start) >= QC_STORED_SINCE) {
+      // A past window's end: each channel's reading then read too (the Out of range at the end card's).
+      const past = this.reportTimeframe === TB_CUSTOM_TIMEFRAME && end < now - 60 * 1000;
+      this.reportReads = this.readStoredWindow(back(w.start), w.start, end, past)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((stored) => {
+          if (this.reportKey !== key) {
+            return; // another window was asked for meanwhile
+          }
+          this.reportStored = stored;
+          this.reportReadAt = Date.now();
+          this.reportLoading = false;
+          this.reportPreviousLoading = false;
+          this.buildReport();
+          this.cd.detectChanges();
+        });
+      return;
+    }
     this.reportReads = this.readReportWindow(w.start, end)
       .pipe(
         tap((cur) => {
@@ -1485,6 +1531,84 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
       });
   }
 
+  /** A device's channels' keys: a probe's two, an ambience sensor's temperature and humidity. */
+  private reportKeysOf(r: DeviceRow): string[] {
+    return r.kind === "ambience" ? ["temperature", "humidity"] : ["temperatureChn1", "temperatureChn2"];
+  }
+
+  /**
+   * What every device's QC compliance fields store, by device and key: its states and kept readings over [prevStart, end] with the
+   * last few states before it (the state the window before starts in), its hours over [start, end] — and, `past`, each channel's
+   * reading at `end`. {@link REPORT_STORED_READS_AT_ONCE} devices at a time.
+   */
+  private readStoredWindow(prevStart: number, start: number, end: number, past: boolean): Observable<Map<string, Record<string, StoredChannel>>> {
+    return from(this.devicesRows).pipe(
+      mergeMap((r) => this.readStored(r, prevStart, start, end, past).pipe(map((data) => ({ id: r.deviceId, data }))), REPORT_STORED_READS_AT_ONCE),
+      toArray(),
+      map((read) => new Map(read.map(({ id, data }) => [id, data])))
+    );
+  }
+
+  /** One device's stored figures ({@link readStoredWindow}): read lately ({@link REPORT_PIECE_CACHE_MS}), that read again. */
+  private readStored(r: DeviceRow, prevStart: number, start: number, end: number, past: boolean): Observable<Record<string, StoredChannel>> {
+    const keys = this.reportKeysOf(r);
+    const id = `${r.deviceId}|${prevStart}|${start}|${end}|${past}`;
+    const kept = this.reportStoredReads.get(id);
+    if (kept && Date.now() - kept.at < REPORT_PIECE_CACHE_MS) {
+      return of(kept.data).pipe(observeOn(asapScheduler)); // never at once: the page's change detection isn't re-entered
+    }
+    const entity = { entityType: EntityType.DEVICE, id: r.deviceId };
+    const read = (ks: string[], from: number, to: number, limit: number, order: DataSortOrder) =>
+      this.ctx.attributeService.getEntityTimeseries(entity, ks, from, to, limit, AggregationType.NONE, undefined, order, undefined, QUIET_REQUEST).pipe(
+        retry({ count: 1, delay: 1000 }),
+        map((data: any) => data ?? {}),
+        catchError(() => of(null))
+      );
+    const states = keys.map((k) => `qcState_${k}`);
+    const outs = keys.map((k) => `qcOut_${k}`);
+    return forkJoin({
+      streams: read([...states, ...outs], prevStart, end, 50000, DataSortOrder.ASC),
+      before: read(states, 0, prevStart - 1, 3, DataSortOrder.DESC),
+      hours: read(keys.map((k) => `qcHour_${k}`), start, end, 50000, DataSortOrder.ASC),
+      last: past ? read(keys, end - MAX_HOLD_MS, end, 1, DataSortOrder.DESC) : of(null),
+    }).pipe(
+      map(({ streams, before, hours, last }) => {
+        const points = (data: any, k: string) =>
+          ((data?.[k] ?? []) as { ts: number; value: unknown }[])
+            .map((pt) => ({ ts: Number(pt.ts), value: pt.value }))
+            .filter((pt) => Number.isFinite(pt.ts))
+            .sort((a, b) => a.ts - b.ts);
+        const data = Object.fromEntries(
+          keys.map((k): [string, StoredChannel] => {
+            const latestTs = r.readingTs[k] ?? null;
+            const lastPoint = points(last, k).pop();
+            return [
+              k,
+              {
+                states: [...points(before, `qcState_${k}`), ...points(streams, `qcState_${k}`)].map((p) => ({ ts: p.ts, value: String(p.value) })),
+                outs: points(streams, `qcOut_${k}`)
+                  .map((p) => ({ ts: p.ts, value: Number(p.value) }))
+                  .filter((p) => Number.isFinite(p.value)),
+                hours: parseHourStats(points(hours, `qcHour_${k}`)),
+                latestTs,
+                lastValue: past ? (lastPoint ? parseNumber(lastPoint.value) : null) : this.latestReadingOf(r, k),
+              },
+            ];
+          })
+        );
+        if (streams && before && hours && (!past || last)) {
+          this.reportStoredReads.set(id, { at: Date.now(), data }); // kept only when every read came in
+        }
+        return data;
+      })
+    );
+  }
+
+  /** A device's latest reading of `key` (the Devices table's). */
+  private latestReadingOf(r: DeviceRow, key: string): number | null {
+    return key === "temperatureChn1" ? r.chn1Value : key === "temperatureChn2" ? r.chn2Value : key === "temperature" ? r.temperatureValue : r.humidityValue;
+  }
+
   /**
    * Every device's raw readings over [start, end], by device and key, oldest first: read in pieces of at most
    * {@link REPORT_PIECE_DAYS} days, {@link REPORT_READS_AT_ONCE} at a time, each device's pieces joined in order.
@@ -1498,7 +1622,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     const jobs = this.devicesRows.flatMap((r) =>
       pieces.map(([pieceStart, pieceEnd]) => ({
         id: r.deviceId,
-        keys: r.kind === "ambience" ? ["temperature", "humidity"] : ["temperatureChn1", "temperatureChn2"],
+        keys: this.reportKeysOf(r),
         pieceStart,
         pieceEnd,
       }))
@@ -1606,6 +1730,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
    */
   private reportChannelsOf(r: DeviceRow, name: string): ReportChannel[] {
     const read = this.reportReadings.get(r.deviceId);
+    const stored = this.reportStored?.get(r.deviceId);
     const fahrenheit = String(r.deviceSettings[this.tempUnitFrom.key] ?? "").toLowerCase() === "fahrenheit";
     const site = r.siteCode ? (r.siteLabel ? `${r.siteLabel} (${r.siteCode})` : r.siteCode) : "";
     const channel = (key: string, label: string, quantity: "temperature" | "humidity", configKey: string): ReportChannel => ({
@@ -1619,6 +1744,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
       quantity,
       unit: quantity === "humidity" ? "%" : "°C",
       range: channelRange(r.objectValues[configKey], quantity === "temperature" && fahrenheit),
+      stored: this.reportStored ? (stored?.[key] ?? { states: [], outs: [], hours: [], latestTs: null, lastValue: null }) : null,
       points: read?.cur[key] ?? [],
       previousPoints: read?.prev[key] ?? [],
     });
@@ -1628,7 +1754,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     return ([1, 2] as const)
       .filter((n) => {
         const set = String(n === 1 ? r.sensorChannel1 : r.sensorChannel2);
-        return set !== "contactSwitch" && (set !== "none" || !!read?.cur[`temperatureChn${n}`]?.length);
+        return set !== "contactSwitch" && (set !== "none" || !!read?.cur[`temperatureChn${n}`]?.length || !!stored?.[`temperatureChn${n}`]?.hours.length);
       })
       .map((n) => channel(`temperatureChn${n}`, `Channel ${n}`, "temperature", `temperatureChn${n}AlarmConfig`));
   }
@@ -1740,6 +1866,11 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
                 humidityValue: parseNumber(ts["humidity"]?.value),
                 readingValue: parseNumber(
                   this.ambienceTypes.includes(type) ? ts["temperature"]?.value : ts["temperatureChn1"]?.value,
+                ),
+                readingTs: Object.fromEntries(
+                  ["temperatureChn1", "temperatureChn2", "temperature", "humidity"]
+                    .filter((k) => Number(ts[k]?.ts) > 0 && ts[k]?.value !== undefined && ts[k]?.value !== "")
+                    .map((k) => [k, Number(ts[k].ts)]),
                 ),
                 alarmCount: this.deviceAlarmCount.get(deviceId) ?? 0,
                 chn1Alarm: this.deviceChannelAlarms.get(deviceId)?.chn1 ?? false,

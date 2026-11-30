@@ -57,7 +57,7 @@
         </ng-container>
 
         <!-- Settings page: its sections. -->
-        <tb-section-nav *ngIf="page === 'settings'" [items]="settingsSections" [active]="settingsSection" (activeChange)="settingsSection = $event"></tb-section-nav>
+        <tb-section-nav *ngIf="page === 'settings'" [items]="settingsSections" [active]="settingsSection" (activeChange)="selectSettingsSection($event)"></tb-section-nav>
         </div>
       </div>
 

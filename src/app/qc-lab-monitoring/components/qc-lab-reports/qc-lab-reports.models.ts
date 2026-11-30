@@ -25,8 +25,9 @@ import { formatClockTime, formatDateTime, formatDuration, formatShortDate } from
 import { fmtNumber } from "../../../components/shared/value-utils";
 
 // The QC Lab Reports page: how well each channel kept to its range over a window — the range its own threshold alarm is set to
-// (a probe channel's `temperatureChnNAlarmConfig`, an ambience sensor's `temperatureAlarmConfig` / `humidityAlarmConfig`) — from its
-// raw readings. A reading stands for the time until the next one (at most {@link MAX_HOLD_MS} — past that, no data), so a probe
+// (a probe channel's `temperatureChnNAlarmConfig`, an ambience sensor's `temperatureAlarmConfig` / `humidityAlarmConfig`) — from
+// what the "QC compliance" calculated fields store as each reading comes in ({@link StoredChannel}; a window before they reach back:
+// the raw readings). A reading stands for the time until the next one (at most {@link MAX_HOLD_MS} — past that, no data), so a probe
 // reporting hourly gives its time in range to the hour; an excursion runs from its first reading out of range to the first back in
 // it, both the readings' own times — and ends only once back in range for {@link EXCURSION_SETTLE_MS}.
 
@@ -156,7 +157,39 @@ export function rangeText(r: ChannelRange, unit: string): string {
   return r.low !== null ? `≥ ${num1(r.low)}${u}` : `≤ ${num1(r.high!)}${u}`;
 }
 
-/** One channel in the report: its device, which reading, where, its range and its raw readings over the window (and the one before). */
+/** An hour of a channel's readings as the QC compliance field stores it (`qcHour_<key>`: "lowest,highest,sum,count" at its start). */
+export interface HourStats {
+  ts: number;
+  min: number;
+  max: number;
+  sum: number;
+  n: number;
+}
+
+/**
+ * What a channel's "QC compliance" calculated field stores, written only as something changes — the report's source:
+ *  - `qcState_<key>`: at a reading where its state changes, "i" in range, "l" under, "h" over, "u" no range set — "!" after it when
+ *    more than {@link MAX_HOLD_MS} pass before the next reading (its hold ends then); at a limits change (or where its history was
+ *    rebuilt from), the state then with "~" — not a reading: the state changes, the hold goes on;
+ *  - `qcOut_<key>`: a reading out of range that's the most extreme of its run within its hour — a window starting on an hour finds
+ *    the run's peak in it among these;
+ *  - `qcHour_<key>`: each hour's lowest, highest, sum and count.
+ */
+export interface StoredChannel {
+  /** Its states, oldest first: the last few before the read's start (the state it starts in), then every one to its end. */
+  states: { ts: number; value: string }[];
+  /** Its readings out of range kept, oldest first. */
+  outs: TrendPoint[];
+  /** Its hours in the window (the window before needs none). */
+  hours: HourStats[];
+  /** Its newest reading (its hold ends {@link MAX_HOLD_MS} after it); null: none. */
+  latestTs: number | null;
+  /** Its reading at the window's end (the Out of range now card's): its latest, a window to now; else read for it; null: unknown. */
+  lastValue: number | null;
+}
+
+/** One channel in the report: its device, which reading, where, its range, and what's stored for it — or its raw readings over the
+ *  window (and the one before), a window from before the stored history. */
 export interface ReportChannel {
   /** `<device id>|<key>`. */
   id: string;
@@ -172,6 +205,8 @@ export interface ReportChannel {
   quantity: Quantity;
   unit: string;
   range: ChannelRange | null;
+  /** What its QC compliance field stores (over the window and the one before); null: its raw readings below. */
+  stored: StoredChannel | null;
   points: TrendPoint[];
   previousPoints: TrendPoint[];
 }
@@ -330,6 +365,155 @@ export function channelStats(
   stats.last = pts[pts.length - 1].value;
   stats.mean = pts.reduce((t, p) => t + p.value, 0) / pts.length;
   return stats;
+}
+
+/** The stored states as stretches [from, to, state], touching ones of a state joined: each holds until the next point — after a
+ *  reading marked "!" {@link MAX_HOLD_MS} at most, a "~" point keeping the hold it falls in; the last until its newest reading's
+ *  hold ends (or `end`). Past a hold, nothing ("n" — not a stretch). */
+function storedStretches(s: StoredChannel, end: number): [number, number, string][] {
+  const out: [number, number, string][] = [];
+  let holdEnd: number | null = null;
+  s.states.forEach((p, i) => {
+    const state = p.value.charAt(0);
+    if (!p.value.endsWith("~")) {
+      holdEnd = p.value.endsWith("!") ? p.ts + MAX_HOLD_MS : null;
+    }
+    const next = i + 1 < s.states.length ? s.states[i + 1].ts : null;
+    let to = next ?? end;
+    if (next === null && s.latestTs !== null) {
+      to = Math.min(to, s.latestTs + MAX_HOLD_MS);
+    }
+    if (holdEnd !== null) {
+      to = Math.min(to, holdEnd);
+    }
+    if (to > p.ts) {
+      const last = out[out.length - 1];
+      if (last && last[2] === state && last[1] === p.ts) {
+        last[1] = to;
+      } else {
+        out.push([p.ts, to, state]);
+      }
+    }
+  });
+  return out;
+}
+
+/** The first index of `list` (by `ts`, oldest first) at or after `ts`. */
+function firstAtOrAfter(list: { ts: number }[], ts: number): number {
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (list[mid].ts < ts) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo;
+}
+
+/**
+ * A channel's figures over [start, end] from what its QC compliance field stores — the same figures {@link channelStats} gives from
+ * the raw readings, a reading from before the window holding into it: its stretches in range, under and over it from its states;
+ * its excursions their runs out one way, clipped to the window, each its most extreme kept reading in the window (one held in from
+ * before it alone: its run's before it); its readings' count, lowest, highest and average from its hours.
+ */
+export function storedChannelStats(
+  c: Pick<ReportChannel, "id" | "device" | "channel" | "site" | "quantity" | "unit" | "range">,
+  s: StoredChannel,
+  start: number,
+  end: number
+): ChannelStats {
+  const stats: ChannelStats = { readings: 0, min: null, max: null, mean: null, last: s.lastValue, excursions: [], heldSpans: [], lowSpans: [], highSpans: [] };
+  let sum = 0;
+  s.hours.forEach((h) => {
+    if (h.ts >= start && h.ts < end) {
+      stats.readings += h.n;
+      sum += h.sum;
+      stats.min = stats.min === null ? h.min : Math.min(stats.min, h.min);
+      stats.max = stats.max === null ? h.max : Math.max(stats.max, h.max);
+    }
+  });
+  stats.mean = stats.readings ? sum / stats.readings : null;
+  const rangeLabel = c.range ? rangeText(c.range, c.unit) : "";
+  const join = (list: Span[], from: number, to: number) => {
+    const prev = list[list.length - 1];
+    if (prev && prev[1] === from) {
+      prev[1] = to;
+    } else {
+      list.push([from, to]);
+    }
+  };
+  const runs: Excursion[] = [];
+  storedStretches(s, end).forEach(([a, b, state]) => {
+    const from = Math.max(a, start);
+    const to = Math.min(b, end);
+    if (to <= from || (state !== "i" && state !== "l" && state !== "h")) {
+      return;
+    }
+    join(stats.heldSpans, from, to);
+    if (state === "i") {
+      return;
+    }
+    const kind = state === "l" ? "low" : "high";
+    join(kind === "low" ? stats.lowSpans : stats.highSpans, from, to);
+    // Its peak: the most extreme kept reading of it in the window — none (a reading from before it holds it in): its run's before.
+    const i = firstAtOrAfter(s.outs, from);
+    const j = firstAtOrAfter(s.outs, to);
+    let vs = s.outs.slice(i, j).map((p) => p.value);
+    if (!vs.length) {
+      vs = s.outs.slice(firstAtOrAfter(s.outs, a), i).map((p) => p.value);
+    }
+    runs.push({
+      channelId: c.id,
+      device: c.device,
+      channel: c.channel,
+      site: c.site,
+      kind,
+      way: outWay(c.quantity, kind),
+      start: from,
+      end: to,
+      peak: vs.length ? (kind === "low" ? Math.min(...vs) : Math.max(...vs)) : NaN,
+      unit: c.unit,
+      range: rangeLabel,
+      ongoing: to >= end - 1,
+    });
+  });
+  // Excursions one way with less than EXCURSION_SETTLE_MS back in range between them are one.
+  stats.excursions = runs.reduce<Excursion[]>((list, e) => {
+    const prev = list[list.length - 1];
+    if (prev && prev.kind === e.kind && e.start - prev.end < EXCURSION_SETTLE_MS) {
+      prev.end = e.end;
+      prev.ongoing = e.ongoing;
+      if (Number.isFinite(e.peak)) {
+        prev.peak = !Number.isFinite(prev.peak) ? e.peak : e.kind === "low" ? Math.min(prev.peak, e.peak) : Math.max(prev.peak, e.peak);
+      }
+    } else {
+      list.push(e);
+    }
+    return list;
+  }, []);
+  return stats;
+}
+
+/** A channel's readings over a window as hours (stored) or as readings, each one sample (the temperature chart's and slots'). */
+function samplesOf(c: ReportChannel, start: number, end: number): HourStats[] {
+  if (c.stored) {
+    return c.stored.hours.filter((h) => h.ts >= start && h.ts < end);
+  }
+  return c.points.filter((p) => p.ts >= start && p.ts < end && Number.isFinite(p.value)).map((p) => ({ ts: p.ts, min: p.value, max: p.value, sum: p.value, n: 1 }));
+}
+
+/** A channel's QC compliance hours from their stored text ("lowest,highest,sum,count"); a malformed one left out. */
+export function parseHourStats(points: { ts: number; value: unknown }[]): HourStats[] {
+  return points
+    .map((p) => {
+      const [min, max, sum, n] = String(p.value).split(",").map(Number);
+      return { ts: Number(p.ts), min, max, sum, n };
+    })
+    .filter((h) => Number.isFinite(h.ts) && Number.isFinite(h.min) && Number.isFinite(h.max) && Number.isFinite(h.sum) && h.n > 0)
+    .sort((a, b) => a.ts - b.ts);
 }
 
 export interface QcReportInput {
@@ -491,8 +675,8 @@ export function buildQcReport(input: QcReportInput): QcReport {
   };
   const rows = input.channels.map((c) => ({
     c,
-    s: channelStats(c, c.points, start, shownEnd),
-    p: channelStats(c, c.previousPoints, back(start), back(shownEnd)),
+    s: c.stored ? storedChannelStats(c, c.stored, start, shownEnd) : channelStats(c, c.points, start, shownEnd),
+    p: c.stored ? storedChannelStats(c, c.stored, back(start), back(shownEnd)) : channelStats(c, c.previousPoints, back(start), back(shownEnd)),
   }));
   const ranged = rows.filter((r) => r.c.range);
   // Each device — never a channel — its channels together: a probe's two, an ambience sensor's temperature and humidity. Its time
@@ -704,17 +888,24 @@ export function buildQcReport(input: QcReportInput): QcReport {
   // The temperature channels an hour (a day past QC_HOURLY_MAX_DAYS): their highest, average and lowest readings; their limits.
   const bucket = days <= QC_HOURLY_MAX_DAYS ? HOUR_MS : DAY_MS;
   const temps = rows.filter((r) => r.c.quantity === "temperature");
-  const buckets = new Map<number, number[]>();
+  // Each bucket: its readings' highest, sum and count, lowest — from the channels' hours (stored) or readings.
+  const buckets = new Map<number, HourStats>();
   temps.forEach((r) =>
-    r.c.points.forEach((p) => {
-      if (p.ts >= start && p.ts < shownEnd && Number.isFinite(p.value)) {
-        const b = start + Math.floor((p.ts - start) / bucket) * bucket + bucket / 2;
-        (buckets.get(b) ?? buckets.set(b, []).get(b)!).push(p.value);
+    samplesOf(r.c, start, shownEnd).forEach((h) => {
+      const b = start + Math.floor((h.ts - start) / bucket) * bucket + bucket / 2;
+      const had = buckets.get(b);
+      if (had) {
+        had.min = Math.min(had.min, h.min);
+        had.max = Math.max(had.max, h.max);
+        had.sum += h.sum;
+        had.n += h.n;
+      } else {
+        buckets.set(b, { ...h, ts: b });
       }
     })
   );
   const times = [...buckets.keys()].sort((a, b) => a - b);
-  const line = (fn: (vs: number[]) => number) => times.map((ts) => ({ ts, value: Math.round(fn(buckets.get(ts)!) * 10) / 10 }));
+  const line = (fn: (h: HourStats) => number) => times.map((ts) => ({ ts, value: Math.round(fn(buckets.get(ts)!) * 10) / 10 }));
   // Each limit the one most of the temperature channels use (94 at 21–25 °C, one at 23–25 °C: 21 and 25 drawn).
   const usual = (values: (number | null | undefined)[]): number[] => {
     const counts = new Map<number, number>();
@@ -725,9 +916,9 @@ export function buildQcReport(input: QcReportInput): QcReport {
   const limit = "var(--c-bg-major-normal)";
   const temperature = {
     series: [
-      { name: "Highest", color: "var(--c-chart-2)", data: line((vs) => Math.max(...vs)) },
-      { name: "Average", color: "var(--c-chart-1)", data: line((vs) => vs.reduce((a, b) => a + b, 0) / vs.length) },
-      { name: "Lowest", color: "var(--c-chart-3)", data: line((vs) => Math.min(...vs)) },
+      { name: "Highest", color: "var(--c-chart-2)", data: line((h) => h.max) },
+      { name: "Average", color: "var(--c-chart-1)", data: line((h) => h.sum / h.n) },
+      { name: "Lowest", color: "var(--c-chart-3)", data: line((h) => h.min) },
     ],
     // The range's lower and upper limits, each the one most temperature channels use.
     thresholds: [...usual(temps.map((r) => r.c.range?.low)), ...usual(temps.map((r) => r.c.range?.high))].map((v) => ({ value: v, color: limit, label: `${num1(v)} °C` })),
@@ -746,7 +937,9 @@ export function buildQcReport(input: QcReportInput): QcReport {
     details: {
       slots: slots
         .map((ts, i) => {
-          const inSlot = temps.flatMap((r) => r.c.points.filter((p) => p.ts >= ts && p.ts < (i + 1 < slots.length ? slots[i + 1] : shownEnd)).map((p) => p.value));
+          const inSlot = temps.flatMap((r) => samplesOf(r.c, ts, slotEnd(i)));
+          const lowest = inSlot.length ? Math.min(...inSlot.map((h) => h.min)) : null;
+          const highest = inSlot.length ? Math.max(...inSlot.map((h) => h.max)) : null;
           const outMs = slotFigures[i].out;
           return {
             id: String(i),
@@ -758,10 +951,10 @@ export function buildQcReport(input: QcReportInput): QcReport {
             outSort: outMs,
             excursions: String(excursions.filter((e) => e.start >= ts && e.start < (i + 1 < slots.length ? slots[i + 1] : shownEnd)).length),
             excursionsSort: excursions.filter((e) => e.start >= ts && e.start < (i + 1 < slots.length ? slots[i + 1] : shownEnd)).length,
-            lowest: inSlot.length ? `${num1(Math.min(...inSlot))} °C` : "—",
-            lowestSort: inSlot.length ? Math.min(...inSlot) : Number.MAX_SAFE_INTEGER,
-            highest: inSlot.length ? `${num1(Math.max(...inSlot))} °C` : "—",
-            highestSort: inSlot.length ? Math.max(...inSlot) : -Number.MAX_SAFE_INTEGER,
+            lowest: lowest === null ? "—" : `${num1(lowest)} °C`,
+            lowestSort: lowest ?? Number.MAX_SAFE_INTEGER,
+            highest: highest === null ? "—" : `${num1(highest)} °C`,
+            highestSort: highest ?? -Number.MAX_SAFE_INTEGER,
           };
         })
         .filter((_, i) => i <= lastSlot),
@@ -798,8 +991,8 @@ export function buildQcReport(input: QcReportInput): QcReport {
         icon: OUT_WAYS[e.way].icon,
         duration: e.ongoing && toNow ? `${duration(e.end - e.start)}, ongoing` : duration(e.end - e.start),
         durationSort: e.end - e.start,
-        peak: `${num1(Math.round(e.peak * 10) / 10)}${e.unit === "%" ? "%" : ` ${e.unit}`}`,
-        peakSort: e.peak,
+        peak: Number.isFinite(e.peak) ? `${num1(Math.round(e.peak * 10) / 10)}${e.unit === "%" ? "%" : ` ${e.unit}`}` : "—",
+        peakSort: Number.isFinite(e.peak) ? e.peak : e.kind === "low" ? Number.MAX_SAFE_INTEGER : -Number.MAX_SAFE_INTEGER,
         range: e.range,
       })),
     },
