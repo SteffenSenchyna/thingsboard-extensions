@@ -435,8 +435,11 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     {
       chartTitle: "Humidity",
       unit: "%",
-      yMin: 0,
-      yMax: 100,
+      // 20–80 % while every reading and limit is in it, 0–100 % once one isn't.
+      yRanges: [
+        [20, 80],
+        [0, 100],
+      ],
       fill: true,
       keys: [{ name: "humidity", label: "Humidity", color: "var(--c-chart-2)" }],
     },

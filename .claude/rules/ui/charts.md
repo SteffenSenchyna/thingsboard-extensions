@@ -143,7 +143,11 @@ where it adds something (`MetricChartKey.timeframes`: the Hour average on
 1D and 3D, where the line it follows is finer than an hour); a chart's axis held at a
 floor (`MetricChartSection.yFloor`, `tb-line-chart [yFloor]`: never under
 it whatever the readings — Aria's Rate at 0; `yMin` is only a baseline the
-data can pass); a device's state over the window as a thin bar right
+data can pass); a chart's axis in steady steps (`MetricChartSection.yRanges`,
+`tb-line-chart [yRanges]`, in place of yMin / yMax: the first range, the
+narrowest first, that holds every reading and limit line, growing past the
+last — QC Lab's humidity 20–80 %, else 0–100 %; the user's pick, 30
+November 2026); a device's state over the window as a thin bar right
 under a chart's plot, over its time labels (`MetricChartSection.stateStrip`
 → `tb-line-chart [strip]`, `line-chart/chart-strip.ts`: its string key read
 apart, never averaged — each report holding `staleAfterMs`, a silence

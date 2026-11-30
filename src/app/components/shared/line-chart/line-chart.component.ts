@@ -211,6 +211,12 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
   /** A hard floor: the axis never goes under it, whatever the data or the thresholds (a belt scale's rate, idling a little under
    *  0): a reading under it is cut off at the plot's foot, its tooltip and readout still giving the reading. */
   @Input() yFloor?: number;
+  /**
+   * Steady y ranges, the narrowest first (a humidity's `[[20, 80], [0, 100]]`): the axis takes the first that holds every reading
+   * and threshold line — a step, never a fit to the readings — and grows past the last one as {@link yMin} / {@link yMax} do.
+   * Given, it stands in for them.
+   */
+  @Input() yRanges?: [number, number][];
   /** Horizontal reference lines (e.g. alarm thresholds): the axis always reaches them, a baseline range ({@link yMin}) or not. */
   @Input() thresholds: LineChartThreshold[] = [];
   /** Text overlaid on the plot when there is nothing to draw and no load is in
@@ -711,6 +717,20 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
     const thresholds = (this.thresholds ?? []).filter((t) => isFinite(Number(t.value)));
     // Their values: the y axis reaches each (below).
     const limits = thresholds.map((t) => Number(t.value));
+    // The axis' baseline: a steady range's (the first holding every reading and limit line), else yMin / yMax.
+    let lowest = Infinity;
+    let highest = -Infinity;
+    for (const v of [...plotted.flatMap((p) => p.points.map((pt) => pt[1])), ...limits]) {
+      if (isFinite(v)) {
+        lowest = Math.min(lowest, v);
+        highest = Math.max(highest, v);
+      }
+    }
+    const steady = this.yRanges?.length
+      ? (this.yRanges.find(([a, b]) => !isFinite(lowest) || (lowest >= a && highest <= b)) ?? this.yRanges[this.yRanges.length - 1])
+      : null;
+    const baseMin = steady ? steady[0] : this.yMin;
+    const baseMax = steady ? steady[1] : this.yMax;
     // A captioned line's label sits over it (its value, ~17px tall with its gap): a line at the plot's top — the axis stretched
     // to reach it — would have its label cut off by the chart's edge, so while one is drawn the plot starts lower, leaving it room.
     const plotTop = thresholds.some((t) => !!t.label) ? PLOT_TOP_PX + THRESHOLD_LABEL_ROOM_PX : PLOT_TOP_PX;
@@ -845,23 +865,23 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
           // extent: a tank's 170 °C limit over 148 °C readings would be off the plot).
           // A callback's null leaves the end to ECharts.
           min:
-            this.yMin == null && this.yFloor == null && !limits.length
+            baseMin == null && this.yFloor == null && !limits.length
               ? undefined
               : (v: { min: number }) => {
                   const min =
-                    this.yMin != null
-                      ? Math.min(this.yMin, Math.floor(v.min), ...limits)
+                    baseMin != null
+                      ? Math.min(baseMin, Math.floor(v.min), ...limits)
                       : limits.length && isFinite(v.min) && Math.min(...limits) < v.min
                         ? Math.min(...limits)
                         : null;
                   return this.yFloor != null && (min ?? v.min) < this.yFloor ? this.yFloor : min;
                 },
           max:
-            this.yMax == null && this.yFloor == null && !limits.length
+            baseMax == null && this.yFloor == null && !limits.length
               ? undefined
               : (v: { max: number }) => {
-                  if (this.yMax != null) {
-                    return Math.max(this.yMax, Math.ceil(v.max), ...limits);
+                  if (baseMax != null) {
+                    return Math.max(baseMax, Math.ceil(v.max), ...limits);
                   }
                   if (limits.length && isFinite(v.max) && Math.max(...limits) > v.max) {
                     return Math.max(...limits);

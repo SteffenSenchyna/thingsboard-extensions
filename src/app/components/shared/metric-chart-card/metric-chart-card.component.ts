@@ -137,6 +137,9 @@ export interface MetricChartSection {
   yMax?: number;
   /** A hard floor: the axis never under it, whatever the data (`tb-line-chart`'s `yFloor`). */
   yFloor?: number;
+  /** Steady y ranges, the narrowest first: the first holding every reading and limit (`tb-line-chart`'s `yRanges`; in place of
+   *  yMin / yMax) — a humidity's 20–80 %, 0–100 % past it. */
+  yRanges?: [number, number][];
   /** A state of the device under the chart's plot as a thin bar on its time axis (`tb-line-chart [strip]`): its readings over
    *  the window, read apart from the lines (a string key: never averaged), again every few minutes while live. */
   stateStrip?: ChartStateStrip;

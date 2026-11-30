@@ -91,6 +91,7 @@ interface RailEntry {
 /**
  * The rail expanded (a list: each entry's icon and name) or collapsed (its icons): the user's pick, the same on every dashboard —
  * kept in their settings, and in this browser (local storage) so a dashboard starts as last shown, before the settings arrive.
+ * Expanded until they pick.
  */
 export const RAIL_EXPANDED_SETTING = "navRailExpanded";
 /** The rail's width, collapsed and expanded (keep in step with `rail.$width` / `$expanded-width`): marked on the dashboard root. */
@@ -104,9 +105,9 @@ const FOOT_DIVIDER_ROOM_PX = 17;
 
 function cachedRailExpanded(): boolean {
   try {
-    return window.localStorage.getItem(RAIL_EXPANDED_CACHE_KEY) === "1";
+    return window.localStorage.getItem(RAIL_EXPANDED_CACHE_KEY) !== "0"; // no pick in this browser yet: expanded
   } catch {
-    return false; // storage blocked: collapsed, until the settings arrive
+    return true; // storage blocked: expanded, until the settings arrive
   }
 }
 
@@ -114,7 +115,7 @@ function cacheRailExpanded(expanded: boolean): void {
   try {
     window.localStorage.setItem(RAIL_EXPANDED_CACHE_KEY, expanded ? "1" : "0");
   } catch {
-    // storage blocked: the next load starts collapsed until the settings arrive
+    // storage blocked: the next load starts expanded until the settings arrive
   }
 }
 
