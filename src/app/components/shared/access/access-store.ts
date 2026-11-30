@@ -3692,12 +3692,10 @@ export class AccessStore {
     }
     this.saving = true;
     this.changed();
-    let joined = "";
     this.picksGroups(v.plantIds, v.level)
       .pipe(
         switchMap(({ groups, scope }) => this.defaultHome().pipe(map((home) => ({ groups, scope, home })))),
         switchMap(({ groups, scope, home }) => {
-          joined = this.groupsText(groups);
           const body = {
             email: v.email,
             firstName: v.firstName || undefined,
@@ -3719,7 +3717,7 @@ export class AccessStore {
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe({
-        next: (made) => this.created(made, v, joined),
+        next: (made) => this.created(made),
         error: (err) => this.failed(err, "Couldn't add the user"),
       });
   }
@@ -3747,21 +3745,15 @@ export class AccessStore {
         );
   }
 
-  /** A new user made ({@link afterCreate}): its toast — added, activated or emailed — the panel closed, the lists read again. */
-  private created(
-    made: { user: { email: string }; dialog: { link: string; ttl: string } | null; activateError: unknown },
-    v: { signIn?: "google" | "password"; sendActivationMail: boolean },
-    joined: string
-  ): void {
+  /** A new user made ({@link afterCreate}): its toast ("User added"), the panel closed, the lists read again. */
+  private created(made: { dialog: { link: string; ttl: string } | null; activateError: unknown }): void {
     this.saving = false;
-    const { user, dialog, activateError } = made;
+    const { dialog, activateError } = made;
     if (activateError) {
       const why = apiMessage(activateError);
-      this.notices.error(`${user.email} added, but couldn't be activated${/[.!?]$/.test(why) ? why : `${why}.`} Use Activate on their panel.`);
+      this.notices.error(`User added, but couldn't be activated: ${/[.!?]$/.test(why) ? why : `${why}.`} Use Activate on their panel.`);
     } else {
-      const what =
-        v.signIn === "google" ? `${user.email} added — signs in with Google` : v.sendActivationMail ? `Activation email sent to ${user.email}` : `${user.email} added`;
-      this.notices.success(joined ? `${what} — in ${joined}` : what);
+      this.notices.success("User added");
     }
     this.addUserOpen = false;
     this.activationDialog = dialog;
@@ -3961,7 +3953,7 @@ export class AccessStore {
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe({
-        next: (made) => this.created(made, v, role.name),
+        next: (made) => this.created(made),
         error: (err) => this.failed(err, "Couldn't add the user"),
       });
   }
@@ -3993,7 +3985,7 @@ export class AccessStore {
     this.changed();
     this.userAction(
       this.activateAccount(user.id).pipe(finalize(() => (this.activatingUserId = ""))),
-      `${user.email} activated — signs in with Google`,
+      "User activated",
       "Couldn't activate the account",
       true,
       // Shown activated at once (the reload follows): its Activate gone, its status Active.

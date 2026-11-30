@@ -88,7 +88,11 @@ most of the fuel, one station most of it, the night's share, the busiest
 weekday), warnings first, four at most, a card's `target` opening its
 folded section and scrolling to it; nothing standing out, one card saying
 so (so the strip never pops in or out), placeholders while read. Key figures: `tb-stat-grid` (a figure's muted `note` after its
-value — "Thu, Nov 5"); a report page's figures strip: `tb-stat-grid
+value — "Thu, Nov 5"); a report page's This period vs last (beside its
+chart: Fuel's, Asphalt's, QC Lab's) four figures, its card as tall as
+the chart's — both cards `tb-collapsible-card [fill]`, its figures
+`tb-stat-grid [fill]` spread over it, the last at its foot (the user's
+pick, 30 November 2026); a report page's figures strip: `tb-stat-grid
 [headline]` — a card of its own, the headline figure at its left (large,
 its change against the previous period as a chip — neutral, or in the
 status scale where the page says which way is good, `change.tone`: the
@@ -98,7 +102,10 @@ it, a hairline between every cell, the headline over them when narrow
 (the Fuel Reports page's: fuel dispensed, then dispenses, denials, best
 day, pumps dispensing); summary
 rows: `tb-summary-cards` — a ranked list ("Top …", "By …": a report's top
-sites, users, vehicles, its stations) is a card of ranked lines, each its
+sites, users, vehicles, its stations) is a card of ranked lines (a
+device's: its label, its site's name muted after it — `SummaryRow.sub`,
+"Richmond Lab", no code, cut before the label is; the user's pick, 30
+November 2026), each its
 `share` as a thin bar under it (the list's largest a full one) and its
 share of the whole muted before its value (`meta`: "23%") — a time out of
 range, its share of its own time, its bar that same share (QC Lab's Out of

@@ -1713,12 +1713,13 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     const w = this.reportWindow;
     const reported = this.devicesRows.filter((r) => byKind(r) && bySite(r));
     const names = this.reportNames(reported);
+    const labels = this.reportCardLabels(reported);
     this.report = buildQcReport({
       start: w.start,
       end: w.end,
       toNow: this.reportTimeframe !== TB_CUSTOM_TIMEFRAME,
       days: w.days,
-      channels: reported.flatMap((r) => this.reportChannelsOf(r, names.get(r.deviceId) ?? r.name)),
+      channels: reported.flatMap((r) => this.reportChannelsOf(r, names.get(r.deviceId) ?? r.name, labels.get(r.deviceId) ?? r.name)),
       loading: this.reportLoading,
       readAt: this.reportReadAt,
     });
@@ -1729,7 +1730,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
    * without the attribute says "None"), each its threshold alarm's range; an ambience sensor's temperature and humidity, each its
    * own alarm's. A device showing °F has its thresholds in °F. `name`: what the report calls it ({@link reportNames}).
    */
-  private reportChannelsOf(r: DeviceRow, name: string): ReportChannel[] {
+  private reportChannelsOf(r: DeviceRow, name: string, cardLabel: string): ReportChannel[] {
     const read = this.reportReadings.get(r.deviceId);
     const stored = this.reportStored?.get(r.deviceId);
     const fahrenheit = String(r.deviceSettings[this.tempUnitFrom.key] ?? "").toLowerCase() === "fahrenheit";
@@ -1738,8 +1739,10 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
       id: `${r.deviceId}|${key}`,
       deviceId: r.deviceId,
       device: name,
+      label: cardLabel,
       channel: label,
       site,
+      siteName: r.siteLabel || r.siteCode,
       siteId: r.siteId,
       ambience: r.kind === "ambience",
       quantity,
@@ -1780,6 +1783,18 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
         const apart = r.siteCode && (bySite.get(`${r.name}|${r.siteCode}`) ?? 0) < 2 ? r.siteCode : r.label;
         return [r.deviceId, apart && apart !== r.name ? `${r.name} · ${apart}` : r.name];
       })
+    );
+  }
+
+  /**
+   * What the report's summary cards call each device, its site beside it (`SummaryRow.sub`): its label — its own name after it when
+   * another device in the report at its site shares the label ("Tank 01 · 24e1245080689015").
+   */
+  private reportCardLabels(rows: DeviceRow[]): Map<string, string> {
+    const bySite = new Map<string, number>();
+    rows.forEach((r) => bySite.set(`${r.name}|${r.siteCode}`, (bySite.get(`${r.name}|${r.siteCode}`) ?? 0) + 1));
+    return new Map(
+      rows.map((r) => [r.deviceId, (bySite.get(`${r.name}|${r.siteCode}`) ?? 0) > 1 && r.label && r.label !== r.name ? `${r.name} · ${r.label}` : r.name])
     );
   }
 

@@ -143,6 +143,16 @@
   white-space: nowrap;
 }
 
+// A muted note after the label (a device's site): the first to give way, cut with "…", whole in its bubble.
+.sc-sub {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-text-neutral-light);
+}
+
 .sc-icon {
   flex: 0 0 auto;
   font-size: 16px;
@@ -352,6 +362,11 @@
 
 .sc-spread-fill {
   background: var(--c-chart-1);
+}
+
+// The fill past its range band (under or over it): the status scale's red.
+.sc-spread-out {
+  background: var(--c-bg-error-normal);
 }
 
 .sc-spread-mark {

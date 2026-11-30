@@ -180,7 +180,13 @@ figure's, a card's, a chart's): a few plain words, one short line — what
 the figure counts or the setting does, never its title said again, never a
 second sentence, no "Each …" / "The …" lead-in ("Total time out of range,
 by kind" — not "Each device's time out of its range, added up, by which way
-it was out").
+it was out"). The exception: a summary card whose bars carry meaning in
+their colours — its note says what the card shows, then a short line for
+each colour ("Devices out of range right now, farthest out first" /
+"Green: the acceptable range" / "Red: how far the reading is out"; "\n"
+between them; never the dot or the figures, which need no telling — the
+user's pick, 30 November 2026, QC Lab Reports' cards). A card without
+coloured bars: its one line alone.
 
 ## Times
 

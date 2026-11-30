@@ -49,6 +49,9 @@ export type SummaryValueTone = "default" | "brand" | "success" | "warning" | "er
 /** One line of a {@link SummaryCard}: a label on the left, its value on the right. */
 export interface SummaryRow {
   label: string;
+  /** A muted note after the label on its line — a device's site ("Richmond Lab") — cut with "…" before the label is, whole in its
+   *  bubble. */
+  sub?: string;
   /** Preformatted value ("12,480", "3 (75%)", "4m ago"). */
   value: string;
   /** Unit after the value, muted ("L"). */
@@ -91,7 +94,7 @@ export interface SummarySpread {
   to: number;
   /** Its average: a dot. */
   mark?: number;
-  /** The range it should keep to: a faint band behind. */
+  /** The range it should keep to: a faint band behind — the fill past it, under or over, red. */
   band?: { from: number; to: number };
 }
 
@@ -307,6 +310,27 @@ export class SummaryCardsComponent implements AfterViewInit, OnChanges, OnDestro
     return Math.max(1.5, this.spreadAt(s.to) - this.spreadAt(s.from));
   }
 
+  /** The filled part's width under its range band (%) — drawn red; 0: none (no band, or nothing under it). */
+  spreadUnder(s: SummarySpread): number {
+    if (!s.band || s.from >= s.band.from) {
+      return 0;
+    }
+    return Math.max(1.5, this.spreadAt(Math.min(s.to, s.band.from)) - this.spreadAt(s.from));
+  }
+
+  /** Where the filled part over its range band starts (%). */
+  spreadOverAt(s: SummarySpread): number {
+    return s.band ? this.spreadAt(Math.max(s.from, s.band.to)) : 0;
+  }
+
+  /** The filled part's width over its range band (%) — drawn red; 0: none. */
+  spreadOver(s: SummarySpread): number {
+    if (!s.band || s.to <= s.band.to) {
+      return 0;
+    }
+    return Math.max(1.5, this.spreadAt(s.to) - this.spreadOverAt(s));
+  }
+
   shareWidth(r: SummaryRow): number {
     const share = Math.max(0, Math.min(1, r.share ?? 0));
     return share > 0 ? Math.max(1.5, share * 100) : 0;
@@ -337,6 +361,6 @@ export class SummaryCardsComponent implements AfterViewInit, OnChanges, OnDestro
   }
 
   trackByLabel(_: number, r: SummaryRow): string {
-    return r.label;
+    return r.sub ? `${r.label}|${r.sub}` : r.label;
   }
 }

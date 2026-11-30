@@ -180,7 +180,8 @@ the same window shifted back by its days (`previousReportWindow`: the
 same days, to the same time — today so far against yesterday to now's
 time), as one sum each of litres, dispenses and denials: its figures
 strip's "vs previous period" and its "This period vs last" card beside
-the daily chart (`tb-stat-grid` figures, each its change as the `note`
+the daily chart (fuel dispensed, dispenses, denied, average dispense —
+`tb-stat-grid` figures, each its change as the `note`
 and the previous window's figure as its `caption`, "Yesterday to 2:15
 PM: 1,234 L"); under its charts, its folded sections, ARIA's look —
 Days (a day's window: Hours — those with anything in them), Pumps,

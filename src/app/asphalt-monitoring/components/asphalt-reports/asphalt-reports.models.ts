@@ -484,12 +484,19 @@ export function buildAsphaltReport(input: AsphaltReportInput): AsphaltReport {
     { label: "Tanks reporting", value: `${ledgers.length}`, unit: `/ ${input.tanks.length}` },
   ];
 
-  // This period against the last: received, dispensed, dispensed a day.
+  // This period against the last: received, dispensed, received a day, dispensed a day.
   const previousDays = elapsedDays;
   const versus: StatItem[] | null = previous
     ? [
         { label: "Received", value: tonnes(received), unit: "t", note: changeText(received, previous.received), caption: `Period before: ${tonnes(previous.received)} t` },
         { label: "Dispensed", value: tonnes(used), unit: "t", note: changeText(used, previous.used), caption: `Period before: ${tonnes(previous.used)} t` },
+        {
+          label: "Received a day",
+          value: tonnes(received / elapsedDays),
+          unit: "t",
+          note: changeText(received / elapsedDays, previous.received / previousDays),
+          caption: `Period before: ${tonnes(previous.received / previousDays)} t`,
+        },
         {
           label: "Dispensed a day",
           value: tonnes(perDay),

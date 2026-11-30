@@ -31,6 +31,18 @@
   gap: 12px 16px;
 }
 
+// `fill`: as tall as its host (a filled card's body, a flex column), the rows spread over it — the last at the foot.
+:host(.sg-fill) {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+
+  .sg {
+    flex: 1 1 auto;
+    align-content: space-between;
+  }
+}
+
 // A column: the label on its own line, the value (or the pill — an inline
 // element, which would otherwise sit beside the label) under it.
 .sg-item {

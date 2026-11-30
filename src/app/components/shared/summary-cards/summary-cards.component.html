@@ -38,6 +38,7 @@
                   [style.background]="(!isOff(c, r) && r.swatch) || null"></span>
           </ng-template>
           <span class="sc-label-text">{{ r.label }}</span>
+          <span *ngIf="r.sub" class="sc-sub" [tbTip]="r.sub" [tbTipIfCut]="true">{{ r.sub }}</span>
           <!-- Its move since the period before: up, down, or new to the list. -->
           <span *ngIf="r.rankChange !== undefined && r.rankChange !== 0" class="sc-rank" [tbTip]="rankTip(r)"
                 [class.sc-rank--up]="r.rankChange === 'new' || $any(r.rankChange) > 0" [class.sc-rank--new]="r.rankChange === 'new'">
@@ -58,10 +59,13 @@
         <span *ngIf="r.share !== undefined" class="sc-share" aria-hidden="true"><span class="sc-share-fill" [class.sc-share-fill--parts]="!!r.shareParts?.length"
               [style.width.%]="shareWidth(r)"><span *ngFor="let p of r.shareParts" class="sc-share-part" [style.width.%]="partWidth(p)"
               [style.background]="p.color"></span></span></span>
-        <!-- Its spread: its lowest to highest filled, its average a dot, its range a faint band behind — the card's scale. -->
+        <!-- Its spread: its lowest to highest filled, its average a dot, its range a faint band behind — the card's scale; the fill
+             past the band, under or over it, red. -->
         <span *ngIf="r.spread as sp" class="sc-share sc-spread" aria-hidden="true"><span *ngIf="sp.band" class="sc-spread-band"
               [style.left.%]="spreadAt(sp.band.from)" [style.width.%]="spreadAt(sp.band.to) - spreadAt(sp.band.from)"></span><span
               class="sc-spread-fill" [style.left.%]="spreadAt(sp.from)" [style.width.%]="spreadWidth(sp)"></span><span
+              *ngIf="spreadUnder(sp)" class="sc-spread-fill sc-spread-out" [style.left.%]="spreadAt(sp.from)" [style.width.%]="spreadUnder(sp)"></span><span
+              *ngIf="spreadOver(sp)" class="sc-spread-fill sc-spread-out" [style.left.%]="spreadOverAt(sp)" [style.width.%]="spreadOver(sp)"></span><span
               *ngIf="sp.mark !== undefined" class="sc-spread-mark" [style.left.%]="spreadAt(sp.mark)"></span></span>
       </div>
     </div>

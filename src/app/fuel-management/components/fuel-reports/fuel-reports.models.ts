@@ -623,6 +623,13 @@ export function buildFuelReport(input: FuelReportInput): FuelReport {
     { label: "Fuel dispensed", value: vol(total), unit: U, note: delta(total, before.litres), caption: `${prevLabel}: ${vol(before.litres)} ${U}` },
     { label: "Dispenses", value: fmtNumber(dispenses), note: delta(dispenses, before.dispenses), caption: `${prevLabel}: ${fmtNumber(before.dispenses)}` },
     { label: "Denied", value: fmtNumber(denied), note: delta(denied, before.denied), caption: `${prevLabel}: ${fmtNumber(before.denied)}` },
+    {
+      label: "Average dispense",
+      value: dispenses ? vol(total / dispenses) : "—",
+      unit: dispenses ? U : "",
+      note: delta(dispenses ? total / dispenses : 0, before.dispenses ? before.litres / before.dispenses : 0),
+      caption: `${prevLabel}: ${before.dispenses ? `${vol(before.litres / before.dispenses)} ${U}` : "—"}`,
+    },
   ];
 
   // The folded sections' rows: each figure as shown, with the number it sorts by.

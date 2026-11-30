@@ -112,6 +112,11 @@ export class StatGridComponent implements OnChanges {
    * label, never a stale value or "…".
    */
   @Input() wireframe = false;
+  /**
+   * Its rows spread over its host's height, the first at the top and the last at the foot: a card of figures beside a chart, as
+   * tall as the chart's card (both cards `tb-collapsible-card [fill]`) — a Reports page's This period vs last.
+   */
+  @Input() @HostBinding("class.sg-fill") fill = false;
   /** A figure's action button was clicked: its {@link StatAction.id} and the figure. */
   @Output() actionClick = new EventEmitter<{ id: string; item: StatItem }>();
 

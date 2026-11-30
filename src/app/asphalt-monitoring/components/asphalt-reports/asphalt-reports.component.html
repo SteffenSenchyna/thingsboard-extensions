@@ -35,12 +35,12 @@
 <!-- Received and dispensed a slot — a plain bar chart, a bar each, every slot labelled — and, beside it, this period against the last (the
      same days, to the same time) — the chart over the card on narrow widths. -->
 <div class="ar-main">
-  <tb-collapsible-card [title]="movementTitle" [collapsible]="false" info="Tonnes received (the tanks' fills) and dispensed (their draws)">
+  <tb-collapsible-card [title]="movementTitle" [collapsible]="false" [fill]="true" info="Tonnes received (the tanks' fills) and dispensed (their draws)">
     <tb-bar-chart [categories]="report.movement.categories" [series]="report.movement.series" unit="t" [tooltipTitles]="report.movement.titles"
                   height="260px" [dark]="dark" [wireframe]="wireframe"></tb-bar-chart>
   </tb-collapsible-card>
-  <tb-collapsible-card title="This period vs last" [collapsible]="false" info="Each figure against the same days of the period before, to the same time">
-    <tb-stat-grid [items]="report.versus || versusWireframe" [columns]="1" [wireframe]="wireframe || !report.versus"></tb-stat-grid>
+  <tb-collapsible-card title="This period vs last" [collapsible]="false" [fill]="true" info="Each figure against the same days of the period before, to the same time">
+    <tb-stat-grid [items]="report.versus || versusWireframe" [columns]="1" [fill]="true" [wireframe]="wireframe || !report.versus"></tb-stat-grid>
   </tb-collapsible-card>
 </div>
 

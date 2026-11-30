@@ -18,15 +18,15 @@
 <div class="fr-main">
   <!-- Fuel over time, stacked by fuel type — a plain bar chart, every bar in full, every slot labelled; a bar hovered, the strip above
        reads for it. -->
-  <tb-collapsible-card [title]="overTimeTitle" [collapsible]="false"
+  <tb-collapsible-card [title]="overTimeTitle" [collapsible]="false" [fill]="true"
                        [info]="volumeWord + ' dispensed by the pumps, stacked by fuel type'">
     <tb-bar-chart [categories]="report.overTime.categories" [series]="report.overTime.series" [stacked]="true"
                   [unit]="report.unit" [tooltipTitles]="report.overTime.titles"
                   height="260px" [dark]="dark" [wireframe]="wireframe" (categoryHover)="hovered = $event"></tb-bar-chart>
   </tb-collapsible-card>
-  <tb-collapsible-card title="This period vs last" [collapsible]="false"
+  <tb-collapsible-card title="This period vs last" [collapsible]="false" [fill]="true"
                        info="Each figure against the same days of the period before, to the same time">
-    <tb-stat-grid [items]="report.versus" [columns]="1" [wireframe]="wireframe || report.figures.loading"></tb-stat-grid>
+    <tb-stat-grid [items]="report.versus" [columns]="1" [fill]="true" [wireframe]="wireframe || report.figures.loading"></tb-stat-grid>
   </tb-collapsible-card>
 </div>
 

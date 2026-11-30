@@ -157,4 +157,4 @@ const MOVEMENT_COLUMNS: DataTableColumn[] = [
   figure("duration", "Duration", "hide"),
 ];
 /** The "This period vs last" card while the window before is read: its figures' places. */
-const VERSUS_WIREFRAME: StatItem[] = [{ label: "Received" }, { label: "Dispensed" }, { label: "Dispensed a day" }];
+const VERSUS_WIREFRAME: StatItem[] = [{ label: "Received" }, { label: "Dispensed" }, { label: "Received a day" }, { label: "Dispensed a day" }];

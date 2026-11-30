@@ -144,6 +144,53 @@ export function rangeState(v: number, r: ChannelRange): "in" | "low" | "high" {
 }
 
 const num1 = (v: number) => fmtNumber(v, Number.isInteger(v) ? 0 : 1);
+/** A reading to a tenth, as the cards show it ("21.4"). */
+const r1 = (v: number) => num1(Math.round(v * 10) / 10);
+
+/** A scale a card's spread bars share (`SummaryRow.spread`): its lowest to highest value, a little room each side; places a value
+ *  on it, 0–1. */
+function spreadScale(values: (number | null | undefined)[]): (v: number) => number {
+  const ends = values.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const lo = ends.length ? Math.min(...ends) : 0;
+  const hi = ends.length ? Math.max(...ends) : 1;
+  const pad = (hi - lo) * 0.04 || 1;
+  return (v) => (v - lo + pad) / (hi - lo + 2 * pad);
+}
+
+/** How far a reading is past its range: under its low limit or over its high one (an inverted range: into it, to its nearer
+ *  edge), in the reading's unit; 0 in range or with none. */
+function pastLimit(v: number | null, r: ChannelRange | null): number {
+  if (v === null || !r) {
+    return 0;
+  }
+  if (r.inverted) {
+    return r.low !== null && r.high !== null && v >= r.low && v <= r.high ? Math.min(v - r.low, r.high - v) : 0;
+  }
+  if (r.low !== null && v < r.low) {
+    return r.low - v;
+  }
+  return r.high !== null && v > r.high ? v - r.high : 0;
+}
+
+/**
+ * The devices out of range at their latest reading, the farthest out first (the Out of range now card's, its insight's): each once,
+ * by its channel farthest past its limit — the one out longer on a tie.
+ */
+function farthestOut(ongoing: Excursion[], ranged: { c: ReportChannel; s: ChannelStats }[]): Excursion[] {
+  const past = (e: Excursion) => {
+    const r = ranged.find((x) => x.c.id === e.channelId);
+    return pastLimit(r?.s.last ?? null, r?.c.range ?? null);
+  };
+  const byDevice = new Map<string, { e: Excursion; d: number }>();
+  ongoing.forEach((e) => {
+    const d = past(e);
+    const had = byDevice.get(e.device);
+    if (!had || d > had.d || (d === had.d && e.start < had.e.start)) {
+      byDevice.set(e.device, { e, d });
+    }
+  });
+  return [...byDevice.values()].sort((a, b) => b.d - a.d || a.e.start - b.e.start).map((x) => x.e);
+}
 
 /** A range as shown: "21–25 °C", "≥ 21 °C", "≤ 25 °C", "not 21–25 °C". */
 export function rangeText(r: ChannelRange, unit: string): string {
@@ -195,10 +242,14 @@ export interface ReportChannel {
   id: string;
   deviceId: string;
   device: string;
+  /** What the summary cards call it, its site beside it: its label (its own name when another device at its site shares the label). */
+  label: string;
   /** "Channel 1", "Channel 2" (a probe's), "Temperature", "Humidity" (an ambience sensor's). */
   channel: string;
   /** Its site as the dashboards name one ("Richmond Lab (4R20)"; "" none). */
   site: string;
+  /** Its site's name alone ("Richmond Lab"; its code without a name): what the summary cards show beside its label. */
+  siteName: string;
   siteId: string;
   /** An ambience sensor's (its temperature and humidity) — else a probe's. */
   ambience: boolean;
@@ -215,8 +266,12 @@ export interface ReportChannel {
 export interface Excursion {
   channelId: string;
   device: string;
+  /** Its device as the summary cards name it ({@link ReportChannel.label}). */
+  label: string;
   channel: string;
   site: string;
+  /** Its site's name alone, as the summary cards show it. */
+  siteName: string;
   kind: "low" | "high";
   /** Which way, by its quantity: too cold / too warm, too dry / too wet. */
   way: OutWay;
@@ -273,7 +328,7 @@ const overlapMs = (spans: Span[], from: number, to: number) => spans.reduce((t, 
  * window's end — in range, under it or over it (no range: in range); its excursions.
  */
 export function channelStats(
-  c: Pick<ReportChannel, "id" | "device" | "channel" | "site" | "quantity" | "unit" | "range">,
+  c: Pick<ReportChannel, "id" | "device" | "label" | "channel" | "site" | "siteName" | "quantity" | "unit" | "range">,
   points: TrendPoint[],
   start: number,
   end: number
@@ -323,8 +378,10 @@ export function channelStats(
       const e: Excursion = run.e ?? {
         channelId: c.id,
         device: c.device,
+        label: c.label,
         channel: c.channel,
         site: c.site,
+        siteName: c.siteName,
         kind: state,
         way: outWay(c.quantity, state),
         start: p.ts,
@@ -420,7 +477,7 @@ function firstAtOrAfter(list: { ts: number }[], ts: number): number {
  * before it alone: its run's before it); its readings' count, lowest, highest and average from its hours.
  */
 export function storedChannelStats(
-  c: Pick<ReportChannel, "id" | "device" | "channel" | "site" | "quantity" | "unit" | "range">,
+  c: Pick<ReportChannel, "id" | "device" | "label" | "channel" | "site" | "siteName" | "quantity" | "unit" | "range">,
   s: StoredChannel,
   start: number,
   end: number
@@ -468,8 +525,10 @@ export function storedChannelStats(
     runs.push({
       channelId: c.id,
       device: c.device,
+      label: c.label,
       channel: c.channel,
       site: c.site,
+      siteName: c.siteName,
       kind,
       way: outWay(c.quantity, kind),
       start: from,
@@ -566,7 +625,11 @@ const changeText = (now: number, before: number) => {
 interface DeviceFigures {
   deviceId: string;
   device: string;
+  /** As the summary cards name it, its site beside it. */
+  label: string;
   site: string;
+  /** Its site's name alone ("Richmond Lab"): what the summary cards show beside it. */
+  siteName: string;
   /** An ambience sensor (its temperature and humidity) — else a probe. */
   ambience: boolean;
   /** Its channels' ranges, each once ("21–25 °C · 45–56%"); none: no range set. */
@@ -625,7 +688,9 @@ function deviceFigures(rows: { c: ReportChannel; s: ChannelStats }[]): DeviceFig
     return {
       deviceId: list[0].c.deviceId,
       device: list[0].c.device,
+      label: list[0].c.label,
       site: list[0].c.site,
+      siteName: list[0].c.siteName,
       ambience: list[0].c.ambience,
       ranges: [...new Set(ranged.map((r) => rangeText(r.c.range!, r.c.unit)))],
       held,
@@ -694,6 +759,7 @@ export function buildQcReport(input: QcReportInput): QcReport {
   const excursions = ranged.flatMap((r) => r.s.excursions).sort((a, b) => b.start - a.start);
   const prevExcursions = ranged.reduce((t, r) => t + r.p.excursions.length, 0);
   const longest = excursions.reduce<Excursion | null>((m, e) => (!m || e.end - e.start > m.end - m.start ? e : m), null);
+  const prevLongestMs = ranged.reduce((m, r) => r.p.excursions.reduce((n, e) => Math.max(n, e.end - e.start), m), 0);
   const ongoing = excursions.filter((e) => e.ongoing && toNow);
   const deviceIds = [...new Set(input.channels.map((c) => c.deviceId))];
   const reporting = new Set(rows.filter((r) => r.s.readings).map((r) => r.c.deviceId));
@@ -743,6 +809,12 @@ export function buildQcReport(input: QcReportInput): QcReport {
     { label: "Time in range", value: pctText(inPct), unit: inPct === null ? "" : "%", caption: `Period before: ${pctText(prevPct)}${prevPct === null ? "" : "%"}` },
     { label: "Excursions", value: String(excursions.length), note: changeText(excursions.length, prevExcursions), caption: `Period before: ${prevExcursions}` },
     { label: "Out of range", value: duration(sumOut), note: changeText(sumOut, prevOut), caption: `Period before: ${duration(prevOut)}` },
+    {
+      label: "Longest excursion",
+      value: longest ? duration(longest.end - longest.start) : "—",
+      note: changeText(longest ? longest.end - longest.start : 0, prevLongestMs),
+      caption: `Period before: ${prevLongestMs ? duration(prevLongestMs) : "—"}`,
+    },
   ];
 
   // The cards: the devices by their time out of range — its share of the time it reported, its % and its bar the same figure
@@ -751,20 +823,21 @@ export function buildQcReport(input: QcReportInput): QcReport {
   const deviceRows: SummaryRow[] = worst.length
     ? worst.slice(0, CARD_ROWS).map((d) => {
         const share = d.heldMs ? d.outMs / d.heldMs : 0;
-        return { label: d.device, meta: `${Math.round(share * 100)}%`, value: duration(d.outMs), share };
+        return { label: d.label, sub: d.siteName || undefined, meta: `${Math.round(share * 100)}%`, value: duration(d.outMs), share };
       })
     : [{ label: "Always in range", value: "" }];
   // How often each device went out of range: a probe sitting at its limit goes out again and again, a short while each time.
   // Its excursions' average length beside the count: many short ones (a probe at its limit) or a few long ones.
-  const excursionsBy = new Map<string, { n: number; ms: number }>();
+  const excursionsBy = new Map<string, { n: number; ms: number; label: string; site: string }>();
   excursions.forEach((e) => {
-    const had = excursionsBy.get(e.device) ?? { n: 0, ms: 0 };
-    excursionsBy.set(e.device, { n: had.n + 1, ms: had.ms + e.end - e.start });
+    const had = excursionsBy.get(e.device) ?? { n: 0, ms: 0, label: e.label, site: e.siteName };
+    excursionsBy.set(e.device, { ...had, n: had.n + 1, ms: had.ms + e.end - e.start });
   });
   const busiest = [...excursionsBy].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0]));
   const excursionRows: SummaryRow[] = busiest.length
-    ? busiest.slice(0, CARD_ROWS).map(([device, x]) => ({
-        label: device,
+    ? busiest.slice(0, CARD_ROWS).map(([, x]) => ({
+        label: x.label,
+        sub: x.site || undefined,
         meta: `avg ${duration(x.ms / x.n)}`,
         value: String(x.n),
         share: x.n / busiest[0][1].n,
@@ -782,37 +855,70 @@ export function buildQcReport(input: QcReportInput): QcReport {
     .map(([label, v]) => ({ label, pct: pct(v.held - v.out, v.held) }))
     .filter((x): x is { label: string; pct: number } => x.pct !== null)
     .sort((a, b) => a.pct - b.pct || a.label.localeCompare(b.label));
-  // The devices out of range at their latest reading (the window's end, a window in the past): each once — its channel out the
-  // longest — how long, and its reading; the longest first.
-  const outNow = new Map<string, Excursion>();
-  excursions
-    .filter((e) => e.ongoing)
-    .forEach((e) => {
-      const had = outNow.get(e.device);
-      if (!had || e.start < had.start) {
-        outNow.set(e.device, e);
-      }
-    });
-  const nowList = [...outNow.values()].sort((a, b) => a.start - b.start);
+  // The devices out of range at their latest reading (the window's end, a window in the past): each once — its channel farthest
+  // past its limit — the farthest out first; as the ambience cards show a reading: its range where they show the lowest to highest, the reading
+  // its figure, and a bar — the range a band, the reading a dot outside it, joined to the limit it's past — on a scale the card's
+  // rows of a quantity share (a temperature's, a humidity's).
+  const nowList = farthestOut(excursions.filter((e) => e.ongoing), ranged).slice(0, CARD_ROWS);
+  const nowChannel = (e: Excursion) => ranged.find((r) => r.c.id === e.channelId);
+  const nowScales = new Map<Quantity, (v: number) => number>(
+    (["temperature", "humidity"] as Quantity[]).map((q) => [
+      q,
+      spreadScale(nowList.map(nowChannel).flatMap((r) => (r && r.c.quantity === q ? [r.s.last, r.c.range?.low, r.c.range?.high] : []))),
+    ])
+  );
   const nowRows: SummaryRow[] = nowList.length
-    ? nowList.slice(0, CARD_ROWS).map((e) => {
-        const reading = ranged.find((r) => r.c.id === e.channelId)?.s.last ?? null;
+    ? nowList.map((e) => {
+        const r = nowChannel(e);
+        const reading = r?.s.last ?? null;
+        const range = r?.c.range ?? null;
+        const at = nowScales.get(r?.c.quantity ?? "temperature")!;
+        // The limit it's past: the low one under the range, the high one over it.
+        const edge =
+          reading === null || !range || range.inverted
+            ? reading
+            : range.low !== null && reading < range.low
+              ? range.low
+              : range.high !== null && reading > range.high
+                ? range.high
+                : reading;
         return {
-          label: e.device,
+          label: e.label,
+          sub: e.siteName || undefined,
           icon: OUT_WAYS[e.way].icon,
-          meta: reading === null ? "" : `${num1(Math.round(reading * 10) / 10)}${e.unit === "%" ? "%" : ` ${e.unit}`}`,
-          value: duration(e.end - e.start),
-          share: (e.end - e.start) / (nowList[0].end - nowList[0].start || 1),
+          meta: range ? rangeText(range, "").trim() : "",
+          value: reading === null ? "—" : r1(reading),
+          unit: reading === null ? undefined : e.unit,
+          spread:
+            reading === null || edge === null
+              ? undefined
+              : {
+                  from: at(Math.min(reading, edge)),
+                  to: at(Math.max(reading, edge)),
+                  mark: at(reading),
+                  band: range && !range.inverted ? { from: range.low === null ? 0 : at(range.low), to: range.high === null ? 1 : at(range.high) } : undefined,
+                },
         };
       })
     : [{ label: "Every device in range", value: "" }];
   const summary: SummaryCard[] = [
-    { id: "devices", title: "Out of range by device", info: "Time out of range; % and bar: share of its time", rows: deviceRows },
-    { id: "excursions", title: "Excursions by device", info: "Times out of range, average length; bar vs the most", rows: excursionRows },
+    // Each card's note: what it shows — and, where its bar's colours mean something, a line for each colour.
+    {
+      id: "devices",
+      title: "Out of range by device",
+      info: "Devices by their time out of range",
+      rows: deviceRows,
+    },
+    {
+      id: "excursions",
+      title: "Excursions by device",
+      info: "How often each device went out of range",
+      rows: excursionRows,
+    },
     {
       id: "now",
       title: toNow ? "Out of range now" : "Out of range at the end",
-      info: toNow ? "Latest reading and time out of range" : "Reading at the window's end and time out of range",
+      info: `${toNow ? "Devices out of range right now" : "Devices out of range at the window's end"}, farthest out first\nGreen: the acceptable range\nRed: how far the reading is out`,
       rows: nowRows,
     },
   ];
@@ -828,7 +934,8 @@ export function buildQcReport(input: QcReportInput): QcReport {
       const outBy = slots.length <= 31 && d.inPct !== null ? slots.slice(0, lastSlot + 1).map((ts, i) => overlapMs(d.out, ts, slotEnd(i))) : undefined;
       const peak = outBy?.length ? outBy.reduce((at, v, i) => (v > outBy[at] ? i : at), 0) : -1;
       return {
-        label: d.device,
+        label: d.label,
+        sub: d.siteName || undefined,
         meta: !d.readings ? "No readings" : !d.ranges.length ? "No range set" : undefined,
         value: d.inPct === null ? "—" : pctText(d.inPct),
         unit: d.inPct === null ? undefined : "%",
@@ -839,25 +946,22 @@ export function buildQcReport(input: QcReportInput): QcReport {
     });
   // A quantity's line a sensor, by name: its average, its lowest and highest before it, and its bar — its lowest to highest, its
   // average a dot, its range a band — on a scale the card's sensors share (their lowest reading or limit to their highest).
+  // Their note: what the card shows, then a line for each colour on its bars.
+  const ambienceSpreadInfo = (q: Quantity) =>
+    `Each sensor's ${q} over the window\nGreen: the acceptable range\nBlue: its lowest to highest reading\nRed: readings outside the range`;
   const ambienceSpread = (q: Quantity, unit: string): SummaryRow[] => {
     const shown = [...ambient].sort((a, b) => a.device.localeCompare(b.device)).slice(0, 10);
-    const r1 = (v: number) => num1(Math.round(v * 10) / 10);
-    const ends = shown
-      .flatMap((d) => [d.spread[q]?.min, d.spread[q]?.max, d.rangeOf[q]?.low, d.rangeOf[q]?.high])
-      .filter((v): v is number => typeof v === "number");
-    const lo = ends.length ? Math.min(...ends) : 0;
-    const hi = ends.length ? Math.max(...ends) : 1;
-    const pad = (hi - lo) * 0.04 || 1;
-    const at = (v: number) => (v - lo + pad) / (hi - lo + 2 * pad);
+    const at = spreadScale(shown.flatMap((d) => [d.spread[q]?.min, d.spread[q]?.max, d.rangeOf[q]?.low, d.rangeOf[q]?.high]));
     return shown.map((d): SummaryRow => {
       const s = d.spread[q];
       if (!s) {
-        return { label: d.device, meta: "No readings", value: "—", share: 0 };
+        return { label: d.label, sub: d.siteName || undefined, meta: "No readings", value: "—", share: 0 };
       }
       const range = d.rangeOf[q];
       const band = range && !range.inverted ? { from: range.low === null ? 0 : at(range.low), to: range.high === null ? 1 : at(range.high) } : undefined;
       return {
-        label: d.device,
+        label: d.label,
+        sub: d.siteName || undefined,
         meta: `${r1(s.min)}–${r1(s.max)}`,
         value: r1(s.mean),
         unit,
@@ -870,11 +974,11 @@ export function buildQcReport(input: QcReportInput): QcReport {
         {
           id: "ambienceInRange",
           title: "Ambience in range",
-          info: `Temperature and humidity together; bars show time out per ${slotWord}`,
+          info: "Share of time temperature and humidity were both in range",
           rows: ambienceRanked,
         },
-        { id: "ambienceTemperature", title: "Ambience temperature", info: "Average; bar runs low to high, band is its range", rows: ambienceSpread("temperature", "°C") },
-        { id: "ambienceHumidity", title: "Ambience humidity", info: "Average; bar runs low to high, band is its range", rows: ambienceSpread("humidity", "%") },
+        { id: "ambienceTemperature", title: "Ambient temperature", info: ambienceSpreadInfo("temperature"), rows: ambienceSpread("temperature", "°C") },
+        { id: "ambienceHumidity", title: "Ambient humidity", info: ambienceSpreadInfo("humidity"), rows: ambienceSpread("humidity", "%") },
       ]
     : [];
 
@@ -1033,10 +1137,11 @@ export function qcInsights(i: InsightInput): Insight[] {
   const out: Insight[] = [];
   const warnings: Insight[] = [];
   const reading = (v: number | null, unit: string) => (v === null ? "" : ` (${num1(Math.round(v * 10) / 10)}${unit === "%" ? "%" : ` ${unit}`})`);
-  // The device out the longest first, as the Out of range now card.
-  const devicesOut = [...new Set([...i.ongoing].sort((a, b) => a.start - b.start).map((e) => e.device))];
+  // The device farthest out first, as the Out of range now card.
+  const outList = farthestOut(i.ongoing, i.ranged);
+  const devicesOut = outList.map((e) => e.device);
   if (devicesOut.length) {
-    const first = i.ongoing.find((e) => e.device === devicesOut[0])!;
+    const first = outList[0];
     const now = i.ranged.find((r) => r.c.id === first.channelId)?.s.last ?? null;
     out.push({
       id: "ongoing",

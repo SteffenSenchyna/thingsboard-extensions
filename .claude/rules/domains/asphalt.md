@@ -54,7 +54,8 @@ Received, Dispensed, Dispensed a day, Days of supply, Lowest, Tanks
 reporting), By product / On hand by tank / Dispensed by tank (/ by site),
 On hand over time a line a product (its axis from 0 t), Received and dispensed a slot (a plain
 bar chart — every bar in full, no pill on now's, every slot labelled;
-the user's pick) beside This period vs last, then Days, Tanks and
+the user's pick) beside This period vs last (received, dispensed,
+received a day, dispensed a day), then Days, Tanks and
 Movements folded. **A movement's times are its raw readings', never the
 buckets'** (the user's pick — the buckets made every duration a whole
 30 minutes): once the window's averages are in, each movement's raw

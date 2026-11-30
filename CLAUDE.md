@@ -37,49 +37,59 @@ yarn upload:white-label
 
 The build allocates 8GB of Node memory (`--max_old_space_size=8048`) — this is intentional for handling Angular's compilation of the large library.
 
-## Documentation in Obsidian — every change of logic is written up
+## Documentation in Obsidian — the apps' docs site
 
 The Obsidian vault (`/Users/steffensenchyna/Documents/Gitlab/obsidian`,
-outside this repo) documents what's built. Every change of logic or
-behaviour is written into its notes **in the same task** (never left as a
-follow-up): the dashboards' behaviour, and everything on the ThingsBoard side
-(rule chains, calculated fields, alarm rules, attributes and time-series
-keys, event codes, a gateway's or a PLC's configuration). A purely visual
-change (a colour, a spacing) goes in only where a note already describes
-that look.
+outside this repo) is the **documentation site** for the apps built here.
+The user publishes it to a web page with Obsidian, so people can learn how
+the apps work and how to use them. Write it like any software product's
+docs, never like a work log. Every change of logic or behaviour updates the
+docs **in the same task** (never left as a follow-up): the dashboards'
+behaviour, and everything on the ThingsBoard side (rule chains, calculated
+fields, alarm rules, attributes and time-series keys, event codes, a
+gateway's or a PLC's configuration). A purely visual change (a colour, a
+spacing) goes in only where a page already describes that look.
 
-- **Where:** the note covering the area.
+- **Where:** the page covering the area.
   - An app: its folder, `Projects/<App>/` (`Fuel`, `Asphalt`, `Marine`,
     `Water-Metering`, `In-Transit`, …).
   - The platform (access, the organization, the entity hierarchy, an
     integration): `Thingsboard/`.
   - ESF units: `Eurotech/`. ChirpStack: `Chirpstack/`.
 
-  Update the note that already covers the area. Make a new note only when
-  none does, in that folder, and link it with `[[…]]` from the notes it
+  Update the page that already covers the area. Make a new page only when
+  none does, in that folder, and link it with `[[…]]` from the pages it
   relates to.
-- **What:** what is true now, and why. Name the rule chains and calculated
-  fields and say what they do. Give the keys, the codes and their meaning,
-  and the decisions with their reasons. Say what isn't done or verified yet
-  (deployed, uploaded, proven on a real device). Edit the note in place, not
-  as a log appended to its end. A change that leaves older data meaning
-  something else (a code reassigned, a key renamed, a feature removed) gets
-  a dated callout (`>[!warning] … (16 November 2026)`).
-- **How:** in the vault's own format.
+- **What:** how it works now, in the present tense, for a reader who
+  wasn't there.
+  - What it is and who it's for, then how to use it (the screens and steps
+    as a user meets them), then how it works (the rule chains and
+    calculated fields by name and what they do, the keys and codes and
+    their meaning), then why it works that way.
+  - **No change history.** No dated notes or callouts, no "since …",
+    "until …", "was … before", "replaced …", "changed on …". No status of
+    the work: nothing about uploads, deploys, tests, proofs or what is
+    still to try. That belongs in the reply and in Claude's memory, never in
+    the docs. When older data means something else, say it as part of how
+    things work ("Readings before 1 July 2026 are every minute"), not as
+    the story of the change.
+  - A limit a reader can meet is docs ("Outlook's desktop app squares the
+    corners"). A gap in testing is not.
+- **How:** in the vault's own format. The `obsidian-notes` agent holds the
+  full style guide; use it for any page of more than a line or two.
   - The frontmatter (`aliases`, `tags`, `title`, `date created`,
     `date modified`): bump `date modified`.
-  - Headings, tables, `[[wiki links]]` (`[[Pump Events#Event Codes]]`) and
-    callouts (`>[!note]`, `>[!warning]`, `>[!success]`).
-  - A callout is short: its title and a line or two at most. It is never a
-    paragraph, a list or a test's log. The detail goes in the note's body,
-    as prose, a list or a table under its heading. A callout never sits
-    inside a numbered list, where it breaks the numbering.
-  - Absolute dates, never "today".
-  - Never a secret: no token, password or webhook URL.
-- **A note that is a spec** (the Fuel "Pump Events" note: the event codes):
-  the code follows it, and the note changes with the code. If the two
+  - Title Case headings (the vault's linter enforces it), tables,
+    `[[wiki links]]` (`[[Pump Events#Event Codes]]`), and callouts
+    (`>[!note]`, `>[!tip]`, `>[!warning]`) for a reader's tip or caution
+    only: a title and a line or two, never a list, and never inside a
+    numbered list.
+  - Never a secret or a person's details: no token, password, webhook URL,
+    real user's name or email address.
+- **A page that is a spec** (the Fuel "Pump Events" page: the event codes):
+  the code follows it, and the page changes with the code. If the two
   disagree, say so; never quietly settle it either way.
-- Name the notes changed in the reply that reports the work.
+- Name the pages changed in the reply that reports the work.
 
 ## Architecture
 
@@ -171,7 +181,7 @@ written only when it changes; a timer only for what time itself causes.
 `.claude/agents/` holds subagents for work that's best done apart:
 
 - `ui-conventions-reviewer` — reviews a dashboard change against these rules.
-- `obsidian-notes` — writes a change up in the Obsidian vault, in its format.
+- `obsidian-notes` — writes a change into the apps' docs site (the Obsidian vault), in its style.
 - `tb-backend` — plans or makes a ThingsBoard backend change (rule chains,
   calculated fields, alarm rules) the event-based way.
 - `esf-views` — works on the gateway page's ESF views with the ESF rules loaded.

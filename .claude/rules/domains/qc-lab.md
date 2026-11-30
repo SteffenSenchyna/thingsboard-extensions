@@ -61,8 +61,8 @@ flickering at 25.0 °C is one excursion, not dozens; its time out still
 the time out). The page is the Asphalt Reports page's pieces: the
 window, Types (probes, ambience) and Sites; insights across the devices
 — never a channel by channel breakdown, a short line each, none the
-strip shows (`qcInsights`): the devices out of range now (the one out
-longest named, as the card), those with no readings, those out of range
+strip shows (`qcInsights`): the devices out of range now (the one farthest out
+named, as the card), those with no readings, those out of range
 a day or more (past a day's window), the lowest site under 95% in range
 (only where the viewer sees more than one — most see one site), mostly
 too cold or too warm (three quarters of the time out), the quarter of
@@ -74,11 +74,27 @@ Longest, Always in range "/ n devices", Devices reporting, Without a
 range — the devices with a reading whose alarm is off); Out of range by
 device, Excursions by device (how often each went out: a probe sitting
 at its limit), Out of range now (each device out at its latest reading,
-once — its channel out the longest — how long and the reading, the
-longest first; a past window's "Out of range at the end") — no Ranges
+once — its channel farthest past its limit — the farthest out first
+(the user's pick, 30 November 2026; `farthestOut`, `pastLimit`), shown as the
+ambience cards show a reading: its range where they show the lowest to
+highest ("21–25"), the reading its figure ("19.6 °C"), a spread bar —
+the range a band, the reading a dot outside it joined to the limit it's
+past by a red stretch (every spread bar's fill past its band is red — the
+ambience cards' too, `tb-summary-cards`) — on a scale the card's rows of a quantity share; the user's pick,
+30 November 2026; a past window's "Out of range at the end") — every
+card's info note says what it shows in one line — and, on a card whose
+bars' colours mean something (Out of range now, Ambient temperature and
+humidity), a line for each colour ("Green: the acceptable range", "Red:
+how far the reading is out"); never the dot or the figures (see
+`ui-core.md` › Plain labels) — each device
+on these and the ambience cards by its label, its site muted after it
+("Tank 03  Innovation Hub" — its site's name alone, no code; its own name after the label when
+another device at its site shares it — the user's pick, 30 November
+2026) — no Ranges
 card, no Time in range by site card (the user's picks); Hours out of
 range a slot (too cold / too warm, a plain stacked bar chart) beside
-This period vs last; the tank probes' temperature channels' Highest /
+This period vs last (time in range, excursions, out of range, longest
+excursion); the tank probes' temperature channels' Highest /
 Average / Lowest an hour — never an ambience sensor's, a room's, not a
 tank's (the user's pick, 29 November 2026; the card hidden with no probe
 in the report) — the lower and upper limits drawn, each the one most of
