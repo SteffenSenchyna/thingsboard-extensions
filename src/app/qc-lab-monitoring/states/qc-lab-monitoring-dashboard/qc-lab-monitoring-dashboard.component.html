@@ -1,7 +1,7 @@
 <!-- tbDashboardRoot: a phone's width, the shared frame lays out for a phone (the rail a tab bar at the foot, no sidebar, the panels the
      screen's width, the alarms a sheet from the bottom) — and QC Lab shows its list alone, an endless one. -->
 <div tbDashboardRoot [class.dark]="darkMode" class="qc-dashboard">
-  <!-- Icon rail (as on every dashboard): Devices | Reports; the alarms and the theme toggle at its foot. -->
+  <!-- Icon rail (as on every dashboard): Devices | Reports (| Users, a Manager's); the alarms and the theme toggle at its foot. -->
   <!-- Its own rail — none when nested in the Home dashboard (its pages are QC Lab's menu in Home's rail). -->
   <tb-nav-rail [ctx]="ctx" *ngIf="!host" [items]="pages" [active]="page" (activeChange)="selectPage($event)"
                [bottomItems]="railBottomItems" (bottomClick)="onRailBottomClick($event)"></tb-nav-rail>
@@ -31,7 +31,26 @@
             </tb-filter-section>
           </tb-filter-sections>
         </ng-container>
-        <ng-container *ngIf="page !== 'reports'">
+        <!-- Users page (a Manager's): the table's search, then its Roles and Sites (the plants managed) — "Clear filters" at its foot. -->
+        <ng-container *ngIf="page === 'users'">
+          <tb-search-box [(terms)]="users.searchTerms" [(text)]="users.searchText" (searchChange)="users.setSearch($event)"></tb-search-box>
+          <!-- Until the users are first read: the filters' wireframe (never empty lists filling in). -->
+          <ng-container *ngIf="users.usersRead; else usersFiltersLoading">
+            <tb-filter-sections>
+              <tb-check-filter heading="Roles" [options]="users.roleOptions" [selected]="users.roleFilter"
+                               (selectedChange)="users.setRoleFilter($event)"></tb-check-filter>
+              <tb-filter-section heading="Sites">
+                <tb-filter-list searchPlaceholder="Search" emptyText="No sites" [treeToggle]="true" [options]="users.siteOptions"
+                                [selected]="users.siteFilter" (selectedChange)="users.setSiteFilter($event)"></tb-filter-list>
+              </tb-filter-section>
+            </tb-filter-sections>
+            <div class="qc-sidebar-links">
+              <button type="button" class="qc-link" [disabled]="!users.hasFilters" (click)="users.clearFilters()">Clear filters</button>
+            </div>
+          </ng-container>
+          <ng-template #usersFiltersLoading><tb-skeleton-card kind="filters"></tb-skeleton-card></ng-template>
+        </ng-container>
+        <ng-container *ngIf="page === 'devices'">
         <tb-search-box [(terms)]="deviceSearchTerms" [(text)]="deviceSearchText"
                        (searchChange)="onSearchChange($event)"></tb-search-box>
         <!-- The cards' window, under the search while the Time Machine is on — the fuel Activity page's picker (1D | 3D | 1W | 2W | 1M, a
@@ -68,9 +87,14 @@
                            [previousWireframe]="reportPreviousLoading"></tb-qc-lab-reports>
       </div>
 
+      <!-- Users (a Manager's): the users of the QC plants they manage — a row opens their panel (tb-plant-users-panels, below). -->
+      <div *ngIf="page === 'users'" class="qc-users">
+        <tb-plant-users [store]="users"></tb-plant-users>
+      </div>
+
       <!-- Content: with the "Time Machine" switch on, its view (the timeline at the left, the device cards); else the table. Kept while
-           the Reports page shows (its width is measured), out of sight. -->
-      <div class="qc-content" [class.qc-hidden]="page === 'reports'">
+           the Reports or Users page shows (its width is measured), out of sight. -->
+      <div class="qc-content" [class.qc-hidden]="page !== 'devices'">
         <!-- Wide screens get the full-height, one-column-per-field table
              (like the fuel tables); narrow ones the condensed table in a centred,
              scrolling column. Measured on this element, see `compact`. -->
@@ -348,6 +372,9 @@
                          (confirmed)="onHistoryConfirmed()"
                          (cancelled)="historyConfirmOpen = false"></tb-ext-confirm-dialog>
   <tb-date-picker-host></tb-date-picker-host>
+
+  <!-- The Users page's panels (a user's, a new user's) and its dialogs — in the dashboard root, as every side panel. -->
+  <tb-plant-users-panels *ngIf="users" [store]="users"></tb-plant-users-panels>
 
   <!-- The loading page, over the whole dashboard, until its first load is in. -->
   <!-- Toasts (a notification pick that didn't take), in the dashboard root so they take its theme. -->

@@ -31,6 +31,7 @@ import {
 } from "@shared/public-api";
 import { WidgetContext } from "@home/models/widget-component.models";
 import { QUIET_REQUEST, apiMessage, quietWriteOptions } from "../value-utils";
+import { ActivationLink, activateAccount, readActivationLink } from "./account-activation";
 import { siteLocationLabel } from "../organization/site-locations";
 import { OWNER_ENTITY_FIELDS, ownerCustomer } from "../entity-owner";
 import { DEVICE_PLACE_KEYS, DevicePlace, SITE_DEVICE_RELATION, devicePlaceOf, isTestName, loadMobileProfiles, placeDevice, relinkGateway } from "../organization/device-places";
@@ -131,6 +132,14 @@ const ROLES = {
     permissions: { ALARM: ["READ", "WRITE"], PROFILE: ["ALL"], DEVICE_PROFILE: ["READ_ATTRIBUTES"], ASSET_PROFILE: ["READ_ATTRIBUTES"] },
   },
   memberManager: { name: "Access · Member manager", type: "GROUP", permissions: ["READ", "ADD_TO_GROUP", "REMOVE_FROM_GROUP"] },
+  // A role that manages members (Manager), on the plant default groups of the roles under it at its plants (Viewers, Operators): their
+  // users made (CREATE in the group), their details and activation (WRITE), moved between them, their scope attributes kept — an
+  // app's Users page (plant-users.ts). Never the account's deletion, never another plant's groups.
+  userManager: {
+    name: "Access · User manager",
+    type: "GROUP",
+    permissions: ["READ", "CREATE", "WRITE", "ADD_TO_GROUP", "REMOVE_FROM_GROUP", "READ_ATTRIBUTES", "WRITE_ATTRIBUTES"],
+  },
   // A role's other combinations (Access › Roles): an edit or a control without the rest, the members seen only.
   editor: { name: "Access · Editor", type: "GROUP", permissions: ["WRITE", "WRITE_ATTRIBUTES", "WRITE_TELEMETRY"] },
   controller: { name: "Access · Controller", type: "GROUP", permissions: ["RPC_CALL"] },
@@ -1351,12 +1360,49 @@ export class AccessStore {
     return lookup;
   }
 
-  /** Users whose plant scope doesn't name its plant's product line and market (older ones): their attributes, completed. */
+  /**
+   * A user's scope and role as their default groups give them
+   * ({@link saveScopeFromGroups}), when their scope attributes say otherwise —
+   * a Manager's change on an app's Users page (they can't see the user's
+   * other plants, plant-users.ts), an older plant scope without its product
+   * line and market. Null: they match, or no default group (a Tenant scope
+   * user, a user in hand-made groups alone).
+   */
+  private scopeFromGroupsIfDiffers(u: AccessUser): { scope: AccessScope; level: AccessLevel } | null {
+    if (u.tenant) {
+      return null;
+    }
+    const defaults = this.groups.filter((g) => g.auto && g.members.includes(u.id));
+    if (!defaults.length) {
+      return null;
+    }
+    const { sites, productLines } = { sites: this.org.sites.rows, productLines: this.org.productLines.rows };
+    const key = (sc: AccessScope) => JSON.stringify([sc.productLineId ?? null, sc.marketId ?? null, [...sc.siteIds].sort()]);
+    const scope = completeScope(this.scopeOfGroups(defaults), sites, productLines);
+    const level =
+      broadestLevel(
+        defaults.map((g) => g.level),
+        this.roles
+      ) ?? defaults[0].level;
+    return !u.scope || key(u.scope) !== key(scope) || u.level !== level ? { scope, level } : null;
+  }
+
+  /**
+   * "Sync all"'s users: those whose scope attributes aren't what their default
+   * groups give them ({@link scopeFromGroupsIfDiffers}) saved again; a user in
+   * no default group keeps theirs (completed).
+   */
   private completeUserScopes(): Observable<number> {
     const { sites, productLines } = { sites: this.org.sites.rows, productLines: this.org.productLines.rows };
-    const steps = this.users
-      .filter((u) => !!u.scope && completeScope(u.scope, sites, productLines) !== u.scope)
-      .map((u) => this.saveUserScope(u.id, u.scope!, u.level));
+    const steps: Observable<unknown>[] = [];
+    for (const u of this.users) {
+      const due = this.scopeFromGroupsIfDiffers(u);
+      if (due) {
+        steps.push(this.saveUserScope(u.id, due.scope, due.level));
+      } else if (!u.tenant && u.scope && completeScope(u.scope, sites, productLines) !== u.scope) {
+        steps.push(this.saveUserScope(u.id, u.scope, u.level));
+      }
+    }
     return runSteps(steps);
   }
 
@@ -2373,8 +2419,10 @@ export class AccessStore {
    * of them (view, edit and — devices — control), else the view with Editor /
    * Controller beside it; Viewer on its dashboards; the alarms read (or read
    * and acted on); its members seen (Member reader) or managed (Member
-   * manager). Its role unknown (the roles not in, or it was removed): its
-   * permissions are left as they are — a failed step.
+   * manager) — managed, also the users of its plants' default groups of the
+   * roles that don't manage members (User manager, {@link managedPlantGroups}).
+   * Its role unknown (the roles not in, or it was removed): its permissions
+   * are left as they are — a failed step.
    */
   private setPermissions(g: AccessGroup, blocks: AccessBlocks, roles: Record<RoleKey, string>): Observable<number> {
     const role = this.roleOf(g.level);
@@ -2410,6 +2458,7 @@ export class AccessStore {
         : can.has("members.view")
           ? [{ role: "memberReader" as RoleKey, groupId: g.id, groupType: "USER" }]
           : []),
+      ...(can.has("members.edit") ? this.managedPlantGroups(g).map((m) => ({ role: "userManager" as RoleKey, groupId: m.id, groupType: "USER" })) : []),
     ];
     const key = (roleId: string, groupId: string | null) => `${roleId}|${groupId ?? ""}`;
     return this.get<any[]>(`/api/userGroup/${g.id}/groupPermissions`).pipe(
@@ -2435,6 +2484,27 @@ export class AccessStore {
         });
         return runSteps(steps, (err) => this.noteFailure(`${g.name} · permissions`, err));
       })
+    );
+  }
+
+  /**
+   * The users a group whose role manages members may manage beyond its own
+   * group's: the default groups of each plant in its scope (a plant's own,
+   * never a market's or the region's) of the roles that don't manage members
+   * (Viewers, Operators) — an app's Users page makes, edits and takes off
+   * their users there (plant-users.ts). A Manager never reaches another
+   * Manager.
+   */
+  private managedPlantGroups(g: AccessGroup): AccessGroup[] {
+    const plants = new Set(plantsOfGroups([g], this.org.sites.rows, this.org.productLines.rows));
+    return this.groups.filter(
+      (x) =>
+        x.auto &&
+        x.id !== g.id &&
+        accessScopeType(x.scope) === "site" &&
+        x.scope.siteIds.length === 1 &&
+        plants.has(x.scope.siteIds[0]) &&
+        !this.roleOf(x.level)?.actions.includes("members.edit")
     );
   }
 
@@ -2990,6 +3060,16 @@ export class AccessStore {
       },
       { id: "unusedDefaults", itemsTitle: "Groups", itemsIcon: "groups", label: "Default groups no role applies to", severity: "warning", items: unused.map(group) },
       { id: "noScope", itemsTitle: "Users", itemsIcon: "person", label: "Users without a scope", severity: "warning", items: this.users.filter((u) => !u.tenant && !u.scope).map(user) },
+      {
+        // Their scope attributes (the Users table's, its filters') aren't their default groups' — a Manager's change on an app's Users page.
+        id: "scopeDrift",
+        itemsTitle: "Users",
+        itemsIcon: "person",
+        label: "Users whose scope isn't their groups'",
+        severity: "warning",
+        items: this.users.filter((u) => !!u.scope && !!this.scopeFromGroupsIfDiffers(u)).map(user),
+        fix: { label: "Sync all", run: () => this.syncAll() },
+      },
       { id: "noAccess", itemsTitle: "Users", itemsIcon: "person", label: "Users in no group", severity: "warning", items: this.users.filter((u) => !u.tenant && !u.groupIds.length).map(user) },
       {
         id: "siteLinks",
@@ -4131,39 +4211,14 @@ export class AccessStore {
     this.changed();
   }
 
-  /** The activation link with its time to live ("23 hours 56 minutes"); the plain link when the info has none. */
-  /**
-   * Activate an account without its user: its activation token (from its
-   * activation link) and a long random password no one is given — as
-   * ThingsBoard activates the users its Google sign-in makes. Its sessions
-   * then renew (ThingsBoard refuses to renew one for an account never
-   * activated) and it shows Active; the user signs in with Google (or sets a
-   * password with "Forgot password"). ThingsBoard's own "account activated"
-   * email isn't sent; the tokens the call returns are dropped.
-   */
+  /** Activate an account without its user, for Google sign-in ({@link activateAccount} — account-activation.ts). */
   private activateAccount(userId: string): Observable<unknown> {
-    return this.activationLink(userId).pipe(
-      map(({ link }) => /[?&]activateToken=([^&#]+)/.exec(link)?.[1] ?? ""),
-      switchMap((token) =>
-        token
-          ? this.post("/api/noauth/activate", { activateToken: decodeURIComponent(token), password: unusedPassword() }, { sendActivationMail: "false" })
-          : throwError(() => new Error("its activation link has no token"))
-      ),
-      // Already activated (a click before, the list not yet showing it): nothing left to do.
-      catchError((err) => (alreadyActivated(err) ? of(null) : throwError(() => err)))
-    );
+    return activateAccount(this.ctx.http, userId);
   }
 
-  private activationLink(userId: string): Observable<{ link: string; ttl: string }> {
-    return this.get<{ value: string; ttlMs: number }>(`/api/user/${userId}/activationLinkInfo`).pipe(
-      map((info) => ({ link: info.value, ttl: info?.ttlMs ? formatTtl(info.ttlMs) : "" })),
-      // An older ThingsBoard without the link's info: the plain link. Any other failure (already activated) is said as it is.
-      catchError((err) =>
-        err?.status === 404
-          ? this.ctx.http.get(`/api/user/${userId}/activationLink`, { ...this.options(), responseType: "text" }).pipe(map((link) => ({ link, ttl: "" })))
-          : throwError(() => err)
-      )
-    );
+  /** The activation link with its time to live ("23 hours 56 minutes"); the plain link when the info has none. */
+  private activationLink(userId: string): Observable<ActivationLink> {
+    return readActivationLink(this.ctx.http, userId);
   }
 
   // -- http -------------------------------------------------------------------------------------------
@@ -4350,27 +4405,6 @@ function runSteps(steps: Observable<unknown>[], onError?: (err: unknown) => void
   );
 }
 
-/** "23 hours 56 minutes 24 seconds". */
-function formatTtl(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const parts: string[] = [];
-  const days = Math.floor(total / 86400);
-  const hours = Math.floor((total % 86400) / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const seconds = total % 60;
-  if (days) {
-    parts.push(`${days} day${days === 1 ? "" : "s"}`);
-  }
-  if (hours) {
-    parts.push(`${hours} hour${hours === 1 ? "" : "s"}`);
-  }
-  if (minutes) {
-    parts.push(`${minutes} minute${minutes === 1 ? "" : "s"}`);
-  }
-  parts.push(`${seconds} second${seconds === 1 ? "" : "s"}`);
-  return parts.join(" ");
-}
-
 /** A new role's id: its name as a slug ("qc-technician"), unique among the roles (the groups and users name it). */
 function newRoleId(label: string, roles: AccessRole[]): string {
   const base =
@@ -4386,30 +4420,6 @@ function newRoleId(label: string, roles: AccessRole[]): string {
   return id;
 }
 
-/**
- * A password no one is given (an account activated for Google sign-in): 32
- * random characters with every kind a password policy may ask for — upper
- * and lower case, digits, symbols — never a space.
- */
-function unusedPassword(): string {
-  const sets = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnopqrstuvwxyz", "23456789", "!@#$%^&*-_=+"];
-  const all = sets.join("");
-  const pick = (chars: string): string => {
-    const n = new Uint32Array(1);
-    crypto.getRandomValues(n);
-    return chars[n[0] % chars.length];
-  };
-  const out = [...sets.map(pick), ...Array.from({ length: 28 }, () => pick(all))];
-  // Shuffled, so the kinds aren't always first.
-  for (let i = out.length - 1; i > 0; i--) {
-    const n = new Uint32Array(1);
-    crypto.getRandomValues(n);
-    const j = n[0] % (i + 1);
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out.join("");
-}
-
 /** What a user's own record says (`/api/user/{id}`), over what a listing says. */
 interface OwnRecord {
   lastLoginTs: number | null;
@@ -4417,7 +4427,3 @@ interface OwnRecord {
   enabled: boolean;
 }
 
-/** ThingsBoard refused an activation step: the account is already activated ("User is already activated!", error code 31). */
-function alreadyActivated(err: any): boolean {
-  return err?.status === 400 && (err?.error?.errorCode === 31 || /already activated/i.test(String(err?.error?.message ?? "")));
-}

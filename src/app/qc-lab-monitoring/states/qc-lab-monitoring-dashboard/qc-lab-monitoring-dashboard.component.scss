@@ -56,6 +56,11 @@ $text: var(--c-text-neutral-heavy); // #1c293f — headings / strong
   @include dashboard.tb-dashboard-view;
 }
 
+// The Users page (a Manager's): the view's whole area, its table the height left (tb-plant-users).
+.qc-users {
+  @include dashboard.tb-dashboard-view;
+}
+
 // The view: the table stretches to fill it (tb-data-table fillHeight), like
 // the fuel tables, so the page size follows the available height in both
 // layouts — or the Time Machine view (its switch: the shared tb-time-machine-view).

@@ -64,7 +64,7 @@
         </div>
       </ng-container>
       <!-- Edit: the other groups they're in — hand-made ones within the plants (their default groups follow the plants and the role). -->
-      <div *ngIf="mode === 'edit'" class="auf-field">
+      <div *ngIf="mode === 'edit' && groupsPicker" class="auf-field">
         <tb-tag-picker label="Access groups" placeholder="None" searchPlaceholder="Search" [emptyText]="tenantScope ? 'No other tenant groups' : 'No groups within these plants'"
                        [options]="accessGroupOptions" [selected]="form.controls['groupIds'].value" (selectedChange)="setGroups($event)"></tb-tag-picker>
         <span *ngIf="noGroups" class="auf-hint auf-warn">With no groups, this user can't see anything.</span>

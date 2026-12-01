@@ -37,3 +37,8 @@ export const HOME_APP_APPLICATIONS: HomeAppApplication[] = [
   { id: "asphalt", application: "Asphalt" },
   { id: "aria", application: "Aria" },
 ];
+
+/** An app's Application (its name), "" for none (Gateways). */
+export function homeAppApplication(id: HomeAppId): string {
+  return HOME_APP_APPLICATIONS.find((a) => a.id === id)?.application ?? "";
+}

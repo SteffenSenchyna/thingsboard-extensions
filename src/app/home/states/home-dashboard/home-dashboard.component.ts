@@ -25,7 +25,7 @@ import { select } from "@ngrx/store";
 import { AliasFilterType, EntityType, SharedModule } from "@shared/public-api";
 import type { AlarmService } from "@core/http/alarm.service";
 import { WidgetContext } from "@home/models/widget-component.models";
-import { NavRailComponent, NavRailItem } from "../../../components/shared/nav-rail/nav-rail.component";
+import { NavRailComponent, NavRailItem, railPagesFor } from "../../../components/shared/nav-rail/nav-rail.component";
 import { DashboardRootDirective } from "../../../components/shared/dashboard/dashboard-root.directive";
 import { DashboardLoadingComponent, FirstLoad } from "../../../components/shared/dashboard-loading/dashboard-loading.component";
 import { DashboardAlarm, clearDashboardAlarm, countAlarmsByOriginator, subscribeActiveAlarms, toDashboardAlarm, uniqueAlarms } from "../../../components/shared/dashboard/dashboard-alarms";
@@ -71,6 +71,7 @@ import { FeedbackStore } from "../../../components/shared/feedback/feedback-stor
 import { ACCESS_SECTION, AccessPage, accessListSwitch, accessPageOf } from "../../../components/shared/access/access.models";
 import { sectionEntries, sectionEntryOf } from "../../../components/shared/section-nav/section-nav.component";
 import { AccessStore } from "../../../components/shared/access/access-store";
+import { managesApp, plantManagementOf } from "../../../components/shared/access/plant-users";
 import { AccessSettingsComponent } from "../../../components/shared/access/access-settings/access-settings.component";
 import { AccessPanelsComponent } from "../../../components/shared/access/access-panels/access-panels.component";
 import { AlarmNotificationPanelComponent } from "../../../components/shared/alarm-subscriptions/alarm-notification-panel.component";
@@ -483,6 +484,7 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
     // The rail: Home, Entities (tenant administrators: Devices, Assets and their profiles in its menu), Gateways, a divider, the apps — the user's.
     this.applyRailApps();
     this.loadSiteApps();
+    this.loadManagedApps();
     // The apps (with their sites) and the Organization's lists (the sites' names): the Home page's cards.
     this.apps.load();
     this.org.loadAll();
@@ -610,6 +612,8 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
   private allowedApps: Set<NestedAppId> | null = null;
   /** The apps the rail was last built with ("" before it first is). */
   private railKey = "";
+  /** The apps whose plants the viewer manages users at (a Manager's): their Managers' pages show in their menus ({@link loadManagedApps}). */
+  private managedApps = new Set<NestedAppId>();
 
   /**
    * The rail's apps: a tenant administrator's every one; anyone else's those
@@ -626,16 +630,21 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
       : running
         ? new Set(NESTED_APPS.filter((a) => !!NESTED_APP_APPLICATION[a.id] && running.has(NESTED_APP_APPLICATION[a.id].toLowerCase())).map((a) => a.id))
         : null;
-    const key = allowed ? [...allowed].join(",") || "-" : "?";
+    const appsKey = allowed ? [...allowed].join(",") || "-" : "?";
+    const key = `${appsKey}|${[...this.managedApps].join(",")}`;
     if (key === this.railKey) {
       return;
     }
-    const wasUnknown = this.railKey === "?";
+    const wasUnknown = this.railKey.split("|")[0] === "?";
     this.railKey = key;
     this.allowedApps = allowed;
     const visible = NESTED_APPS.filter((a) => allowed?.has(a.id));
     const firstApp = visible.find((a) => a.id !== "gateways");
-    this.railApps = visible.map((a) => ({ ...a, divider: a === firstApp }));
+    // Each app's menu: its pages — its Managers' (`managersOnly`: QC Lab's Users) only where the viewer manages users.
+    this.railApps = visible.map((a) => {
+      const children = a.children ? railPagesFor(a.children, this.managedApps.has(a.id)) : undefined;
+      return { ...a, divider: a === firstApp, children: children?.length ? children : undefined };
+    });
     this.buildRail();
     if (wasUnknown) {
       const named = readDashboardUrlState(this.ctx);
@@ -678,6 +687,23 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
       )
       .subscribe((names) => {
         this.siteAppNames = new Set(names.map((n) => n.toLowerCase()));
+        this.applyRailApps();
+        this.cd.detectChanges();
+      });
+  }
+
+  /**
+   * The apps whose plants a user (not a tenant administrator — Settings › Access is theirs) manages users at — a Manager's
+   * ({@link plantManagementOf}): their Managers' pages join their menus in the rail.
+   */
+  private loadManagedApps(): void {
+    if (this.isTenantAdmin) {
+      return;
+    }
+    plantManagementOf(this.ctx)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((pm) => {
+        this.managedApps = new Set(NESTED_APPS.filter((a) => !!NESTED_APP_APPLICATION[a.id] && managesApp(pm, NESTED_APP_APPLICATION[a.id])).map((a) => a.id));
         this.applyRailApps();
         this.cd.detectChanges();
       });

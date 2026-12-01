@@ -14,52 +14,7 @@
 /// limitations under the License.
 ///
 
-@use "../../styles/button";
-@use "../../styles/table";
-
 // No box of its own: the panels and dialogs position against the dashboard root, as if placed there directly.
 :host {
   display: contents;
-}
-
-// The account: label / value rows.
-.axp-kv-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: table.$table-text-size;
-  color: var(--c-text-neutral-heavy);
-}
-
-.axp-kv {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 24px;
-}
-
-.axp-kv-label {
-  color: var(--c-text-neutral-light);
-}
-
-.axp-dialog-text {
-  margin: 0;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--c-text-neutral-semilight);
-}
-
-.axp-dialog-link {
-  color: var(--c-text-brand-normal);
-  text-decoration: none;
-
-  &:hover {
-    color: button.$link-hover-color;
-    text-decoration: underline;
-  }
-}
-
-.axp-dialog-body {
-  margin-top: 16px;
 }

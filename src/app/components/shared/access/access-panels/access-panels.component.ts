@@ -16,9 +16,8 @@
 
 import { Component, DoCheck, EventEmitter, Input, Output } from "@angular/core";
 import { CommonModule } from "@angular/common";
-import { CardComponent } from "../../card/card.component";
 import { ConfirmDialogComponent } from "../../confirm-dialog/confirm-dialog.component";
-import { CopyBoxComponent } from "../../copy-box/copy-box.component";
+import { DetailCardComponent, DetailRowComponent } from "../../detail-rows/detail-rows.component";
 import { EntityDetailPanelComponent } from "../../entity-detail-panel/entity-detail-panel.component";
 import { DeleteCardComponent, ManageActionComponent, ManageCardComponent } from "../../manage-card/manage-card.component";
 import { PanelTabComponent } from "../../panel-tab/panel-tab.component";
@@ -45,6 +44,7 @@ import { AccessGroupFormComponent } from "../access-group-form/access-group-form
 import { AccessMembersComponent } from "../access-members/access-members.component";
 import { AccessRoleFormComponent } from "../access-role-form/access-role-form.component";
 import { AccessUserFormComponent, AccessUserFormValue } from "../access-user-form/access-user-form.component";
+import { ActivationLinkDialogComponent } from "../activation-link-dialog/activation-link-dialog.component";
 import { OrganizationHelpComponent } from "../../organization/organization-help/organization-help.component";
 
 /**
@@ -66,9 +66,10 @@ import { OrganizationHelpComponent } from "../../organization/organization-help/
   standalone: true,
   imports: [
     CommonModule,
-    CardComponent,
     ConfirmDialogComponent,
-    CopyBoxComponent,
+    DetailCardComponent,
+    DetailRowComponent,
+    ActivationLinkDialogComponent,
     EntityDetailPanelComponent,
     DeleteCardComponent,
     ManageActionComponent,

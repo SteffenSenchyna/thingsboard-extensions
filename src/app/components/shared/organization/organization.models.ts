@@ -220,7 +220,8 @@ export type PlantTreeSite = Pick<AssetRow, "id" | "name" | "label" | "marketId" 
  * plant ids (a user's plants, a fuel code's): "All plants", the markets under
  * it by name, each market's plants by label with their code — a plant's
  * product line after it ("Richmond Lab (4R20) · RMX") — and the plants of no
- * listed market under "No market", last. A market with no plants is left out.
+ * listed market under "No market", last (no market at all: the plants right
+ * under the root). A market with no plants is left out.
  * A sidebar's Site filter is {@link siteFilterTree}: its root "All sites"
  * (`root`), no product line (`lines: false`: its Product line filter has them).
  */
@@ -245,8 +246,36 @@ export function plantTreeOptions(
     .filter((s) => !s.marketId || !known.has(s.marketId))
     .map(plant)
     .sort(byLabel);
-  const children = [...grouped, ...(loose.length ? [{ id: PLANT_TREE_NO_MARKET, label: "No market", children: loose }] : [])];
+  // No market known at all (a viewer who may read none — a plant's Manager): the plants straight under the root, no "No market".
+  const children = grouped.length ? [...grouped, ...(loose.length ? [{ id: PLANT_TREE_NO_MARKET, label: "No market", children: loose }] : [])] : loose;
   return children.length ? [{ id: PLANT_TREE_ALL, label: root, children }] : [];
+}
+
+/** A list cell's assets shown by code before it says how many more ("4B01, 4B02, 4B04 +7"). */
+export const CELL_LIST_MAX = 3;
+
+/**
+ * Assets as a table cell names them (a user's plants): by their names (their
+ * codes), in their codes' order, their labels for the cell's bubble ("" when
+ * they're the names); past {@link CELL_LIST_MAX}, the first few and how many
+ * more ("4B01, 4B02, 4B04 +7"), the bubble the whole list, each by its label
+ * and code ("Richmond Lab (4R20), …") — searched with the cell. None: "".
+ */
+export function codedAssets(rows: Pick<AssetRow, "id" | "name" | "label">[], ids: (string | null | undefined)[]): { text: string; label: string } {
+  const assets = ids
+    .filter((id): id is string => !!id)
+    .map((id) => rows.find((x) => x.id === id))
+    .sort((x, y) => (x?.name ?? "").localeCompare(y?.name ?? "", undefined, { numeric: true }));
+  const code = (a: Pick<AssetRow, "name"> | undefined) => (a ? a.name : "—");
+  if (assets.length > CELL_LIST_MAX) {
+    return {
+      text: `${assets.slice(0, CELL_LIST_MAX).map(code).join(", ")} +${assets.length - CELL_LIST_MAX}`,
+      label: assets.map((a) => (a?.label && a.label !== a.name ? `${a.label} (${a.name})` : code(a))).join(", "),
+    };
+  }
+  const label = assets.map((a) => (a ? a.label || a.name : "—")).join(", ");
+  const text = assets.map(code).join(", ");
+  return { text, label: label === text ? "" : label };
 }
 
 /**

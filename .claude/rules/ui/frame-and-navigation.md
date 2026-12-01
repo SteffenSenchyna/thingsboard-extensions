@@ -108,7 +108,7 @@ step, so nothing jumps; a click on the toggle never brings its bubble
 back until the pointer leaves; collapsed its icons — the
 user's pick on every dashboard, the rail's own: read from and saved in
 their settings, `navRailExpanded`, and this browser's for the next
-start; it marks its width on the dashboard root, `--tb-rail-width` —
+start; expanded until they pick (the user's pick, 30 November 2026); it marks its width on the dashboard root, `--tb-rail-width` —
 what's placed past the rail, the toasts, follows it; a phone's drawer
 always its list) (its pages, with the
 alarms (a click opens their panel, another closes it) — and, on a dashboard with a Settings page, Settings — as the
@@ -164,7 +164,10 @@ group; an app with a mark of its own shows it in its icon's place —
 `NavRailItem.logo`, an SVG's markup drawn as a mask in the icon's colour,
 muted, hovered and lit as an icon is: Aria's, `ARIA_LOGO_SVG`). No second nav column: every app's pages are its menu in
 Home's rail (`nestedPages` — Fuel's, Marine's, QC Lab's Devices and
-Reports, Asphalt's Devices and Reports), and a page holding several
+Reports (and Users, its Managers' — `NavRailItem.managersOnly`, left out
+for anyone else by `railPagesFor` in Home's rail and the app's own:
+`domains/access.md` › An app's Users page), Asphalt's Devices and
+Reports), and a page holding several
 lists switches them with the button group atop its sidebar, on its own
 and nested alike (QC Lab's Devices: Temperature | Ambience; Asphalt's
 Devices: Tanks | Burners; Fuel's Activity: Pumps | Codes — the user's

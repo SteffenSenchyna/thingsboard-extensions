@@ -69,6 +69,16 @@ export interface NavRailItem {
   phoneTitleButton?: boolean;
   /** Not on a phone (its drawer leaves it out): the development switch and the theme toggle — a tenant administrator's, for a wider screen. */
   phoneHidden?: boolean;
+  /**
+   * An app's page for its Managers alone (QC Lab's Users — a user in a group whose role manages members, at a plant running the
+   * app: `managesApp`, plant-users.ts): whoever builds the rail leaves it out for anyone else (`railPagesFor`).
+   */
+  managersOnly?: boolean;
+}
+
+/** An app's pages as the viewer may see them: those for Managers ({@link NavRailItem.managersOnly}) only when they manage users there. */
+export function railPagesFor(pages: NavRailItem[], manages: boolean): NavRailItem[] {
+  return manages ? pages : pages.filter((p) => !p.managersOnly);
 }
 
 /** A phone's drawer: a drag leftwards past this share of its width closes it, as does a flick (px / ms) past a few pixels. */

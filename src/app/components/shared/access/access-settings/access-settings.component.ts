@@ -25,7 +25,7 @@ import { TableCountComponent } from "../../table-count/table-count.component";
 import { StatusPillComponent } from "../../status-pill/status-pill.component";
 import { TipDirective } from "../../tip/tip.directive";
 import { createdCells, formatDateTime } from "../../time-format";
-import { AssetKind, AssetRow, productLineTree } from "../../organization/organization.models";
+import { AssetKind, AssetRow, codedAssets, productLineTree } from "../../organization/organization.models";
 import {
   ACCESS_ACTION_ROWS,
   ACCESS_USERS_PAGE_LISTS,
@@ -54,9 +54,6 @@ import { AccessStore } from "../access-store";
 import { DashboardRootDirective } from "../../dashboard/dashboard-root.directive";
 import { SegmentedControlComponent, SegmentOption } from "../../segmented-control/segmented-control.component";
 import { DashboardLoadingComponent, FirstLoads, firstLoadsOf } from "../../dashboard-loading/dashboard-loading.component";
-
-/** How many of a scope's product lines, markets or plants a table cell names before "+n" (the rest in its bubble). */
-const CELL_LIST_MAX = 3;
 
 /**
  * The Settings page's Access (shared by the dashboards), a list each
@@ -268,28 +265,11 @@ export class AccessSettingsComponent implements OnChanges, DoCheck {
     });
     /**
      * Assets by their names (their codes), in their codes' order, their labels for the bubble ("" when they're the names, or none): "All"
-     * where the scope takes every one. A longer list than {@link CELL_LIST_MAX} shows its first few and how many more ("4B01, 4B02, 4B04
+     * where the scope takes every one. A longer list than `CELL_LIST_MAX` shows its first few and how many more ("4B01, 4B02, 4B04
      * +7"), the bubble the whole list, each by its label and code ("Richmond Lab (4R20), …") — searched with the cell, so every one is found.
      */
-    const coded = (rows: AssetRow[], ids: (string | null | undefined)[]): { text: string; label: string } => {
-      const set = ids.filter((id): id is string => !!id);
-      if (!set.length) {
-        return { text: "All", label: "" };
-      }
-      const assets = set
-        .map((id) => rows.find((x) => x.id === id))
-        .sort((x, y) => (x?.name ?? "").localeCompare(y?.name ?? "", undefined, { numeric: true }));
-      const code = (a: AssetRow | undefined) => (a ? a.name : "—");
-      if (assets.length > CELL_LIST_MAX) {
-        return {
-          text: `${assets.slice(0, CELL_LIST_MAX).map(code).join(", ")} +${assets.length - CELL_LIST_MAX}`,
-          label: assets.map((a) => (a?.label && a.label !== a.name ? `${a.label} (${a.name})` : code(a))).join(", "),
-        };
-      }
-      const label = assets.map((a) => (a ? a.label || a.name : "—")).join(", ");
-      const text = assets.map(code).join(", ");
-      return { text, label: label === text ? "" : label };
-    };
+    const coded = (rows: AssetRow[], ids: (string | null | undefined)[]): { text: string; label: string } =>
+      ids.some((id) => !!id) ? codedAssets(rows, ids) : { text: "All", label: "" };
     const codedCells = (scope: AccessScope) => {
       // Several plants (a user's): their product lines and markets.
       const plants = scope.siteIds.length > 1 ? org.sites.rows.filter((x) => scope.siteIds.includes(x.id)) : [];

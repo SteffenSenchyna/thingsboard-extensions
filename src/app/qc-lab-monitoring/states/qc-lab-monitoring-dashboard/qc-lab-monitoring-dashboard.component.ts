@@ -54,11 +54,16 @@ import { TableLinksComponent } from "../../../components/shared/table-links/tabl
 import { tableManageOf } from "../../../components/shared/data-table/table-manage";
 import { DataTableCellDirective, DataTableColumn, DataTableComponent } from "../../../components/shared/data-table/data-table.component";
 import { SidebarLayoutComponent } from "../../../components/shared/sidebar-layout/sidebar-layout.component";
-import { NavRailComponent, NavRailItem } from "../../../components/shared/nav-rail/nav-rail.component";
+import { NavRailComponent, NavRailItem, railPagesFor } from "../../../components/shared/nav-rail/nav-rail.component";
+import { PlantUsersStore, managesApp, plantManagementOf } from "../../../components/shared/access/plant-users";
+import { PlantUsersComponent } from "../../../components/shared/access/plant-users/plant-users.component";
+import { PlantUsersPanelsComponent } from "../../../components/shared/access/plant-users-panels/plant-users-panels.component";
+import { homeAppApplication } from "../../../components/shared/dashboard/home-apps";
 import { ToastsComponent } from "../../../components/shared/toasts/toasts.component";
 import { FeedbackDialogComponent } from "../../../components/shared/feedback/feedback-dialog/feedback-dialog.component";
 import { FEEDBACK_RAIL_ID, feedbackOf } from "../../../components/shared/feedback/feedback.models";
 import { DashboardLoadingComponent, FirstLoad } from "../../../components/shared/dashboard-loading/dashboard-loading.component";
+import { SkeletonCardComponent } from "../../../components/shared/skeleton-card/skeleton-card.component";
 import { SearchBoxComponent } from "../../../components/shared/search-box/search-box.component";
 import { FilterSectionComponent } from "../../../components/shared/filter-section/filter-section.component";
 import { FilterSectionsComponent } from "../../../components/shared/filter-sections/filter-sections.component";
@@ -138,13 +143,16 @@ const REPORT_READS_AT_ONCE = 12;
 const REPORT_PIECE_CACHE_MS = 2 * 60 * 1000;
 
 /**
- * Its pages: the devices (Temperature | Ambience, a button group atop the sidebar) and the Reports page — its own rail's, and
- * nested, QC Lab's menu in Home's rail.
+ * Its pages: the devices (Temperature | Ambience, a button group atop the sidebar), the Reports page and — its Managers' alone
+ * (`managersOnly`) — the Users page — its own rail's, and nested, QC Lab's menu in Home's rail.
  */
 const QC_PAGES: NavRailItem[] = [
   { id: "devices", label: "Devices", icon: "device_thermostat" },
   { id: "reports", label: "Reports", icon: "analytics" },
+  { id: "users", label: "Users", icon: "group", managersOnly: true },
 ];
+/** QC Lab's Application: the plants it runs at (its Users page's). */
+const QC_APPLICATION = homeAppApplication("qc");
 const MINUTE = 60_000;
 /** Which History form a draft belongs to: the device panel's tab or the bulk editor's. */
 type HistoryScope = "device" | "bulk";
@@ -161,8 +169,8 @@ interface HistoryDraft {
 /** What a device is: a two-channel temperature probe (TS302) or an ambience
  *  sensor (temperature + humidity). Drives its table cell and detail panel. */
 type DeviceKind = "probe" | "ambience";
-/** A page: the devices' tables (Temperature | Ambience), or the Reports page. */
-type QcPage = "devices" | "reports";
+/** A page: the devices' tables (Temperature | Ambience), the Reports page, or the Users page (a Manager's). */
+type QcPage = "devices" | "reports" | "users";
 
 /** One device row in the Devices list. */
 interface DeviceRow {
@@ -270,6 +278,9 @@ interface DeviceRow {
     TimeframePickerComponent,
     CheckFilterComponent,
     QcLabReportsComponent,
+    PlantUsersComponent,
+    PlantUsersPanelsComponent,
+    SkeletonCardComponent,
   ],
 })
 export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit, OnDestroy, NestedDashboard {
@@ -287,8 +298,10 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   // -- views + sidebar filter --------------------------------------------------
   /** Nested in Home: its pages, QC Lab's menu in Home's rail (as Fuel's and Asphalt's). */
   static readonly nestedPages: NavRailItem[] = QC_PAGES;
-  /** The rail's pages: the devices, then the Reports page. */
-  readonly pages: NavRailItem[] = QC_PAGES;
+  /** The rail's pages: the devices, then the Reports page — and the Users page, once the viewer is known to manage users at a QC plant. */
+  pages: NavRailItem[] = railPagesFor(QC_PAGES, false);
+  /** The Users page (a Manager's: the users of the QC plants they manage) — made in ngOnInit. */
+  users!: PlantUsersStore;
   /** The page shown: the devices' tables, or the Reports page. */
   page: QcPage = "devices";
   /** The Devices page's list: Temperature | Ambience, the button group atop its sidebar (a phone: atop the page). */
@@ -1025,10 +1038,13 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     this.cd.detectChanges();
   }
 
-  /** The loading page while the dashboard first loads (tb-dashboard-loading) — a later reload never brings it back. */
+  /**
+   * The loading page while the dashboard first loads (tb-dashboard-loading) — a later reload never brings it back. Opening on the
+   * Users page, it also waits on whether the viewer manages users here and on the users (else the Devices page, once known).
+   */
   private readonly firstLoad = new FirstLoad();
   get pageLoading(): boolean {
-    return this.firstLoad.pending(this.devicesLoading);
+    return this.firstLoad.pending(this.devicesLoading, this.page === "users" && !this.users?.usersRead);
   }
 
   ngOnInit(): void {
@@ -1044,6 +1060,23 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     this.icons = profileIconsOf(this.ctx);
     this.icons.changes.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.cd.detectChanges());
     this.tm = new TimeMachineState(this.ctx, this.destroyRef, { settingsPrefix: TIME_MACHINE_SETTINGS, changed: () => this.cd.detectChanges() });
+    this.users = new PlantUsersStore(this.ctx, this.destroyRef, QC_APPLICATION, () => this.cd.detectChanges());
+    if (this.toasts) {
+      this.users.notices = this.toasts;
+    }
+    // A Manager at a QC plant: the Users page joins the rail (nested, Home's rail does the same).
+    plantManagementOf(this.ctx)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((pm) => {
+        const manages = managesApp(pm, QC_APPLICATION);
+        this.pages = railPagesFor(QC_PAGES, manages);
+        // The URL named the Users page, and the viewer manages no one here: the Devices page.
+        if (!manages && this.page === "users") {
+          this.showPage("devices");
+          this.writeUrlState(true);
+        }
+        this.cd.detectChanges();
+      });
     this.loadUserPreferences();
 
     this.subscribeAlarms();
@@ -1128,17 +1161,24 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
    * list's own id (an older link's "probe" / "ambience") opens the Devices page on it.
    */
   private showPage(id: string): void {
-    if (id === "reports") {
+    if (id === "reports" || id === "users") {
       if (this.detailOpen) {
         this.closeDetail();
       }
       if (this.selectMode) {
         this.endManage();
       }
+      if (id === "users") {
+        this.page = "users";
+        this.users.start();
+        return;
+      }
+      this.users.closePanels();
       this.page = "reports";
       this.ensureReport();
       return;
     }
+    this.users.closePanels();
     this.page = "devices";
     if (id === "probe" || id === "ambience") {
       this.showView(id);
@@ -1171,7 +1211,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
    * page).
    */
   private writeUrlState(replace = false): void {
-    const params = this.page === "reports" ? { page: "reports" } : this.view === "probe" ? {} : { page: "devices", view: this.view };
+    const params = this.page !== "devices" ? { page: this.page } : this.view === "probe" ? {} : { page: "devices", view: this.view };
     writeDashboardUrlState(this.ctx, nestedUrlParams(this.host, params), replace);
   }
 
@@ -1181,7 +1221,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     if (!ownsUrlState(this.host, params)) {
       return; // nested, and the URL is another app's (or Home's own page)
     }
-    const page: QcPage = params["page"] === "reports" ? "reports" : "devices";
+    const page: QcPage = params["page"] === "reports" || params["page"] === "users" ? params["page"] : "devices";
     const view: DeviceKind = params["view"] === "ambience" ? "ambience" : "probe";
     if (page === "devices" && view !== this.view) {
       this.showView(view);

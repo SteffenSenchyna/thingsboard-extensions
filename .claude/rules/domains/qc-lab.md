@@ -103,3 +103,12 @@ lowest and highest the probes' too), Devices (a row a device, never a
 channel's — an ambience sensor's its own) and Excursions folded. A
 channel set to "None" counts when it sent readings (a row without the
 attribute says "None").
+
+## QC Lab's Users page
+
+QC Lab's third page, its Managers' alone (`page=users` in the URL; a
+viewer who manages no one there lands on Devices): the users of the QC
+plants they manage — the shared Users page (`PlantUsersStore` with QC
+Lab's Application, `tb-plant-users`, `tb-plant-users-panels`; the
+sidebar's search, Roles and Sites). See `access.md` › An app's Users
+page.

@@ -86,7 +86,9 @@ access to** — the user form (`tb-access-user-form`, add and edit): "Role"
 it), then "Plants", a `tb-filter-list` tree in the form's card (`plantTreeOptions`, the fuel code forms' too) ("Search",
 `[treeToggle]="true"`, no counts): "All plants" › each market by its name
 › its plants (`siteOptionLabel` · their product line's code: "Richmond Lab
-(4R20) · RMX"; plants with no market under "No market") — plant ids only,
+(4R20) · RMX"; plants with no market under "No market" — no market known
+at all (a plant's Manager may read none): the plants right under "All
+plants") — plant ids only,
 a parent's box ticking or clearing its plants — and under it, in the
 hint's style, how many are ticked ("9 of 32 plants selected"); editing,
 its "Access groups" (the hand-made groups whose scope's plants are all
@@ -158,6 +160,52 @@ Home — is shared once, not per group: "Sync all" puts it in the
 "All" users, so no one lands on a home they can't open; a sync names each
 step that failed — the toast the first, the console every one)
 
+## An app's Users page (a Manager's)
+
+An app's own Users page (QC Lab's — the user's pick, 30 November 2026:
+add, edit, remove; Viewer and Operator only; Google or Password) is for
+its **Managers** alone — a user in a default group whose role manages
+members (`members.edit`), at a plant running the app: the page is a
+`managersOnly` rail page (`NavRailItem.managersOnly`, `railPagesFor`;
+Home's rail and the app's own both leave it out for anyone else,
+`managesApp`); never a tenant administrator's (Settings › Access is
+theirs). What a Manager may do is the **"Access · User manager"** role,
+granted at their Manager group's sync (`setPermissions`,
+`managedPlantGroups`): READ, CREATE, WRITE, ADD_TO_GROUP,
+REMOVE_FROM_GROUP, READ_ATTRIBUTES, WRITE_ATTRIBUTES on each plant default
+group of their scope's plants (a plant's own, never a market's or the
+region's) of the roles that don't manage members — so a Manager never
+makes a Manager, never deletes an account, never reaches another plant; a
+new plant or role's groups need the Manager group synced again ("Sync
+all"). The page reads only what that grant lets it (`plantManagementOf` —
+once a widget, never at once: `asapScheduler`): the viewer's groups
+(`/api/entityGroups/USER/{me}`, anyone may list their own), the groups
+they may read (`/api/entityGroups/USER` — their definitions), the roles
+(`accessRoles`, else the three to start), the plants' Sites (code, label,
+`applications`); its users each managed group's
+(`/api/entityGroup/{id}/users`) and each one's own record. It's the
+shared pieces (`PlantUsersStore`, `tb-plant-users` — the table, Access ›
+Users' columns less the scope's — `tb-plant-users-panels` in the
+dashboard root, the sidebar's search, Roles and Sites the dashboard's
+own): the user form (`tb-access-user-form`, `[groupsPicker]="false"` — a
+role and plants alone) whose picks are each plant's default group of the
+role (never a market's or the region's: a Manager may read neither); a
+new user made in them at once, activated for Google (or the activation
+email / link — `account-activation.ts` and `tb-ext-activation-link-dialog`,
+shared with `AccessStore`; ThingsBoard keeps a new user's home as it is
+for a Manager (no white-labeling write), so they open on the access
+owner's home — Home — until "Sync all" writes theirs); an
+edit joins the new groups first, then leaves the old; "Remove access"
+(confirmed) takes them out of every group the page manages — their
+account and other plants stay. Their scope attributes are written only
+while all their access is at the page's plants (removed first on "Remove
+access": after it the Manager can't reach them); else left, and "Sync
+all" saves every user's from their default groups where it differs
+(`completeUserScopes`, `scopeFromGroupsIfDiffers` — Access › Health's
+"Users whose scope isn't their groups'"). A Manager can't add someone with an account
+already (another plant's): ThingsBoard refuses the email, its reason the
+toast's; an administrator adds them.
+
 ## Access without a sync
 
 A device or asset that appears or moves with
@@ -203,7 +251,8 @@ another component.
 (`store.health`, the third Access page — no filters
 column): a row a check over what's loaded — orphaned groups, groups of a
 removed role, users with more than one role (their default groups of
-different levels), users without a scope or in no group,
+different levels), users without a scope or in no group, users whose
+scope isn't their groups' (fix: "Sync all"),
 default groups to add / not synced / no role applies to, sites without
 links, applications that run nowhere, the devices' names and gateways
 (another site than the name says, a place that isn't one, a gateway named

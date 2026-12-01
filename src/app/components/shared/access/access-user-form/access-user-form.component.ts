@@ -137,6 +137,8 @@ export class AccessUserFormComponent implements OnChanges, DoCheck {
    * them between the owner and the tenant (never the viewer's own). Off: an existing user stays on their side.
    */
   @Input() allowTenant = false;
+  /** Editing, the "Access groups" picker (the hand-made groups) — off on an app's Users page, where a Manager gives plants and a role alone. */
+  @Input() groupsPicker = true;
   @Input() resetKey = 0;
   @Input() saving = false;
   @Output() submitted = new EventEmitter<AccessUserFormValue>();

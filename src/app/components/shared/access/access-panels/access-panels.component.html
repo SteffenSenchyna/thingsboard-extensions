@@ -29,15 +29,13 @@
                            [productLines]="store.org.productLines.rows" [markets]="store.org.markets.rows" [sites]="store.org.sites.rows" [roles]="store.roles"
                            [tenantRoles]="store.tenantRoleOptions" [tenantGroups]="store.tenantGroupOptions" [allowTenant]="store.canMoveUser(user)"
                            [resetKey]="store.userResetKey" [saving]="store.saving" (submitted)="onUserSubmit($event)">
-        <tb-card before-access>
-          <div class="axp-kv-list">
-            <div class="axp-kv"><span class="axp-kv-label">Last login</span><span>{{ when(user.lastLoginTs, "Never") }}</span></div>
-            <div class="axp-kv"><span class="axp-kv-label">Created</span><span>{{ when(user.createdTime, "—") }}</span></div>
-            <div *ngIf="user.phone" class="axp-kv"><span class="axp-kv-label">Phone</span><span>{{ user.phone }}</span></div>
-            <div class="axp-kv"><span class="axp-kv-label">Activation</span><span>{{ user.activated ? "Activated" : "Pending" }}</span></div>
-            <div class="axp-kv"><span class="axp-kv-label">Sign-in</span><span>{{ user.enabled ? "Enabled" : "Disabled" }}</span></div>
-          </div>
-        </tb-card>
+        <tb-detail-card before-access>
+          <tb-detail-row label="Last login">{{ when(user.lastLoginTs, "Never") }}</tb-detail-row>
+          <tb-detail-row label="Created">{{ when(user.createdTime, "—") }}</tb-detail-row>
+          <tb-detail-row *ngIf="user.phone" label="Phone">{{ user.phone }}</tb-detail-row>
+          <tb-detail-row label="Activation">{{ user.activated ? "Activated" : "Not activated" }}</tb-detail-row>
+          <tb-detail-row label="Sign-in">{{ user.enabled ? "Enabled" : "Disabled" }}</tb-detail-row>
+        </tb-detail-card>
 
         <!-- Manage: one action a row, the destructive one last in red. -->
         <tb-manage-card>
@@ -49,11 +47,9 @@
           </tb-manage-action>
           <!-- Never activated: turned on now for Google sign-in (no password; ThingsBoard renews only an activated account's sessions). -->
           <tb-manage-action *ngIf="!user.activated" [disabled]="store.saving" [busy]="store.activatingUserId === user.id" busyLabel="Activating"
-                            info="Turns the account on without a password, for signing in with Google." (action)="store.activateUser(user)">Activate</tb-manage-action>
-          <tb-manage-action *ngIf="!user.activated" [disabled]="store.saving" info="Sends the activation email again to the user's address."
-                            (action)="store.resendActivation(user)">Resend activation email</tb-manage-action>
-          <tb-manage-action *ngIf="!user.activated" [disabled]="store.saving" info="Shows the activation link to pass on by hand."
-                            (action)="store.showActivationLink(user)">Show activation link</tb-manage-action>
+                            info="For Google sign-in" (action)="store.activateUser(user)">Activate</tb-manage-action>
+          <tb-manage-action *ngIf="!user.activated" [disabled]="store.saving" (action)="store.resendActivation(user)">Resend activation email</tb-manage-action>
+          <tb-manage-action *ngIf="!user.activated" [disabled]="store.saving" (action)="store.showActivationLink(user)">Show activation link</tb-manage-action>
           <tb-manage-action [disabled]="store.saving" [info]="user.enabled ? 'Blocks sign-in without deleting the account.' : 'Lets the user sign in again.'"
                             (action)="store.setUserEnabled(user, !user.enabled)">{{ user.enabled ? "Disable account" : "Enable account" }}</tb-manage-action>
           <tb-manage-action [danger]="true" [disabled]="store.saving" (action)="store.askDeleteUser(user)">Delete</tb-manage-action>
@@ -148,17 +144,7 @@
                          [danger]="true" (confirmed)="store.confirmDeleteUser()" (cancelled)="store.deleteUserConfirm = null"></tb-ext-confirm-dialog>
 
   <!-- The activation link (a new user without an email, or "Show activation link"), to copy and pass on. -->
-  <tb-ext-confirm-dialog [open]="!!store.activationDialog" heading="Activation link" confirmLabel="Done" cancelLabel=""
-                         (confirmed)="store.activationDialog = null" (cancelled)="store.activationDialog = null">
-    <p class="axp-dialog-text">
-      To activate the account, use this
-      <a class="axp-dialog-link" [href]="store.activationDialog?.link || ''" target="_blank" rel="noopener">activation link</a
-      ><ng-container *ngIf="store.activationDialog?.ttl"> (expires in {{ store.activationDialog?.ttl }})</ng-container>:
-    </p>
-    <div class="axp-dialog-body">
-      <tb-copy-box [value]="store.activationDialog?.link || ''" [fullWidth]="true"></tb-copy-box>
-    </div>
-  </tb-ext-confirm-dialog>
+  <tb-ext-activation-link-dialog [link]="store.activationDialog" (closed)="store.activationDialog = null"></tb-ext-activation-link-dialog>
 
   <!-- An Access table's help (its "?" beside the title — Groups, Users, Roles): how its items fit in the organization, over the dashboard. -->
   <tb-organization-help [kind]="store.help" (closed)="store.help = null"></tb-organization-help>
