@@ -75,9 +75,22 @@
   }
 }
 
-.il-text {
+.il-body {
   flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+}
+
+// Its detail: where and when, muted, one line — cut with "…" (whole in its bubble).
+.il-detail {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-neutral-light);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 // One that opens something: a button — its border and chevron lit on hover.

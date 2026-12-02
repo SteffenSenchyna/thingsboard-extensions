@@ -82,6 +82,7 @@ described with the feature they serve. Read that file before changing one.
 | "Device Naming" chain, "Device Changes" chain | `nameSite` / `nameAsset` / `nameLine` / `nameType`, placing a device by its name; the lifecycle hand-off for profile chains that skip Root | `domains/organization.md` › Device names; this file › Backend logic |
 | "Hierarchy device counts", "Created device counts", "Mark created devices" calculated fields | `devices` / `devicesOnline`, `lineDevices`, `hasCreator`, a vehicle's place | `domains/organization.md` › Device counts, Mobile devices |
 | "Application Sites" chain | Application → Site `Contains`, a site's `applications` | `domains/organization.md` › A site's applications |
+| "Profile Renames" chain | `profileNames` on the tenant; a renamed profile in every Application's `deviceProfiles` / `assetProfiles` and the tenant's `mobileProfiles` | `domains/organization.md` › A site's applications |
 | "Access Membership" chain, "Access Lifecycle" chain | entity-group membership without a sync; default groups made, renamed, deleted | `domains/access.md` |
 | "Alarm Routing" chain | alarms posted to a site's Google Chat | `domains/alarms.md` › Alarms |
 | "Alarms Per Day" chain | `alarmsPerDay` on sites, markets, lines, regions, the tenant | `domains/alarms.md` › Alarms per day |

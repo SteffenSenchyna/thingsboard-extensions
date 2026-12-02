@@ -53,7 +53,10 @@ by `chartTooltipHtml` — what's hovered as its title (`tb-bar-chart
 down its left, its name muted, its value right-aligned; a line chart's
 every series at its reading nearest the hovered time (within its reach),
 never ECharts' own pick, which lists only the series with the very nearest
-reading (an hour average stored a second after its rate went missing) —
+reading (an hour average stored a second after its rate went missing),
+and no box at a time where no series has one (the hover line alone, never
+a time with no rows — the user's pick, 1 December 2026: the formatter
+returns "", which ECharts hides) —
 its title the pointer's own time: the hover line follows the pointer,
 never snapping to a reading (the x axis' `axisPointer.snap: false` —
 snapped, it hopped and eased from reading to reading, a stutter, each
@@ -87,12 +90,22 @@ denials up and where and why, a pump idle, a few vehicles or users taking
 most of the fuel, one station most of it, the night's share, the busiest
 weekday), warnings first, four at most, a card's `target` opening its
 folded section and scrolling to it; nothing standing out, one card saying
-so (so the strip never pops in or out), placeholders while read. Key figures: `tb-stat-grid` (a figure's muted `note` after its
+so (so the strip never pops in or out), placeholders while read. A card
+that names things (tanks, their sites, a date) is a short headline and a
+muted `detail` line under it, one line cut with "…" (whole in its bubble):
+"2 tanks under 15%" over "Spyhill: Tank 02, Tank 01" — never the names
+in the sentence, which wrapped to three lines (the user's pick, 2
+December 2026; Asphalt's `inventoryInsights`). Key figures: `tb-stat-grid` (a figure's muted `note` after its
 value — "Thu, Nov 5"); a report page's This period vs last (beside its
 chart: Fuel's, Asphalt's, QC Lab's) four figures, its card as tall as
 the chart's — both cards `tb-collapsible-card [fill]`, its figures
 `tb-stat-grid [fill]` spread over it, the last at its foot (the user's
-pick, 30 November 2026); a report page's figures strip: `tb-stat-grid
+pick, 30 November 2026) — each figure's change against the period
+before a chip after its value, the headline's look (`StatItem.change`,
+`periodChange`: neutral, or the status scale where the page says which
+way is good — Fuel's fuel and denials, QC Lab's excursions and time out
+of range down green; the user's pick, 2 December 2026), the period
+before's figure a muted line under it (`caption`); a report page's figures strip: `tb-stat-grid
 [headline]` — a card of its own, the headline figure at its left (large,
 its change against the previous period as a chip — neutral, or in the
 status scale where the page says which way is good, `change.tone`: the
@@ -204,7 +217,11 @@ each chart is given the time). A hover on one chart of a `syncGroup` shows
 on each of the others at the hovered time, placed on its own plot
 (`placeRelayed`): ECharts' connect relays the hovered chart's reading by
 its index, which a chart of fewer readings doesn't have — it hid its line
-and tooltip. A long, scrolling list of cards sharing one
+and tooltip. A chart with nothing drawn takes no relayed hover (ECharts has
+no model before its first line: converting a pixel on it threw inside the
+relay and cut the hovered chart's tooltip short — a tank's Temperature
+beside an empty Level and Tonnage showed its hover line, never its box).
+A long, scrolling list of cards sharing one
 `syncGroup` is `[syncTooltips]="false"`: only the chart under the pointer
 shows its box, the others the hovered time as a picked one (a box drawn on
 the page for a chart scrolled out of view would float over what's there).

@@ -16,7 +16,7 @@
 
 import type { BarChartSeries } from "../../../components/shared/bar-chart/bar-chart.component";
 import type { SummaryCard, SummaryPart, SummaryRow } from "../../../components/shared/summary-cards/summary-cards.component";
-import type { StatHeadline, StatItem } from "../../../components/shared/stat-grid/stat-grid.component";
+import { periodChange, type StatHeadline, type StatItem } from "../../../components/shared/stat-grid/stat-grid.component";
 import type { StatusPillTone } from "../../../components/shared/status-pill/status-pill.component";
 import type { Insight } from "../../../components/shared/insight-list/insight-list.component";
 import type { LineChartSeries } from "../../../components/shared/line-chart/line-chart.component";
@@ -143,6 +143,8 @@ export interface ReportTank {
   siteId: string;
   /** Its site as the dashboards name one: "Richmond Lab (4R20)" ("" none). */
   site: string;
+  /** Its site's name alone, a ranked line's muted note: "Richmond Lab" (its code while it has no label; "" none). */
+  siteName: string;
   /** Now: its level (%), its tonnage and whether it's online. */
   levelPercent: number | null;
   onHand: number | null;
@@ -341,13 +343,6 @@ const PALETTE = ["var(--c-chart-1)", "var(--c-chart-2)", "var(--c-chart-3)", "va
 const tonnes = (t: number) => fmtNumber(t, Math.abs(t) > 0 && Math.abs(t) < 100 && !Number.isInteger(t) ? 1 : 0);
 const signed = (t: number) => (t > 0 ? `+${tonnes(t)}` : t < 0 ? `−${tonnes(-t)}` : "0");
 const percent = (part: number, whole: number) => (!whole ? "" : part > 0 && part / whole < 0.005 ? "<1%" : `${Math.round((part / whole) * 100)}%`);
-const changeText = (now: number, before: number) => {
-  if (!before) {
-    return now ? "New" : "—";
-  }
-  const c = (now - before) / before;
-  return `${c > 0 ? "+" : c < 0 ? "−" : ""}${Math.round(Math.abs(c) * 100)}%`;
-};
 
 /** The report from the window's readings: every figure, card, chart and table adds up to the same books. */
 export function buildAsphaltReport(input: AsphaltReportInput): AsphaltReport {
@@ -488,20 +483,20 @@ export function buildAsphaltReport(input: AsphaltReportInput): AsphaltReport {
   const previousDays = elapsedDays;
   const versus: StatItem[] | null = previous
     ? [
-        { label: "Received", value: tonnes(received), unit: "t", note: changeText(received, previous.received), caption: `Period before: ${tonnes(previous.received)} t` },
-        { label: "Dispensed", value: tonnes(used), unit: "t", note: changeText(used, previous.used), caption: `Period before: ${tonnes(previous.used)} t` },
+        { label: "Received", value: tonnes(received), unit: "t", change: periodChange(received, previous.received), caption: `Period before: ${tonnes(previous.received)} t` },
+        { label: "Dispensed", value: tonnes(used), unit: "t", change: periodChange(used, previous.used), caption: `Period before: ${tonnes(previous.used)} t` },
         {
           label: "Received a day",
           value: tonnes(received / elapsedDays),
           unit: "t",
-          note: changeText(received / elapsedDays, previous.received / previousDays),
+          change: periodChange(received / elapsedDays, previous.received / previousDays),
           caption: `Period before: ${tonnes(previous.received / previousDays)} t`,
         },
         {
           label: "Dispensed a day",
           value: tonnes(perDay),
           unit: "t",
-          note: changeText(perDay, previous.used / previousDays),
+          change: periodChange(perDay, previous.used / previousDays),
           caption: `Period before: ${tonnes(previous.used / previousDays)} t`,
         },
       ]
@@ -512,7 +507,7 @@ export function buildAsphaltReport(input: AsphaltReportInput): AsphaltReport {
   const productRows: SummaryRow[] = products.length
     ? products.map((p) => ({ label: p.name, swatch: colorOf.get(p.name), meta: percent(p.onHand, closing), value: tonnes(p.onHand), unit: "t" }))
     : [{ label: "No readings", value: "" }];
-  const ranked = (list: { label: string; value: number; trend?: number[] }[], whole: number, empty: string, noun: string): SummaryRow[] => {
+  const ranked = (list: { label: string; sub?: string; value: number; trend?: number[] }[], whole: number, empty: string, noun: string): SummaryRow[] => {
     // Nothing that rounds to 0.0 t (a big tank's jitter settled at the window's end).
     const shown = list.filter((x) => x.value >= 0.05).sort((a, b) => b.value - a.value);
     if (!shown.length) {
@@ -521,6 +516,7 @@ export function buildAsphaltReport(input: AsphaltReportInput): AsphaltReport {
     const top = shown[0].value;
     return shown.slice(0, 10).map((x) => ({
       label: x.label,
+      sub: x.sub,
       meta: percent(x.value, whole),
       value: tonnes(x.value),
       unit: "t",
@@ -543,7 +539,7 @@ export function buildAsphaltReport(input: AsphaltReportInput): AsphaltReport {
       id: "onHand",
       title: "On hand by tank",
       rows: ranked(
-        ledgers.map((x) => ({ label: x.tank.name, value: x.ledger.closing, trend: tankClosings(x.ledger) })),
+        ledgers.map((x) => ({ label: x.tank.name, sub: x.tank.siteName || undefined, value: x.ledger.closing, trend: tankClosings(x.ledger) })),
         closing,
         "No readings",
         "On hand"
@@ -553,7 +549,12 @@ export function buildAsphaltReport(input: AsphaltReportInput): AsphaltReport {
       id: "usedByTank",
       title: "Dispensed by tank",
       rows: ranked(
-        ledgers.map((x) => ({ label: x.tank.name, value: x.ledger.used, trend: tankSlotOut.get(x.tank.id)?.slice(0, lastSlot + 1) })),
+        ledgers.map((x) => ({
+          label: x.tank.name,
+          sub: x.tank.siteName || undefined,
+          value: x.ledger.used,
+          trend: tankSlotOut.get(x.tank.id)?.slice(0, lastSlot + 1),
+        })),
         used,
         "Nothing dispensed",
         "Dispensed"
@@ -567,6 +568,7 @@ export function buildAsphaltReport(input: AsphaltReportInput): AsphaltReport {
   }
 
   // Each movement's real start and end (its raw readings'), once read — those whose readings show no step left out; else its buckets'.
+  const siteOf = new Map(input.tanks.map((t) => [t.id, t.site || "—"]));
   const movements = ledgers
     .flatMap((x) => x.ledger.movements)
     .filter((m) => input.refined?.get(movementKey(m)) !== null)
@@ -629,6 +631,7 @@ export function buildAsphaltReport(input: AsphaltReportInput): AsphaltReport {
         time: formatDateTime(m.start),
         timeSort: m.start,
         tank: m.tank,
+        site: siteOf.get(m.tankId) ?? "—",
         kind: m.kind === "fill" ? "Fill" : "Draw",
         tone: (m.kind === "fill" ? "brand" : "neutral") as StatusPillTone,
         icon: m.kind === "fill" ? "arrow_upward" : "arrow_downward",
@@ -676,31 +679,52 @@ interface InsightInput {
   start: number;
 }
 
-const names = (list: string[]) => (list.length <= 2 ? list.join(" and ") : `${list.slice(0, 2).join(", ")} and ${list.length - 2} more`);
+/**
+ * Where an insight's tanks are, its detail line: grouped under their site's name when the window's tanks are at more than one
+ * ("Spyhill: Tank 02, Tank 01 · Rogers Ave: Tank 04"), else their names alone ("Tank 02, Tank 01"); `site(t)`, a tank's site alone
+ * then ("" with one site).
+ */
+const tankPlaces = (all: ReportTank[]) => {
+  const several = new Set(all.map((t) => t.siteId)).size > 1;
+  const site = (t: Pick<ReportTank, "siteName">) => (several ? t.siteName : "");
+  const list = (tanks: Pick<ReportTank, "name" | "siteName">[]): string => {
+    const bySite = new Map<string, string[]>();
+    tanks.forEach((t) => bySite.set(site(t), [...(bySite.get(site(t)) ?? []), t.name]));
+    return [...bySite].map(([where, names]) => (where ? `${where}: ${names.join(", ")}` : names.join(", "))).join(" · ");
+  };
+  return { site, list };
+};
+
+/** A detail's parts, those there, with " · " between them ("Rogers Ave · Nov 26"). */
+const parts = (...list: (string | null | undefined | false)[]) => list.filter(Boolean).join(" · ");
+const tankCount = (n: number) => `${n} tank${n === 1 ? "" : "s"}`;
 
 /**
  * What stands out, by fixed rules over what was read — warnings first, four at most, a card's `target` the folded section it opens:
  * tanks with no readings in the window, tanks running low, a product with few days of supply left at the window's rate of dispensing, then the
  * tanks nearly full, the largest fill, the day (hour) most was dispensed and how far what's on hand moved. Nothing: one card saying so.
+ * Each a short headline ("2 tanks under 15%"), its tanks, their sites and its date in its detail line ({@link tankPlaces}).
  */
 export function inventoryInsights(i: InsightInput): Insight[] {
   const warnings: Insight[] = [];
   const facts: Insight[] = [];
+  const places = tankPlaces(i.tanks);
   if (i.silent.length) {
-    warnings.push({
-      id: "silent",
-      icon: "wifi_off",
-      tone: "warning",
-      text: `No readings from ${names(i.silent.map((t) => t.name))} in this window`,
-      target: "tanks",
-    });
+    warnings.push({ id: "silent", icon: "wifi_off", tone: "warning", text: `No readings from ${tankCount(i.silent.length)}`, detail: places.list(i.silent), target: "tanks" });
   }
   const low = i.tanks.filter((t) => t.levelPercent !== null && t.levelPercent < LOW_LEVEL_PERCENT).sort((a, b) => a.levelPercent! - b.levelPercent!);
   if (low.length === 1) {
     const t = low[0];
-    warnings.push({ id: "low", icon: "water_loss", tone: "warning", text: `${t.name} is at ${fmtNumber(t.levelPercent, 0)}%${t.onHand !== null ? ` (${tonnes(t.onHand)} t)` : ""}`, target: "tanks" });
+    warnings.push({
+      id: "low",
+      icon: "water_loss",
+      tone: "warning",
+      text: `${t.name} at ${fmtNumber(t.levelPercent, 0)}%`,
+      detail: parts(places.site(t), t.onHand !== null && `${tonnes(t.onHand)} t`),
+      target: "tanks",
+    });
   } else if (low.length > 1) {
-    warnings.push({ id: "low", icon: "water_loss", tone: "warning", text: `${low.length} tanks under ${LOW_LEVEL_PERCENT}%: ${names(low.map((t) => t.name))}`, target: "tanks" });
+    warnings.push({ id: "low", icon: "water_loss", tone: "warning", text: `${low.length} tanks under ${LOW_LEVEL_PERCENT}%`, detail: places.list(low), target: "tanks" });
   }
   const short = i.products
     .map((p) => ({ ...p, days: p.used > 0 ? p.onHand / (p.used / i.elapsedDays) : null }))
@@ -711,28 +735,34 @@ export function inventoryInsights(i: InsightInput): Insight[] {
       id: `supply-${p.name}`,
       icon: "hourglass_bottom",
       tone: "warning",
-      text: `${p.name}: about ${fmtNumber(p.days, p.days < 10 ? 1 : 0)} days of supply left at this window's rate of dispensing`,
+      text: `${fmtNumber(p.days, p.days < 10 ? 1 : 0)} days of supply left`,
+      detail: parts(p.name, "at this window's rate"),
       target: "tanks",
     });
   }
   const full = i.tanks.filter((t) => t.levelPercent !== null && t.levelPercent >= FULL_LEVEL_PERCENT).sort((a, b) => b.levelPercent! - a.levelPercent!);
-  if (full.length) {
-    facts.push({
-      id: "full",
-      icon: "water_full",
-      tone: "info",
-      text: full.length === 1 ? `${full[0].name} is nearly full (${fmtNumber(full[0].levelPercent, 0)}%)` : `${full.length} tanks nearly full: ${names(full.map((t) => t.name))}`,
-      target: "tanks",
-    });
+  if (full.length === 1) {
+    const t = full[0];
+    facts.push({ id: "full", icon: "water_full", tone: "info", text: `${t.name} nearly full`, detail: parts(places.site(t), `${fmtNumber(t.levelPercent, 0)}%`), target: "tanks" });
+  } else if (full.length > 1) {
+    facts.push({ id: "full", icon: "water_full", tone: "info", text: `${full.length} tanks nearly full`, detail: places.list(full), target: "tanks" });
   }
   const fills = i.movements.filter((m) => m.kind === "fill").sort((a, b) => b.tonnes - a.tonnes);
   if (fills.length) {
     const f = fills[0];
-    facts.push({ id: "fill", icon: "local_shipping", tone: "info", text: `Largest fill: ${tonnes(f.tonnes)} t into ${f.tank}, ${formatShortDate(f.start)}`, target: "movements" });
+    const into = i.tanks.find((t) => t.id === f.tankId);
+    facts.push({
+      id: "fill",
+      icon: "local_shipping",
+      tone: "info",
+      text: `Largest fill: ${tonnes(f.tonnes)} t`,
+      detail: parts(f.tank, into && places.site(into), formatShortDate(f.start)),
+      target: "movements",
+    });
   }
   const busiest = i.slotOut.reduce((at, v, k) => (v > i.slotOut[at] ? k : at), 0);
   if (i.slotOut[busiest] > 0 && i.slotOut.filter((v) => v > 0).length > 1) {
-    facts.push({ id: "busiest", icon: "trending_down", tone: "info", text: `Most dispensed: ${tonnes(i.slotOut[busiest])} t, ${i.titles[busiest]}`, target: "slots" });
+    facts.push({ id: "busiest", icon: "trending_down", tone: "info", text: `Most dispensed: ${tonnes(i.slotOut[busiest])} t`, detail: i.titles[busiest], target: "slots" });
   }
   if (i.ledgers.length && i.opening > 0) {
     const c = (i.closing - i.opening) / i.opening;
@@ -741,7 +771,8 @@ export function inventoryInsights(i: InsightInput): Insight[] {
         id: "change",
         icon: c > 0 ? "trending_up" : "trending_down",
         tone: "info",
-        text: `On hand ${c > 0 ? "up" : "down"} ${Math.round(Math.abs(c) * 100)}% since ${formatShortDate(i.start)}`,
+        text: `On hand ${c > 0 ? "up" : "down"} ${Math.round(Math.abs(c) * 100)}%`,
+        detail: `Since ${formatShortDate(i.start)}`,
         target: "slots",
       });
     }

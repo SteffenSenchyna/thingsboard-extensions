@@ -122,6 +122,11 @@ tb-status-pill {
   margin-top: 4px;
 }
 
+// A figure's change against the period before: a chip after its value and unit, on the value's line.
+tb-status-pill.sg-change {
+  margin: 0 0 0 8px;
+}
+
 // What a figure is compared with, a muted line under its value ("Yesterday to 2:15 PM: 1,234 L").
 .sg-caption {
   margin-top: 2px;

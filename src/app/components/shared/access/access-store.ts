@@ -33,7 +33,7 @@ import { WidgetContext } from "@home/models/widget-component.models";
 import { QUIET_REQUEST, apiMessage, quietWriteOptions } from "../value-utils";
 import { ActivationLink, activateAccount, readActivationLink } from "./account-activation";
 import { siteLocationLabel } from "../organization/site-locations";
-import { OWNER_ENTITY_FIELDS, ownerCustomer } from "../entity-owner";
+import { OWNER_ENTITY_FIELDS, ownerCustomer, ownerIsTenant } from "../entity-owner";
 import { DEVICE_PLACE_KEYS, DevicePlace, SITE_DEVICE_RELATION, devicePlaceOf, isTestName, loadMobileProfiles, placeDevice, relinkGateway } from "../organization/device-places";
 import { SegmentOption } from "../segmented-control/segmented-control.component";
 import { TbSelectOption } from "../select/select.component";
@@ -2819,7 +2819,7 @@ export class AccessStore {
    * profiles, `mobileProfiles`) and whether a Site holds it itself (Site
    * —Contains→ device: one query over every Site, never a walk a device).
    */
-  healthDevices: (DevicePlace & { id: string; name: string; profile: string; owner: string; vehicle: boolean; inSite: boolean })[] | null = null;
+  healthDevices: (DevicePlace & { id: string; name: string; profile: string; owner: string; tenantOwned: boolean; vehicle: boolean; inSite: boolean })[] | null = null;
   private healthDevicesAsked = false;
   /** The Sites' ids, read with the devices (a fix's moves only touch a Site's relations). */
   private healthSiteIds = new Set<string>();
@@ -2893,6 +2893,7 @@ export class AccessStore {
               name: String(f["name"]?.value ?? ""),
               profile,
               owner: ownerCustomer(f),
+              tenantOwned: ownerIsTenant(f),
               vehicle: vehicleProfiles.has(profile),
               inSite: held.has(String(d.entityId.id)),
             };
@@ -2954,6 +2955,29 @@ export class AccessStore {
         this.loadHealthDevices(true);
         this.changed();
       });
+  }
+
+  /**
+   * A tenant-owned device at a site moved to the access owner (ThingsBoard's change of owner), joining its site's device access
+   * groups with the move — for every profile and its own, as the site's `accessGroups` index lists them: the "Access Membership"
+   * chain's same move, for one it never saw.
+   */
+  private moveDeviceToOwner(deviceId: string, profile: string, siteId: string): Observable<unknown> {
+    const owner$ = this.ownerId ? of({ id: this.ownerId, title: this.ownerTitle }) : this.resolveOwner();
+    const index$ = this.get<{ key: string; value: unknown }[]>(`/api/plugins/telemetry/ASSET/${siteId}/values/attributes/SERVER_SCOPE`, { keys: "accessGroups" });
+    return forkJoin({ owner: owner$, attrs: index$ }).pipe(
+      switchMap(({ owner, attrs }) => {
+        const raw = attrs.find((a) => a.key === "accessGroups")?.value;
+        let index: { devices?: Record<string, string[]> } | null = null;
+        try {
+          index = (typeof raw === "string" ? JSON.parse(raw) : raw) as { devices?: Record<string, string[]> } | null;
+        } catch {
+          index = null;
+        }
+        const groups = [...new Set([...(index?.devices?.["*"] ?? []), ...(index?.devices?.[profile] ?? [])])];
+        return this.post(`/api/owner/CUSTOMER/${owner.id}/DEVICE/${deviceId}`, groups);
+      })
+    );
   }
 
   /** The check whose items show in the panel (its id; null: closed). */
@@ -3122,6 +3146,10 @@ export class AccessStore {
       const otherGateway = devices.filter((d) => d.created && !!d.gateway && !!d.lastGatewayId && d.lastGatewayId !== d.id && byId.has(d.lastGatewayId) && nameOf(d.lastGatewayId).toLowerCase() !== d.gateway.toLowerCase());
       // A device a gateway created that a Site links to as well (linked before the chain left created devices to their gateway).
       const placedTwice = devices.filter((d) => d.created && d.inSite);
+      // A device at a site that the tenant owns (provisioned, made on ThingsBoard's own pages, or created by such a gateway): no
+      // access group holds it, so the site's people can't see it. The "Access Membership" chain moves one as its location is saved;
+      // this is one placed before that, or one it missed.
+      const tenantOwned = devices.filter((d) => d.tenantOwned && !!d.site && siteByCode.has(d.site.toLowerCase()));
       // A gateway named for a vehicle that another gateway serves, or that serves (created) another vehicle.
       const vehiclesOf = (gateway: string) => devices.filter((v) => v.vehicle && v.gateway.toLowerCase() === gateway.toLowerCase());
       const misnamedGateways = named.flatMap((d) => {
@@ -3136,6 +3164,36 @@ export class AccessStore {
         return vehicle && vehicle.lastGatewayId && vehicle.lastGatewayId !== d.id ? [item(d, [`named ${d.nameAsset}`], `served by ${nameOf(vehicle.lastGatewayId)}`)] : [];
       });
       checks.push(
+        {
+          id: "deviceTenantOwned",
+          itemsTitle: "Devices",
+          itemsIcon: "sensors",
+          label: "Devices at a site, owned by the tenant",
+          severity: "warning",
+          items: tenantOwned.map((d) => item(d, [], `at ${siteText(d.site)}`)),
+          ...(tenantOwned.length
+            ? {
+                fix: {
+                  label: `Move to ${this.ownerTitle || "the access owner"}`,
+                  run: () => {
+                    const n = tenantOwned.length;
+                    const owner = this.ownerTitle || "the access owner";
+                    this.healthFixConfirm = {
+                      heading: `Move to ${owner}?`,
+                      message: `${n === 1 ? "The device moves" : `${n} devices move`} to ${owner} and ${n === 1 ? "joins its" : "join their"} site's access groups.`,
+                      confirmLabel: "Move",
+                      items: tenantOwned.map((d) => ({ id: d.id, name: d.name })),
+                      step: (i) => {
+                        const d = byId.get(i.id)!;
+                        return this.moveDeviceToOwner(d.id, d.profile, siteByCode.get(d.site.toLowerCase())!.id);
+                      },
+                      done: `they're ${owner}'s, in their site's access groups`,
+                    };
+                  },
+                },
+              }
+            : {}),
+        },
         {
           // Only a name whose code is a site's: one that isn't a site's is the next check's.
           id: "deviceOtherSite",

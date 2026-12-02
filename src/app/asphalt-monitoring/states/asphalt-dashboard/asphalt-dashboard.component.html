@@ -78,9 +78,6 @@
         <tb-asphalt-reports [report]="report" [dayWindow]="reportDays <= 1" [dark]="darkMode" [wireframe]="reportLoading"></tb-asphalt-reports>
       </div>
 
-      <!-- Tanks page: the summary cards over the table. -->
-      <tb-summary-cards *ngIf="view === 'tanks'" [cards]="tankSummary"></tb-summary-cards>
-
       <!-- Tanks: one row per tank; a row opens the tank panel. -->
       <div *ngIf="view === 'tanks'" class="asph-view">
         <tb-data-table

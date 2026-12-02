@@ -446,7 +446,8 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
       return;
     }
     const ts = this.pointerTime;
-    const x = ts == null ? NaN : this.chart.convertToPixel({ xAxisIndex: 0 }, ts);
+    // Nothing drawn (no model before the first line: converting a pixel would throw): as a time off the axis.
+    const x = ts == null || !this.plotted.length ? NaN : this.chart.convertToPixel({ xAxisIndex: 0 }, ts);
     const y = this.chart.getHeight() / 2;
     if (ts == null || !isFinite(x) || !this.chart.containPixel({ gridIndex: 0 }, [x, y])) {
       this.dispatchOwn({ type: "updateAxisPointer", currTrigger: "leave" });
@@ -502,6 +503,12 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
     const value = (action.axesInfo ?? []).find((a: any) => a?.axisDim === "x")?.value;
     if (typeof value !== "number" || !isFinite(value)) {
       return action; // the hover gone (no time): hidden as relayed
+    }
+    // Nothing drawn here ("No data" — before its first line ECharts has no model at all): nothing to place. Converting a pixel
+    // on it throws, and the throw, inside ECharts' relay of the hovered chart's move, cut that chart's tooltip short — the
+    // hover line shown, never the box (a tank's Temperature beside an empty Level and Tonnage).
+    if (!this.plotted.length) {
+      return { type: "updateAxisPointer", currTrigger: "leave" };
     }
     const x = this.chart.convertToPixel({ xAxisIndex: 0 }, value);
     const mid = this.chart.getHeight() / 2;
@@ -811,6 +818,7 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
           // Header: "May 23, 1:05 PM"; then a row a series — its swatch, its name, its value (the charts' shared layout). Every
           // series' reading nearest that time (within its reach — none: left out), not ECharts' own pick: it lists only the series
           // whose reading is the very nearest, so a series read at other times (an hour average beside its rate) went missing.
+          // No series with a reading near that time: no box (ECharts hides an empty one) — only the hover line, never a time alone.
           formatter: (params: any) => {
             const arr = Array.isArray(params) ? params : [params];
             if (!arr.length) {
@@ -822,7 +830,7 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
               const p = nearestPoint(s.points, ts, s.reach);
               return p ? [{ name: s.name, value: this.formatValue(p[1]), swatch: s.color }] : [];
             });
-            return chartTooltipHtml(this.formatTooltipDate(ts), rows);
+            return rows.length ? chartTooltipHtml(this.formatTooltipDate(ts), rows) : "";
           },
         },
         xAxis: {

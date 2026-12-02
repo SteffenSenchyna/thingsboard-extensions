@@ -17,7 +17,7 @@
 
 import { BarChartSeries } from "../../../components/shared/bar-chart/bar-chart.component";
 import { SummaryCard, SummaryRow } from "../../../components/shared/summary-cards/summary-cards.component";
-import type { StatHeadline, StatItem } from "../../../components/shared/stat-grid/stat-grid.component";
+import { periodChange, type StatHeadline, type StatItem } from "../../../components/shared/stat-grid/stat-grid.component";
 import type { StatusPillTone } from "../../../components/shared/status-pill/status-pill.component";
 import type { Insight } from "../../../components/shared/insight-list/insight-list.component";
 import type { LineChartSeries } from "../../../components/shared/line-chart/line-chart.component";
@@ -618,16 +618,16 @@ export function buildFuelReport(input: FuelReportInput): FuelReport {
         : formatShortDate(prev.start)
       : `${formatShortDate(prev.start)} – ${formatShortDate(prevLast)}`;
   const prevLabel = toNow ? `${prevName} to ${formatClockTime(prev.end)}` : prevName;
-  const delta = (now: number, was: number) => (was ? `${now >= was ? "+" : "−"}${Math.abs(((now - was) / was) * 100).toFixed(1)}%` : "—");
+  // Each change a chip; less fuel and fewer denials are good (green), as the headline's.
   const versus: StatItem[] = [
-    { label: "Fuel dispensed", value: vol(total), unit: U, note: delta(total, before.litres), caption: `${prevLabel}: ${vol(before.litres)} ${U}` },
-    { label: "Dispenses", value: fmtNumber(dispenses), note: delta(dispenses, before.dispenses), caption: `${prevLabel}: ${fmtNumber(before.dispenses)}` },
-    { label: "Denied", value: fmtNumber(denied), note: delta(denied, before.denied), caption: `${prevLabel}: ${fmtNumber(before.denied)}` },
+    { label: "Fuel dispensed", value: vol(total), unit: U, change: periodChange(total, before.litres, "down", 1), caption: `${prevLabel}: ${vol(before.litres)} ${U}` },
+    { label: "Dispenses", value: fmtNumber(dispenses), change: periodChange(dispenses, before.dispenses, undefined, 1), caption: `${prevLabel}: ${fmtNumber(before.dispenses)}` },
+    { label: "Denied", value: fmtNumber(denied), change: periodChange(denied, before.denied, "down", 1), caption: `${prevLabel}: ${fmtNumber(before.denied)}` },
     {
       label: "Average dispense",
       value: dispenses ? vol(total / dispenses) : "—",
       unit: dispenses ? U : "",
-      note: delta(dispenses ? total / dispenses : 0, before.dispenses ? before.litres / before.dispenses : 0),
+      change: periodChange(dispenses ? total / dispenses : 0, before.dispenses ? before.litres / before.dispenses : 0, undefined, 1),
       caption: `${prevLabel}: ${before.dispenses ? `${vol(before.litres / before.dispenses)} ${U}` : "—"}`,
     },
   ];

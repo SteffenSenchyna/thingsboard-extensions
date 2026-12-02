@@ -66,7 +66,6 @@ import { SidebarLayoutComponent } from "../../../components/shared/sidebar-layou
 import { StateTimelineComponent, StateTimelineState } from "../../../components/shared/state-timeline/state-timeline.component";
 import { StatusPillComponent } from "../../../components/shared/status-pill/status-pill.component";
 import { SearchBoxComponent } from "../../../components/shared/search-box/search-box.component";
-import { SummaryCard, SummaryCardsComponent, SummaryRow } from "../../../components/shared/summary-cards/summary-cards.component";
 import { ToastsComponent } from "../../../components/shared/toasts/toasts.component";
 import { FeedbackDialogComponent } from "../../../components/shared/feedback/feedback-dialog/feedback-dialog.component";
 import { FEEDBACK_RAIL_ID, feedbackOf } from "../../../components/shared/feedback/feedback.models";
@@ -110,9 +109,6 @@ import {
   tankConditions,
   withAlarmConditions,
 } from "../../models/asphalt-monitoring.models";
-
-/** The "By product" card's swatches: the chart palette, in its fixed order. */
-const PRODUCT_SWATCHES = ["var(--c-chart-1)", "var(--c-chart-2)", "var(--c-chart-3)", "var(--c-chart-4)", "var(--c-chart-5)"];
 
 /** The rail's pages: the devices (Tanks | Burners, a button group atop the sidebar), the Reports page and, on its own, Settings. */
 type DashboardPage = "devices" | "reports" | "settings";
@@ -188,7 +184,6 @@ const ASPHALT_PAGES: NavRailItem[] = [
     StateTimelineComponent,
     StatusPillComponent,
     SearchBoxComponent,
-    SummaryCardsComponent,
     TankFormComponent,
     ToastsComponent,
     FeedbackDialogComponent,
@@ -271,8 +266,6 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
   /** The Sites filter: the shared site tree ("All sites" › each market › its sites — site codes; none checked = all). */
   selectedSites: string[] = [];
   siteFilterOptions: FilterListOption[] = [];
-  /** The summary cards over the table: the tanks in the filter. */
-  tankSummary: SummaryCard[] = [];
   /** The Tanks table; its name column shows the tank's profile icon. */
   readonly tankColumns: DataTableColumn[] = [
     { key: "name", phone: "title", header: "Tank", iconOf: (r) => this.deviceIcon(r["type"]) },
@@ -503,12 +496,7 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
     this.alarmService = this.ctx.$injector.get(this.ctx.servicesMap.get("alarmService")) as AlarmService;
     // The profiles' icons coming in: the tables' rows (the Settings page's too) and the panels' headers show them.
     this.icons = profileIconsOf(this.ctx);
-    this.icons.changes.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      if (this.tankSummary.length) {
-        this.buildSummary(); // the Tank summary's count row (once the tanks are in)
-      }
-      this.cd.detectChanges();
-    });
+    this.icons.changes.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.cd.detectChanges());
     this.buildPanelConfig();
     this.applyFilters(); // the filters' options before the tanks arrive
     this.loadUserPreferences();
@@ -1200,7 +1188,6 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
       this.selectedSites = this.selectedSites.filter((id) => listed.has(id));
     }
 
-    this.buildSummary();
     this.applyAlarmScope();
   }
 
@@ -1226,78 +1213,6 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
     const at = new Map<string, number>();
     counted.forEach((t) => t.siteId && at.set(t.siteId, (at.get(t.siteId) ?? 0) + 1));
     return siteFilterTree(sites, markets, (code) => at.get(code) ?? 0);
-  }
-
-  private buildSummary(): void {
-    const tanks = this.visibleTanks;
-    const n = tanks.length;
-    const pct = (k: number) => (n ? ` (${Math.round((k / n) * 100)}%)` : "");
-    const online = tanks.filter((t) => t.status === "online").length;
-    const inAlarm = tanks.filter((t) => t.inAlarm).length;
-    const withLevel = tanks.filter((t) => t.levelPercent !== null);
-    const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-    const lowest = withLevel.reduce<TankRow | null>((m, t) => (!m || t.levelPercent! < m.levelPercent! ? t : m), null);
-    const highest = withLevel.reduce<TankRow | null>((m, t) => (!m || t.levelPercent! > m.levelPercent! ? t : m), null);
-    const tonnage = tanks.filter((t) => t.tonnage !== null).map((t) => t.tonnage!);
-    this.tankSummary = [
-      {
-        id: "fleet",
-        title: "Tank summary",
-        rows: [
-          // The tanks by their profile's icon (the first tank profile's).
-          { label: "Tanks", icon: this.deviceIcon(this.settings.tankDeviceTypes[0]), value: String(n) },
-          { label: "Online", mark: "success", value: `${online}${pct(online)}` },
-          { label: "Offline", mark: "neutral", value: `${n - online}${pct(n - online)}` },
-          { label: "In alarm", mark: inAlarm ? "error" : "success", value: `${inAlarm}${pct(inAlarm)}` },
-        ],
-      },
-      {
-        id: "levels",
-        title: "Levels",
-        rows: [
-          { label: "Average level", icon: "water_drop", value: fmtNumber(avg(withLevel.map((t) => t.levelPercent!)), 0), unit: "%" },
-          { label: lowest ? `Lowest · ${lowest.name}` : "Lowest", icon: "arrow_downward", value: fmtNumber(lowest?.levelPercent ?? null, 0), unit: lowest ? "%" : "" },
-          { label: highest ? `Highest · ${highest.name}` : "Highest", icon: "arrow_upward", value: fmtNumber(highest?.levelPercent ?? null, 0), unit: highest ? "%" : "" },
-          { label: "Product on hand", icon: "weight", value: fmtNumber(tonnage.length ? tonnage.reduce((a, b) => a + b, 0) : null, 1), unit: tonnage.length ? "t" : "" },
-        ],
-      },
-      {
-        id: "products",
-        title: "By product",
-        rows: this.productBreakdown(tanks),
-      },
-    ];
-  }
-
-  /**
-   * The "By product" card (as the fuel Reports page's "By fuel type"): each
-   * product's tonnage on hand and its share, largest first, swatched in the
-   * chart palette's fixed order. Tonnage is comparable across tanks whatever
-   * their volume units. The palette has five colours, so a sixth product on
-   * folds into "Other".
-   */
-  private productBreakdown(tanks: TankRow[]): SummaryRow[] {
-    const byProduct = new Map<string, number>();
-    for (const t of tanks) {
-      const name = t.product || "No product";
-      byProduct.set(name, (byProduct.get(name) ?? 0) + (t.tonnage ?? 0));
-    }
-    let entries = [...byProduct.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    if (entries.length > PRODUCT_SWATCHES.length) {
-      const kept = entries.slice(0, PRODUCT_SWATCHES.length - 1);
-      const other = entries.slice(PRODUCT_SWATCHES.length - 1).reduce((n, [, t]) => n + t, 0);
-      entries = [...kept, ["Other", other]];
-    }
-    if (!entries.length) {
-      return [{ label: "No tanks", value: "—" }];
-    }
-    const total = entries.reduce((n, [, t]) => n + t, 0);
-    return entries.map(([name, t], i) => ({
-      label: name,
-      swatch: PRODUCT_SWATCHES[i],
-      value: fmtNumber(t, 1),
-      unit: total ? `t · ${Math.round((t / total) * 100)}%` : "t",
-    }));
   }
 
   private buildPanelConfig(): void {
@@ -1726,6 +1641,7 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
       product: t.product,
       siteId: t.siteId,
       site: this.siteName(t),
+      siteName: t.siteLabel || t.siteCode,
       levelPercent: t.levelPercent,
       onHand: t.tonnage,
       online: t.status === "online",

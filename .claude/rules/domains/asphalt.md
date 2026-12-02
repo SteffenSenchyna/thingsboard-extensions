@@ -51,7 +51,12 @@ own Products and Sites filters (rebuilt from what's read), insights, the
 figures strip (On hand now, its change since the first day and its
 course — its chip green when it rose, red when it fell, `change.tone`;
 Received, Dispensed, Dispensed a day, Days of supply, Lowest, Tanks
-reporting), By product / On hand by tank / Dispensed by tank (/ by site),
+reporting), By product / On hand by tank / Dispensed by tank (a tank's
+line its site's name muted after it, `SummaryRow.sub` — two sites each
+have a Tank 01; the user's pick, 2 December 2026 — the insights'
+detail lines name the tanks under their site's name when the tanks shown
+are at more than one site, `tankPlaces`, and Movements has a Site
+column) (/ by site),
 On hand over time a line a product (its axis from 0 t), Received and dispensed a slot (a plain
 bar chart — every bar in full, no pill on now's, every slot labelled;
 the user's pick) beside This period vs last (received, dispensed,

@@ -148,14 +148,7 @@ export const LEVEL_MEASUREMENTS: LevelMeasurement[] = ["Remaining space", "Fill 
 export const LIQUID_TYPES: string[] = [
   "Asphalt (64 - 22)",
   "Asphalt (58 - 28)",
-  "Gasoline regular (87 octane)",
-  "Gasoline mid-grade (89 octane)",
-  "Gasoline premium (91-93 octane)",
-  "Diesel",
-  "Flex Fuel (E85)",
-  "Biodiesel B5 (5%)",
-  "Biodiesel B20 (20%)",
-  "Propane (LPG)",
+  "Asphalt (52 - 34)",
 ];
 
 /** A length in any dimension unit → centimetres. */

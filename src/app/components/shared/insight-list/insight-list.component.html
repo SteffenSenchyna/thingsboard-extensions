@@ -1,19 +1,27 @@
-<!-- The insights: a card each — its icon in its tone's colour, its sentence; one with a target a button opening it. While read: placeholders. -->
+<!-- The insights: a card each — its icon in its tone's colour, its sentence (and its detail); one with a target a button opening it. While read: placeholders. -->
 <ng-container *ngIf="!wireframe; else placeholdersView">
   <ng-container *ngFor="let i of insights; trackBy: trackById">
     <button *ngIf="i.target; else still" type="button" class="il-card il-link" [ngClass]="'il-tone--' + i.tone" (click)="insightClick.emit(i)">
       <span class="il-icon"><mat-icon>{{ i.icon }}</mat-icon></span>
-      <span class="il-text">{{ i.text }}</span>
+      <ng-container *ngTemplateOutlet="body; context: { $implicit: i }"></ng-container>
       <mat-icon class="il-go" aria-hidden="true">chevron_right</mat-icon>
     </button>
     <ng-template #still>
       <div class="il-card" [ngClass]="'il-tone--' + i.tone">
         <span class="il-icon"><mat-icon>{{ i.icon }}</mat-icon></span>
-        <span class="il-text">{{ i.text }}</span>
+        <ng-container *ngTemplateOutlet="body; context: { $implicit: i }"></ng-container>
       </div>
     </ng-template>
   </ng-container>
 </ng-container>
+
+<!-- Its sentence (a headline), and a muted line under it — where and when — on one line, its whole text in the bubble while cut. -->
+<ng-template #body let-i>
+  <span class="il-body">
+    <span class="il-text">{{ i.text }}</span>
+    <span *ngIf="i.detail" class="il-detail" [tbTip]="i.detail" [tbTipIfCut]="true">{{ i.detail }}</span>
+  </span>
+</ng-template>
 
 <ng-template #placeholdersView>
   <div *ngFor="let p of placeholderCards" class="il-card" aria-hidden="true">

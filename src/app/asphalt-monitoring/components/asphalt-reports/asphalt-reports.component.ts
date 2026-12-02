@@ -151,6 +151,7 @@ const TANK_COLUMNS: DataTableColumn[] = [
 const MOVEMENT_COLUMNS: DataTableColumn[] = [
   { key: "time", phone: "sub", header: "Started", nowrap: true, sortValue: (r) => Number(r["timeSort"]) },
   { key: "tank", phone: "title", header: "Tank", emphasis: "strong", nowrap: true },
+  { key: "site", phone: "hide", header: "Site", nowrap: true },
   // Fill or Draw, a pill (its cell template), sorting by its name.
   { key: "kind", phone: "sub", header: "Kind" },
   figure("tonnes", "Tonnes", "trail"),

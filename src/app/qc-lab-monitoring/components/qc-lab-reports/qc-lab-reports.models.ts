@@ -16,7 +16,7 @@
 
 import type { BarChartSeries } from "../../../components/shared/bar-chart/bar-chart.component";
 import type { SummaryCard, SummaryRow } from "../../../components/shared/summary-cards/summary-cards.component";
-import type { StatHeadline, StatItem } from "../../../components/shared/stat-grid/stat-grid.component";
+import { periodChange, type StatHeadline, type StatItem } from "../../../components/shared/stat-grid/stat-grid.component";
 import type { StatusPillTone } from "../../../components/shared/status-pill/status-pill.component";
 import type { Insight } from "../../../components/shared/insight-list/insight-list.component";
 import type { LineChartSeries, LineChartThreshold } from "../../../components/shared/line-chart/line-chart.component";
@@ -613,13 +613,6 @@ const pct = (part: number, whole: number) => (whole ? (part / whole) * 100 : nul
 const pctText = (p: number | null) => (p === null ? "—" : p >= 99.95 && p < 100 ? "99.9" : fmtNumber(p, p === 100 || p === 0 ? 0 : 1));
 const hours = (ms: number) => Math.round((ms / HOUR_MS) * 10) / 10;
 const duration = (ms: number) => (ms > 0 ? formatDuration(ms) : "0");
-const changeText = (now: number, before: number) => {
-  if (!before) {
-    return now ? "New" : "—";
-  }
-  const c = (now - before) / before;
-  return `${c > 0 ? "+" : c < 0 ? "−" : ""}${Math.round(Math.abs(c) * 100)}%`;
-};
 
 /** A device's figures: its channels together — a probe's two, an ambience sensor's temperature and humidity — one device. */
 interface DeviceFigures {
@@ -807,12 +800,12 @@ export function buildQcReport(input: QcReportInput): QcReport {
   ];
   const versus: StatItem[] = [
     { label: "Time in range", value: pctText(inPct), unit: inPct === null ? "" : "%", caption: `Period before: ${pctText(prevPct)}${prevPct === null ? "" : "%"}` },
-    { label: "Excursions", value: String(excursions.length), note: changeText(excursions.length, prevExcursions), caption: `Period before: ${prevExcursions}` },
-    { label: "Out of range", value: duration(sumOut), note: changeText(sumOut, prevOut), caption: `Period before: ${duration(prevOut)}` },
+    { label: "Excursions", value: String(excursions.length), change: periodChange(excursions.length, prevExcursions, "down"), caption: `Period before: ${prevExcursions}` },
+    { label: "Out of range", value: duration(sumOut), change: periodChange(sumOut, prevOut, "down"), caption: `Period before: ${duration(prevOut)}` },
     {
       label: "Longest excursion",
       value: longest ? duration(longest.end - longest.start) : "—",
-      note: changeText(longest ? longest.end - longest.start : 0, prevLongestMs),
+      change: periodChange(longest ? longest.end - longest.start : 0, prevLongestMs, "down"),
       caption: `Period before: ${prevLongestMs ? duration(prevLongestMs) : "—"}`,
     },
   ];

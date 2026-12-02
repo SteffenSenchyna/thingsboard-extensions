@@ -218,7 +218,11 @@ writes (`AccessStore.writeAccessIndex`, after any group syncs or is
 deleted): each site's `accessGroups` (the groups covering it, their device
 / asset entity groups under "*" — a group takes every profile) and
 the access owner's `accessBlocks` (every access entity group — what an
-entity may be taken out of). No index: it does nothing. Which groups cover
+entity may be taken out of). No index: it does nothing. A device the tenant owns (provisioned, made on ThingsBoard's
+own pages, or created by such a gateway) is first moved to its site's owner
+(`POST /api/owner/CUSTOMER/{site's owner}/DEVICE/{id}`, the site's device
+groups — "*" and its profile's — as the body) — the user's pick, 1 December
+2026: placing a gateway is all its plant's people need. Which groups cover
 what stays the sync's rule — change it there, never in the chain.
 
 ## Access syncs by itself after an edit
@@ -261,7 +265,8 @@ the one serving it — "Link to their gateway" — a device linked to both a
 site and a gateway (a gateway's that a Site links to too: "Unlink from
 their site" — the Sites'
 devices one multi-root entity query, never a walk a device), vehicles
-without their own gateway, names off the convention, no site or market;
+without their own gateway, names off the convention, no site or market,
+devices at a site that the tenant owns — "Move to WCAN", the chain's move;
 a fix that changes relations confirmed first, `healthFixConfirm`) — its failing
 items in its panel (`tb-detail-table`, titled with what its items are —
 "Devices", "Groups", `itemsTitle` / `itemsIcon` — as a side panel's tab

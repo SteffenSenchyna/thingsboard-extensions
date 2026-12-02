@@ -18,6 +18,7 @@
 import { Component, EventEmitter, HostBinding, Input, Output } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { SharedModule } from "@shared/public-api";
+import { TipDirective } from "../tip/tip.directive";
 
 /** How an insight reads: worth a look (warning, error), good news (success), or just so (info). */
 export type InsightTone = "info" | "success" | "warning" | "error";
@@ -28,8 +29,10 @@ export interface Insight {
   /** Material Symbols Rounded icon. */
   icon: string;
   tone: InsightTone;
-  /** The sentence ("Denials up 40% at Kent (4B05), mostly Unknown user"). */
+  /** The sentence ("Denials up 40% at Kent (4B05), mostly Unknown user") — with a {@link detail}, its short headline ("2 tanks under 15%"). */
   text: string;
+  /** A muted line under it: where and when ("Spyhill: Tank 02, Tank 01", "Rogers Ave · Nov 26") — one line, cut with "…", whole in its bubble. */
+  detail?: string;
   /** What a click opens — the page's to name (a section, a panel); none: it opens nothing. */
   target?: string;
 }
@@ -54,7 +57,7 @@ export interface Insight {
   templateUrl: "./insight-list.component.html",
   styleUrls: ["./insight-list.component.scss"],
   standalone: true,
-  imports: [CommonModule, SharedModule],
+  imports: [CommonModule, SharedModule, TipDirective],
 })
 export class InsightListComponent {
   /** Never let the browser's native tooltip show on the host. */

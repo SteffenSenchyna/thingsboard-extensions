@@ -31,12 +31,45 @@ export interface StatItem {
   unit?: string;
   /** What else it says, muted after the value and its unit ("Thu, Nov 5", "6 active days"). */
   note?: string;
+  /** Its change against the period before, a chip after the value and its unit — the headline's look ({@link periodChange}). */
+  change?: StatChange;
   /** A muted line under the value — what it's compared with ("Yesterday to 2:15 PM: 1,234 L"). */
   caption?: string;
   /** A status pill in place of the value. */
   pill?: { label: string; icon?: string; tone: StatusPillTone };
   /** A small brand-blue icon button after the value (its label in the tooltip); clicking emits {@link StatGridComponent.actionClick}. */
   action?: StatAction;
+}
+
+/**
+ * A change against a previous period, shown as a chip ({@link StatusPillComponent}): its words ("+12%"), its arrow and its tone — the
+ * status scale's when the page says which way is good (Fuel Reports: fuel down green, up red); none, neutral.
+ */
+export interface StatChange {
+  text: string;
+  direction: "up" | "down" | "flat";
+  tone?: StatusPillTone;
+}
+
+/**
+ * A figure's change against the period before ({@link StatItem.change}): "+12%" (whole percents, or `decimals`), its arrow, and —
+ * where the page says which way is good (`better`) — that way green, the other red; about the same (0%) neutral. Nothing before:
+ * "New" ("—" with nothing now either).
+ */
+export function periodChange(now: number, before: number, better?: "up" | "down", decimals = 0): StatChange {
+  if (!before) {
+    return { text: now ? "New" : "—", direction: "flat" };
+  }
+  const pct = ((now - before) / Math.abs(before)) * 100;
+  const shown = Math.abs(pct).toFixed(decimals);
+  const direction = Number(shown) === 0 ? "flat" : pct > 0 ? "up" : "down";
+  const tone: StatusPillTone | undefined = !better || direction === "flat" ? undefined : direction === better ? "success" : "error";
+  return { text: `${direction === "up" ? "+" : direction === "down" ? "−" : ""}${shown}%`, direction, tone };
+}
+
+/** The chip's arrow for a change's direction. */
+export function changeIcon(direction: StatChange["direction"] | undefined): string {
+  return direction === "up" ? "trending_up" : direction === "down" ? "trending_down" : "trending_flat";
 }
 
 /**
@@ -48,11 +81,8 @@ export interface StatHeadline {
   /** Preformatted value ("12,480"). */
   value: string;
   unit?: string;
-  /**
-   * Its change against a previous period: the chip's words ("+12.4% vs previous period"), its arrow and its tone — the status
-   * scale's when the page says which way is good (Fuel Reports: fuel down green, up red); none, neutral.
-   */
-  change?: { text: string; direction: "up" | "down" | "flat"; tone?: StatusPillTone };
+  /** Its change against a previous period: the chip's words ("+12.4% vs previous period"), its arrow and its tone. */
+  change?: StatChange;
   /** Its values over the window, oldest first: the trend line (none, or fewer than two: no line). */
   trend?: number[];
   /** A muted line under its chip: how fresh it is ("As of 10:32 PM · updates every 2 min"). */
@@ -128,10 +158,7 @@ export class StatGridComponent implements OnChanges {
     }
   }
 
-  get changeIcon(): string {
-    const d = this.headline?.change?.direction;
-    return d === "up" ? "trending_up" : d === "down" ? "trending_down" : "trending_flat";
-  }
+  readonly changeIcon = changeIcon;
 
   trackByLabel(_: number, s: StatItem): string {
     return s.label;

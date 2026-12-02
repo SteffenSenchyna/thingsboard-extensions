@@ -186,7 +186,14 @@ an Application edited, gathered 30 s) keeps the Application → Site `Contains`
 relations (`ApplicationStore.sites` — what runs where) and each Site's
 `applications` server attribute (its apps' names, sorted: `["Fuel", "QC
 Lab"]`); no form sets them. An application's Sites tab lists where it runs
-(view only), a row opening the site. A new plant is one form: name,
+(view only), a row opening the site. An app lists its profiles by
+name, so a rename is followed by the **"Profile Renames" rule chain** (Root's
+Entity Created / Updated / Deleted of a device or asset profile; each
+profile's last name kept in the tenant's `profileNames`, `"device:<id>"` →
+name): a profile saved under another name is put in its place in every
+Application's `deviceProfiles` / `assetProfiles` (the asset saved, so
+Application Sites runs again) and the tenant's `mobileProfiles` — never a
+profile id stored there instead, nor a rename handled in the page. A new plant is one form: name,
 product line, market — its default groups and their sync follow.
 
 ## An Organization item's panel
