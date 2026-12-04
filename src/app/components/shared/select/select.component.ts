@@ -18,6 +18,8 @@ import { ChangeDetectorRef, Component, ElementRef, forwardRef, HostBinding, Inpu
 import { CommonModule } from "@angular/common";
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
 import { SharedModule } from "@shared/public-api";
+import { OptionPageComponent, rowLabelOf } from "../option-page/option-page.component";
+import { isPhoneLayout } from "../dashboard/dashboard-root.directive";
 
 /** An option in a {@link SelectComponent}. */
 export interface TbSelectOption {
@@ -49,7 +51,7 @@ export const SELECT_EMPTY = "";
   templateUrl: "./select.component.html",
   styleUrls: ["./select.component.scss"],
   standalone: true,
-  imports: [CommonModule, SharedModule],
+  imports: [CommonModule, SharedModule, OptionPageComponent],
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => SelectComponent), multi: true }],
 })
 export class SelectComponent implements ControlValueAccessor, OnChanges, OnDestroy {
@@ -68,6 +70,11 @@ export class SelectComponent implements ControlValueAccessor, OnChanges, OnDestr
   /** The box is a text field while open: what's typed filters the options. */
   @Input() searchable = false;
   @Input() emptyText = "No matches";
+  /** A phone's option page's title — none: the label of the setting row it's in (`tb-setting-field`), else "Select". */
+  @Input() label = "";
+  /** A phone: the options are on their page (UniFi's — `tb-option-page`), not in a panel under the box. */
+  pageOpen = false;
+  pageTitle = "";
   /**
    * Its panel on the window (fixed), under the box — above it when there's no room below — the box's width: a select in
    * something that scrolls or clips (a table's cell — an ESF asset's channels grid), where the panel would be cut. Anything
@@ -116,6 +123,25 @@ export class SelectComponent implements ControlValueAccessor, OnChanges, OnDestr
     document.removeEventListener("pointerdown", this.onDocumentPointerDown, true);
     document.removeEventListener("scroll", this.onFloatingScroll, true);
     window.removeEventListener("resize", this.onFloatingScroll);
+  }
+
+  /** Laid out for a phone (the dashboard root's `tb-phone`): a row's value and chevron, its options on a page. */
+  get phone(): boolean {
+    return isPhoneLayout(this.host.nativeElement);
+  }
+
+  /** A phone: an option picked on the page. */
+  pickValue(value: string): void {
+    this.value = value;
+    this.onChange(value);
+    this.onTouched();
+    this.cd.markForCheck();
+  }
+
+  /** A phone: the page went back. */
+  closePage(): void {
+    this.pageOpen = false;
+    this.cd.detectChanges();
   }
 
   /** Label of the currently selected option, or the placeholder. */
@@ -226,6 +252,12 @@ export class SelectComponent implements ControlValueAccessor, OnChanges, OnDestr
 
   toggle(): void {
     if (this.disabled) {
+      return;
+    }
+    if (this.phone) {
+      SelectComponent.openInstance?.close();
+      this.pageTitle = this.label || rowLabelOf(this.host.nativeElement) || "Select";
+      this.pageOpen = true;
       return;
     }
     if (this.open) {

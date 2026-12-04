@@ -15,6 +15,8 @@
 ///
 @use "../styles/button";
 @use "../styles/form";
+@use "../styles/glass";
+@use "../styles/rail";
 
 // The buttons, held at the panel's bottom on a long form.
 :host {
@@ -27,4 +29,77 @@
 
 .fa-submit {
   @include button.tb-button-primary;
+}
+
+// The icons are the phone's edit bar's (below); elsewhere the buttons are their words.
+.fa-icon {
+  display: none;
+}
+
+// In the IoTA app the app's title bar holds them (its X and check, run back here): none here.
+:host(.fa-in-app) {
+  display: none;
+}
+
+// A phone's browser, on a pushed page: UniFi's edit bar — a round X over the page's back button, a round accent check at the bar's
+// end (fixed in the page, over its own title bar).
+:host(.fa-bar) {
+  position: fixed;
+  top: rail.$phone-safe-top;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: auto;
+  height: rail.$phone-bar-height;
+  margin: 0;
+  padding: 0 rail.$phone-bar-inset;
+  box-sizing: border-box;
+  pointer-events: none;
+
+  .fa-cancel,
+  .fa-submit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: rail.$phone-button-size;
+    height: rail.$phone-button-size;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    pointer-events: auto;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.12s ease, opacity 0.12s ease;
+
+    &:active:not(:disabled) {
+      transform: scale(0.94);
+    }
+  }
+
+  .fa-cancel {
+    @include glass.tb-glass-control;
+    color: var(--c-text-neutral-heavy);
+  }
+
+  .fa-submit {
+    background: var(--c-brand-accent);
+    color: #fff;
+
+    &:disabled {
+      opacity: 0.4;
+    }
+  }
+
+  .fa-icon {
+    display: block;
+    @include rail.tb-rail-icon(24px, 24);
+    color: inherit;
+  }
+
+  .fa-text {
+    display: none;
+  }
 }

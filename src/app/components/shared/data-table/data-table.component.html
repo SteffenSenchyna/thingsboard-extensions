@@ -1,4 +1,4 @@
-<!-- A phone's endless list (phoneScroll): the card scrolls as a whole — its rows, then its footer after the last of them.
+<!-- A phone's endless list (phoneScroll): no page controls, no column headings, no footer — its links ("Create new") in its header.
      A phone's condensed table (phoneCompact): the row's name with a muted line under it, its key values at the right. -->
 <section #card class="dt-card" [class.dt-phone-list]="phoneScroll" [class.dt-phone-compact]="phoneCompact" [class.dt-reserve-search]="reserveSearchSpace" [class.dt-searching]="searchOpen"
          [class.dt-no-header]="!showHeader" [class.dt-inset-divider]="insetRowDivider"
@@ -9,6 +9,9 @@
   <ng-template #headerExtra><ng-content select="[dt-header-actions]"></ng-content></ng-template>
   <!-- Consumer-projected controls right beside the title (a help "?") — the compact header's only. -->
   <ng-template #titleExtra><ng-content select="[dt-title-actions]"></ng-content></ng-template>
+  <!-- The consumer's footer links ("Create new | Manage"): in the footer, or on a phone in the header (tb-table-links draws them as
+       round buttons there). Projected once: shown in one place at a time. -->
+  <ng-template #footerLinks><ng-content select="[dt-footer]"></ng-content></ng-template>
   <!-- The action buttons and the search toggle — in either header variant's corner. -->
   <ng-template #headerButtons>
     <button *ngFor="let action of actions; trackBy: trackByActionId" (click)="actionClick.emit(action.id)"
@@ -36,6 +39,7 @@
     <span class="dt-actions dt-compact-buttons" *ngIf="searchEnabled || actions.length">
       <ng-container *ngTemplateOutlet="headerButtons"></ng-container>
     </span>
+    <span *ngIf="phone" #phoneLinks class="dt-actions dt-phone-links"><ng-container *ngTemplateOutlet="footerLinks"></ng-container></span>
   </div>
 
   <tb-widget-header *ngIf="showHeader && !compactHeader" [icon]="icon" [title]="title">
@@ -46,7 +50,11 @@
     <span widget-header-actions class="dt-actions" *ngIf="searchEnabled || actions.length">
       <ng-container *ngTemplateOutlet="headerButtons"></ng-container>
     </span>
+    <span *ngIf="phone" #phoneLinks widget-header-actions class="dt-actions dt-phone-links"><ng-container *ngTemplateOutlet="footerLinks"></ng-container></span>
   </tb-widget-header>
+  <!-- A phone, no header: the links atop the rows, at the right (none drawn — a table with only Manage, which a phone has not: no
+       row, no room; ngAfterViewChecked). -->
+  <div *ngIf="phone && !showHeader" #phoneLinks class="dt-phone-tools"><ng-container *ngTemplateOutlet="footerLinks"></ng-container></div>
 
   <!-- A label: a press anywhere on the box (its icon, its padding) puts the focus in the text. -->
   <label *ngIf="searchEnabled && searchOpen" class="dt-search">
@@ -216,8 +224,13 @@
                   (click)="toggleGroup(row, $event)" (keydown.enter)="$event.stopPropagation()">
           </button>
           <div *ngIf="phoneLayout as p" class="dt-pn">
-            <div class="dt-pn-title">
-              <ng-container *ngTemplateOutlet="cellContent; context: { col: p.title, row: row }"></ng-container>
+            <div class="dt-pn-title" [class.dt-pn-title--badged]="p.badge.length">
+              <span class="dt-pn-name"><ng-container *ngTemplateOutlet="cellContent; context: { col: p.title, row: row }"></ng-container></span>
+              <ng-container *ngFor="let col of p.badge">
+                <span *ngIf="phoneHas(col, row)" class="dt-pn-badge">
+                  <ng-container *ngTemplateOutlet="cellContent; context: { col: col, row: row }"></ng-container>
+                </span>
+              </ng-container>
             </div>
             <div *ngIf="p.under.length" class="dt-pn-meta">
               <ng-container *ngFor="let col of p.under">
@@ -291,8 +304,9 @@
         </td>
       </ng-container>
 
+      <!-- A phone: no column headings (as UniFi's lists) — but a multi-select table's, its select-all. -->
       <tr *matHeaderRowDef="displayedColumns; sticky: !phoneFlow" mat-header-row
-          [style.display]="showColumnHeaders || multiSelect ? '' : 'none'"></tr>
+          [style.display]="(showColumnHeaders && !phone) || multiSelect ? '' : 'none'"></tr>
       <tr *matRowDef="let row; columns: displayedColumns" mat-row
           [class.dt-row-clickable]="rowsClickable" [class.dt-row-selected]="isRowSelected(row)" [class.dt-row-checked]="multiSelect && isChecked(row)"
           [class.dt-tree-parent]="isTreeParent(row)" [class.dt-tree-child]="isTreeChild(row)"
@@ -321,8 +335,8 @@
   <!-- Footer: the consumer's links (dt-footer, e.g. "Create New | Manage") on the left, the paginator on the right.
        A fitPageSize / fillPage table that fits on one page hides its paginator (hidden, not removed: the data source keeps it). -->
   <div class="dt-footer" #footer>
-    <div class="dt-footer-start" #footerStart><ng-content select="[dt-footer]"></ng-content></div>
+    <div class="dt-footer-start" #footerStart><ng-container *ngIf="!phone"><ng-container *ngTemplateOutlet="footerLinks"></ng-container></ng-container></div>
     <mat-paginator *ngIf="paginated" #paginator [hidePageSize]="true" [pageSize]="pageLength"
-                   [class.dt-paginator-hidden]="fitsOnePage || phoneScroll" showFirstLastButtons></mat-paginator>
+                   [class.dt-paginator-hidden]="fitsOnePage || phone" showFirstLastButtons></mat-paginator>
   </div>
 </section>

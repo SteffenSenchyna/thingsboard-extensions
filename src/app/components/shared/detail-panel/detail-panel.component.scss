@@ -17,6 +17,7 @@
 @use "../styles/icon-button";
 @use "../styles/card";
 @use "../styles/motion";
+@use "../styles/pagebar";
 @use "../styles/panel";
 @use "../styles/rail";
 
@@ -133,28 +134,25 @@
   }
 }
 
-// A phone (the dashboard root's `tb-phone`): a panel from the screen's right edge — the window's height (on the window: a nested
-// app's panel covers Home's title too), its width but a sliver at the left (the page showing there, the panels' trail in it) —
-// its left corners rounded, no grab handle; it slides in and out as the phones' panels do (`tb-bottom-sheet`'s
-// timing), and follows the finger while dragged rightwards (the component's swipe).
-$sheet-radius: 16px;
+// A phone (the dashboard root's `tb-phone`): a page pushed over the dashboard, as the alarms' (`tb-bottom-sheet [page]`) and
+// UniFi's device pages — the whole screen (on the window: a nested app's covers Home's title too), square, on the dashboards'
+// canvas, no edge or shadow; its own title bar over its top (the back button, its title — the app's own in the IoTA app). It
+// slides in from the right as the phones' pages do (`tb-bottom-sheet`'s timing), and follows the finger while dragged rightwards
+// (the component's swipe).
 $sheet-duration: 0.3s;
 $sheet-easing: cubic-bezier(0.2, 0.8, 0.2, 1);
 
 :host-context(.tb-phone) {
   .dp-panel {
     position: fixed;
-    top: 0;
-    bottom: 0;
-    right: 0;
-    left: auto;
-    // Over the rail's whole layer (its title bar's buttons sit where the panel's close button is).
+    inset: 0;
+    // Over the rail's whole layer (its title bar).
     z-index: panel.$phone-sheet-z;
-    width: calc(100% - #{panel.$phone-panel-inset});
+    width: 100%;
     max-width: none;
-    border-left: panel.$panel-border;
-    border-radius: $sheet-radius 0 0 $sheet-radius;
-    box-shadow: panel.$panel-shadow;
+    border-left: 0;
+    border-radius: 0;
+    box-shadow: none;
     transform: translateX(100%);
     transition: transform $sheet-duration $sheet-easing;
 
@@ -173,36 +171,55 @@ $sheet-easing: cubic-bezier(0.2, 0.8, 0.2, 1);
     }
   }
 
-  .dp-backdrop.dp-instant {
-    transition: none;
-  }
-
-  .dp-backdrop {
-    position: fixed;
-    z-index: panel.$phone-sheet-backdrop-z;
-    transition: opacity $sheet-duration ease;
-  }
-
-
-  // Its cards nearer the screen's edge (the phone's inset), its header and tabs with them. A move across is its drag, up and down
-  // its body's scroll (anywhere on it).
+  // Its header (the entity's summary, its status) under the title bar; the back button closes it, not a close button. Its cards
+  // nearer the screen's edge (the phone's inset), its header and tabs with them. A move across is its drag, up and down its body's
+  // scroll (anywhere on it).
   .dp-header {
-    padding: 14px rail.$phone-edge 10px;
+    padding: calc(#{rail.$phone-bar-room} + 12px) rail.$phone-edge 10px;
     touch-action: pan-y;
   }
 
+  .dp-close {
+    display: none;
+  }
+
+  // Its tab group part of the page's header, as a dashboard's pinned tabs (`tb-segmented-control [pinned]`): a band of the canvas
+  // under it, the body's top gap moved into the band so it stays while the cards scroll — they pass under the band's edge, not
+  // right up against the group.
   .dp-tabs:not(:empty) {
-    padding: 0 rail.$phone-edge;
+    padding: 0 rail.$phone-edge card.$card-stack-gap;
+
+    + .dp-body {
+      padding-top: 0;
+    }
   }
 
   .dp-body {
     padding-left: rail.$phone-edge;
     padding-right: rail.$phone-edge;
-    // Clear of a phone's home indicator.
-    padding-bottom: max(#{card.$card-stack-gap}, env(safe-area-inset-bottom, 0px));
+    // Clear of a phone's home indicator — the IoTA app's tab bar is away while a page is pushed.
+    padding-bottom: max(#{card.$card-stack-gap}, var(--tb-mobile-safe-bottom, 0px), env(safe-area-inset-bottom, 0px));
     overscroll-behavior: contain;
     touch-action: pan-y;
   }
+}
+
+// A phone's page: its title bar (glass, the header under it).
+.dp-pagebar {
+  @include pagebar.tb-phone-pagebar;
+}
+
+.dp-back {
+  @include pagebar.tb-phone-back;
+}
+
+.dp-pagebar-title {
+  @include pagebar.tb-phone-pagebar-title;
+}
+
+// In the IoTA app the app's title bar is the page's (its back button and title): the page's own is left out.
+:host-context(.tb-mobile-shell) .dp-pagebar {
+  display: none;
 }
 
 // A panel taking another's place (a swap — see the component): at once, no slide and no fade.

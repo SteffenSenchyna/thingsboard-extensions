@@ -14,13 +14,18 @@
 /// limitations under the License.
 ///
 
-import { Component, ElementRef, EventEmitter, HostBinding, Input, NgZone, OnChanges, OnDestroy, Optional, Output, SimpleChanges, ViewChild } from "@angular/core";
+import { Component, ElementRef, EventEmitter, HostBinding, Input, NgZone, OnChanges, OnDestroy, Optional, Output, SimpleChanges, ViewChild, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { SharedModule } from "@shared/public-api";
 import { CheckboxComponent } from "../checkbox/checkbox.component";
 import { SwitchComponent } from "../switch/switch.component";
 import { FilterSectionsState } from "../filter-sections/filter-sections.component";
+import { FILTER_PICKED_CLASS, FilterPicks } from "../sidebar-layout/filter-picks";
 import { TipDirective } from "../tip/tip.directive";
+import { DashboardRootDirective } from "../dashboard/dashboard-root.directive";
+
+/** On a phone, a list shows this many rows (its top level's) before its "Show More", as UniFi's filter drawer does. */
+const PHONE_ROWS = 5;
 
 /** The list's expand / collapse: its height eases over this long (motion.$expand-duration — change both together). */
 const EXPAND_MS = 250;
@@ -161,12 +166,92 @@ export class FilterListComponent implements OnChanges, OnDestroy {
   private focusScroller: HTMLElement | null = null;
   private focusObserver?: ResizeObserver;
 
+  /** A phone's list showing all its rows ("Show More"), not its first {@link PHONE_ROWS}. */
+  phoneMore = false;
+
+  /** A phone's groups ({@link phoneTree}) opened or closed by a tap; the others start open only with a pick in them. */
+  private groupOpen = new Map<string, boolean>();
+
   /** Inside a `tb-filter-sections`: whether its empty options are hidden ("Hide empty filters"). */
   constructor(
     @Optional() private readonly sections: FilterSectionsState | null,
     private readonly zone: NgZone,
-    private readonly hostRef: ElementRef<HTMLElement>
+    private readonly hostRef: ElementRef<HTMLElement>,
+    @Optional() private readonly root: DashboardRootDirective | null
   ) {}
+
+  /** Its sidebar's picks (a phone's "n Selected"), if it's in one. */
+  private readonly picks = inject(FilterPicks, { optional: true });
+
+  /** Has picks (a multi-pick list's: a single pick is the list's setting, not a filter): a phone's "n Selected" keeps it. */
+  @HostBinding(`class.${FILTER_PICKED_CLASS}`) get picked(): boolean {
+    return this.multiple && this.selected.length > 0;
+  }
+
+  private reportPicks(): void {
+    this.sections?.picked(this, this.selected.length > 0);
+    if (this.multiple) {
+      this.picks?.set(this, this.selected.length, () => this.emit([]));
+    }
+  }
+
+  /**
+   * The rows shown: {@link visibleNodes} — on a phone, the first {@link PHONE_ROWS} of a longer list until "Show More" (a search
+   * shows every match).
+   */
+  get shownNodes(): FilterListNode[] {
+    const nodes = this.topNodes;
+    return this.phoneCapped && !this.phoneMore ? nodes.slice(0, PHONE_ROWS) : nodes;
+  }
+
+  /** A phone's list longer than its first rows, not searched: its "Show More" / "Show Less" shows. */
+  get phoneCapped(): boolean {
+    return this.phone && !this.search.trim() && this.topNodes.length > PHONE_ROWS;
+  }
+
+  /** On a phone (the dashboard root's): no "Selected (n)" row, a tree's groups as rows that open ({@link phoneTree}). */
+  get phone(): boolean {
+    return !!this.root?.phone;
+  }
+
+  /**
+   * A phone's tree: each parent (a market) a row that opens and closes — its name, its count, a chevron, as "Selected (n)" was — over
+   * its options; no lines, no box of its own (a selectable parent's own value the first row under it).
+   */
+  get phoneTree(): boolean {
+    return this.phone && this.isTree;
+  }
+
+  /** The top rows: {@link visibleNodes} — a phone's tree under one root ("All sites"), its groups ("Select all" is the root's box). */
+  private get topNodes(): FilterListNode[] {
+    const nodes = this.visibleNodes;
+    const root = nodes.length === 1 ? nodes[0] : null;
+    return this.phoneTree && root && root.children.length && !root.option.selectable ? root.children : nodes;
+  }
+
+  /** A phone's group is open: a tap's say, else while something in it is picked — every match's while searching. */
+  isGroupOpen(n: FilterListNode): boolean {
+    return !!this.search.trim() || (this.groupOpen.get(n.option.id) ?? this.anySelected(n.option));
+  }
+
+  toggleGroup(n: FilterListNode): void {
+    this.groupOpen.set(n.option.id, !this.isGroupOpen(n));
+  }
+
+  /** A selectable parent's own value, in its phone group: its label with its own count. */
+  ownLabelOf(o: FilterListOption): string {
+    return this.labelOf({ ...o, count: o.ownCount ?? o.count });
+  }
+
+  /** …greyed out at an own count of 0, unless it's picked. */
+  isOwnDisabled(o: FilterListOption): boolean {
+    return !!o.disabled || ((o.ownCount ?? o.count) === 0 && !this.isSelected(o.id));
+  }
+
+  /** …picked or cleared alone (its box in the tree picks everything under it too). */
+  toggleOwn(o: FilterListOption): void {
+    this.emit(this.isSelected(o.id) ? this.selected.filter((id) => id !== o.id) : [...this.selected, o.id]);
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     // The tree's grouping to start, where its switch shows: on in a form (its plant tree — a market's box picks its plants), off
@@ -176,7 +261,7 @@ export class FilterListComponent implements OnChanges, OnDestroy {
       this.treeOn = !this.treeToggle || this.field;
     }
     if (changes["selected"]) {
-      this.sections?.picked(this, this.selected.length > 0);
+      this.reportPicks();
     }
     // The counts are the totals while no other filter has picks: the snapshot follows them; else it holds.
     if (changes["options"] && (!this.snapshot || !this.sections?.othersPicked(this))) {
@@ -201,6 +286,7 @@ export class FilterListComponent implements OnChanges, OnDestroy {
 
   ngOnDestroy(): void {
     this.sections?.forget(this);
+    this.picks?.forget(this);
     this.listObserver?.disconnect();
     this.focusSections(false);
   }
@@ -326,7 +412,7 @@ export class FilterListComponent implements OnChanges, OnDestroy {
    */
   @Input() shownIds: Set<string> | null = null;
   /**
-   * A tree's "Tree grouping" switch, above the search — on to start in a form ({@link field}: a user's or a code's plants), off in
+   * A tree's "Group by Market" switch, above the search — on to start in a form ({@link field}: a user's or a code's plants), off in
    * a sidebar's filter (its sites flat by name): off,
    * its options as one flat list by name — a parent that's a value of its own
    * ({@link FilterListOption.selectable}) a row of its own, its own count
@@ -357,7 +443,7 @@ export class FilterListComponent implements OnChanges, OnDestroy {
   /** Parents the user collapsed (parents start expanded). */
   private collapsed = new Set<string>();
 
-  /** The options are a tree (its "Tree grouping" switch shows, with {@link treeToggle}). */
+  /** The options are a tree (its "Group by Market" switch shows, with {@link treeToggle}). */
   get hasTree(): boolean {
     return this.options.some((o) => this.hasChildren(o));
   }
@@ -538,7 +624,7 @@ export class FilterListComponent implements OnChanges, OnDestroy {
   private emit(ids: string[]): void {
     this.selected = ids;
     // Reported now, before the other filters recount.
-    this.sections?.picked(this, ids.length > 0);
+    this.reportPicks();
     this.selectedChange.emit(ids);
   }
 }

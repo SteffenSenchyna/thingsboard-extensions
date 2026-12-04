@@ -13,6 +13,7 @@
 /// See the License for the specific language governing permissions and
 /// limitations under the License.
 ///
+@use "../styles/form";
 
 :host {
   display: inline-flex;
@@ -24,11 +25,18 @@
   display: inline-flex;
   align-items: center;
   cursor: help;
+  @include form.tb-info-glyph;
+}
 
-  mat-icon {
-    font-size: 15px;
-    width: 15px;
-    height: 15px;
-    color: var(--c-brand-accent); // brand blue
+// A phone: a button opening its note on the info sheet (`tbTip`'s, UniFi's card from the foot) — a finger's room around it.
+:host-context(.tb-phone) .ii {
+  position: relative;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -12px;
   }
 }

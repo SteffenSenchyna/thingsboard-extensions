@@ -17,6 +17,7 @@
 @use "../styles/card";
 @use "../styles/icon-button";
 @use "../styles/motion";
+@use "../styles/pagebar";
 @use "../styles/panel";
 @use "../styles/rail";
 
@@ -141,13 +142,18 @@ $sheet-radius: 16px;
   padding: 0 rail.$phone-edge max(#{card.$card-stack-gap}, env(safe-area-inset-bottom));
 }
 
+/* ---- The variants below: the host's own scrim and sheet only (`>`) ------------------------------------------------------------ */
+
+// The host is `display: contents` and a sheet's content may hold another sheet (the Alarms tab's Filters page): a plain descendant
+// selector would reach the nested one's sheet too (its slide taken away by the tab's `transition: none`).
+
 /* ---- From the right (`from="right"`: the alarms' on a phone) ------------------------------------------------------------- */
 
 // A panel from the screen's right edge: the window's height, its width but the side panels' sliver at the left (the page showing
 // there), its left corners rounded, its edge and shadow on the left, no grab handle; slid out past the right edge while closed
 // (it swipes away to the right).
 :host(.bs-right) {
-  .bs-sheet {
+  > .bs-sheet {
     left: auto;
     width: calc(100% - #{panel.$phone-panel-inset});
     border-top: 0;
@@ -162,21 +168,104 @@ $sheet-radius: 16px;
   }
 
   // A move across is its drag, up and down its list's scroll (anywhere on it).
-  .bs-grip,
-  .bs-body {
+  > .bs-sheet > .bs-grip,
+  > .bs-sheet > .bs-body {
     touch-action: pan-y;
   }
 
-  .bs-grip {
+  > .bs-sheet > .bs-grip {
     cursor: auto;
   }
 
   // No grab handle (a panel from the edge, as the detail panels).
-  .bs-handle {
+  > .bs-sheet > .bs-grip .bs-handle {
     display: none;
   }
 
-  .bs-head {
+  > .bs-sheet > .bs-grip .bs-head {
     padding-top: 14px;
+  }
+}
+
+/* ---- A page pushed over the dashboard (`[page]`: the alarms') ------------------------------------------------------------- */
+
+// The whole screen, square, on the dashboards' canvas, no edge or shadow, as a pushed page is (UniFi's System Logs): its own title
+// bar over its top (glass, the content scrolling up under it), no grab handle or panel header. It still slides in from the right
+// and swipes away (its body's drag).
+:host(.bs-right.bs-page) {
+  > .bs-scrim {
+    display: none;
+  }
+
+  > .bs-sheet {
+    width: 100%;
+    border-left: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  > .bs-sheet > .bs-grip {
+    display: none;
+  }
+
+  // From the screen's top, its content starting under the title bar.
+  > .bs-sheet > .bs-body {
+    padding-top: rail.$phone-bar-room;
+  }
+}
+
+// In the IoTA app the app's title bar is a pushed page's (its back button and title): the page's own is left out.
+:host-context(.tb-mobile-shell) .bs-pagebar {
+  display: none;
+}
+
+// The title bar: the round back button at its start, the title in its middle — under the status bar, as the dashboard's.
+.bs-pagebar {
+  @include pagebar.tb-phone-pagebar;
+}
+
+.bs-back {
+  @include pagebar.tb-phone-back;
+}
+
+.bs-pagebar-title {
+  @include pagebar.tb-phone-pagebar-title;
+}
+
+/* ---- Headless (`[headless]`, from the right: the filters' drawer) --------------------------------------------------------- */
+
+// No header, as UniFi's filter drawer: from the screen's top to its foot (over the title bar), its content clear of the status
+// bar (a tap on the sliver, a swipe right or Escape closes it).
+:host(.bs-right.bs-headless) {
+  > .bs-sheet > .bs-grip {
+    display: none;
+  }
+
+  > .bs-sheet > .bs-body {
+    padding-top: calc(#{rail.$phone-safe-top} + 12px);
+  }
+}
+
+/* ---- Over the IoTA app's tab bar (a pushed page, a drawer) ---------------------------------------------------------------- */
+
+// While either is open the app hides its glass tab bar (the page's state says so, MOBILE_PAGES): the end clear of the home
+// indicator only (`--tb-mobile-safe-bottom`, the app's), not of the bar (`--tb-mobile-bottom-inset`, the page's end otherwise).
+:host(.bs-right.bs-page),
+:host(.bs-drawer) {
+  > .bs-sheet > .bs-body::after {
+    height: var(--tb-mobile-safe-bottom, 0px) !important;
+  }
+}
+
+/* ---- A tab's page (`[tab]`: the IoTA app's Alarms tab) -------------------------------------------------------------------- */
+
+// Shown in place of the dashboard's page, at once (no slide); the app's tab bar stays, so its end keeps the bar's room.
+:host(.bs-right.bs-page.bs-tab) {
+  > .bs-sheet {
+    transition: none;
+  }
+
+  > .bs-sheet > .bs-body::after {
+    height: var(--tb-mobile-bottom-inset, 0px) !important;
   }
 }

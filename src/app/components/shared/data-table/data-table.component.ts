@@ -34,6 +34,7 @@ import {
   SimpleChanges,
   TemplateRef,
   ViewChild,
+  ViewChildren,
   inject,
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
@@ -170,7 +171,8 @@ export interface DataTableColumn {
    * "sub" — on the muted line under the name, a rule between two (where it is, what kind, a count's mark); "meta" — on that
    * line too, after its heading ("Dispenses 8": a figure that needs naming); "note" — a line of text of its own under the
    * name (a description, a message), two lines at most; "trail" — in the second column, right-aligned: the row's key values
-   * (one or two, a rule between them — a reading, a status); "hide" — not on a phone (the row's panel has it). A column
+   * (one or two, a rule between them — a reading, a status); "badge" — beside the name, on its line (a kind's pill: Too cold);
+   * "hide" — not on a phone (the row's panel has it). A column
    * given none isn't on a phone either — in a table that gives none at all, the second column is "sub" and the third "trail".
    * Give every table's columns theirs: a phone shows a row's few telling facts.
    */
@@ -180,11 +182,13 @@ export interface DataTableColumn {
 }
 
 /** A column's place in a phone's condensed table — see {@link DataTableColumn.phone}. */
-export type DataTablePhoneRole = "title" | "trail" | "sub" | "meta" | "note" | "hide";
+export type DataTablePhoneRole = "title" | "badge" | "trail" | "sub" | "meta" | "note" | "hide";
 
 /** A phone's condensed table, laid out: the columns by their place. */
 export interface DataTablePhoneLayout {
   title: DataTableColumn;
+  /** Beside the name, on its line: the "badge" columns (a kind's pill). */
+  badge: DataTableColumn[];
   /** Under the name, on its muted line: the "sub" and "meta" columns, in the table's order. */
   under: DataTableColumn[];
   note: DataTableColumn[];
@@ -228,12 +232,13 @@ const DT_DEFAULT_ICON = "table_rows";
 /** Joins several search terms into the data source's one filter string (each must match). */
 const DT_SEARCH_TERM_SEPARATOR = "\u0000";
 /**
- * On a phone (the dashboard root's `tb-phone`) a table that scrolls inside its card ({@link DataTableComponent.fillHeight} /
- * {@link DataTableComponent.fillPage}, its rows its own — not server-paged) is one endless list: this many rows to start, this many
- * more each time its end comes near — no page controls; the card scrolls as a whole, its footer's links ("Create new | Manage")
- * after the last row, not pinned under the rows.
+ * On a phone (the dashboard root's `tb-phone`) every paged table is one endless list, as UniFi's lists are: this many rows to start,
+ * this many more each time its end comes near — no page controls, no column headings, no footer (its links, "Create new", in its
+ * header: {@link DataTableComponent.phone}). A server-paged one asks for a longer first page instead ({@link DT_PAGE_ROWS} more).
  */
 const DT_PHONE_BATCH = 50;
+/** A phone's list with nothing scrolling it: every row (a page past any table's length). */
+const DT_PHONE_ALL = 1_000_000;
 /** How near the rows area's end (px) a phone's endless list takes its next rows. */
 const DT_PHONE_END_PX = 240;
 /** A {@link DataTableComponent.fitPageSize} table's page (a panel's list): this many rows at most — one size for all. */
@@ -633,6 +638,8 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
   /** The footer and its links' slot: the footer hidden while it shows neither ({@link ngAfterViewChecked}). */
   @ViewChild("footer") private footerEl?: ElementRef<HTMLElement>;
   @ViewChild("footerStart") private footerStartEl?: ElementRef<HTMLElement>;
+  /** A phone's links' places (the header's, or a row atop the rows): each hidden while it draws no button ({@link ngAfterViewChecked}). */
+  @ViewChildren("phoneLinks") private phoneLinksEls?: QueryList<ElementRef<HTMLElement>>;
   @ViewChild("searchInput") searchInput?: ElementRef<HTMLInputElement>;
   @ViewChild("scroll") scrollEl?: ElementRef<HTMLElement>;
   /** The card: on a phone it scrolls as a whole (the rows, then the footer), so its scroll feeds the endless list too. */
@@ -674,9 +681,28 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
 
   constructor(private cd: ChangeDetectorRef) {}
 
-  /** On a phone, this table is one endless list ({@link DT_PHONE_BATCH}): it scrolls inside its card and its rows are its own. */
+  /** Laid out for a phone: no column headings, no footer — its links ("Create new") in its header. */
+  @HostBinding("class.dt-phone")
+  get phone(): boolean {
+    return !!this.root?.phone;
+  }
+
+  /** On a phone, this table is one endless list ({@link DT_PHONE_BATCH}): its rows are its own (not server-paged). */
   get phoneScroll(): boolean {
-    return !!this.root?.phone && (this.fillHeight || this.fillPage) && this.paginated && !this.serverMode;
+    return this.phone && this.paginated && !this.serverMode;
+  }
+
+  /** On a phone, a server-paged table is one endless list too: its first page grows ({@link onRowsScroll}). */
+  get phoneServer(): boolean {
+    return this.phone && this.paginated && this.serverMode;
+  }
+
+  /**
+   * A phone's endless list takes its rows a batch at a time where something scrolls it: its card ({@link fillHeight} /
+   * {@link fillPage}) or the page around it. A table with neither shows all its rows.
+   */
+  private get phoneBatched(): boolean {
+    return this.fillClass || !!this.flowScroller;
   }
 
   /**
@@ -706,6 +732,7 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
       this.phoneLayoutCache = title
         ? {
             title,
+            badge: rest.filter((c) => role(c) === "badge"),
             under: rest.filter((c) => role(c) === "sub" || role(c) === "meta"),
             note: rest.filter((c) => role(c) === "note"),
             trail,
@@ -757,7 +784,7 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
     // Only what scrolls inside the dashboard (its root, which never scrolls, the end of the search): past it are ThingsBoard's
     // own containers, which do — a table that grew for one of those would be clipped by the root, and nothing would scroll.
     const dashboardRoot = this.host.closest(`.${PHONE_CLASS}`);
-    if (this.root?.phone && this.fillClass && dashboardRoot) {
+    if (this.root?.phone && (this.fillClass || this.paginated) && dashboardRoot) {
       for (let el = this.host.parentElement; el && el !== dashboardRoot; el = el.parentElement) {
         const overflow = getComputedStyle(el).overflowY;
         if (overflow === "auto" || overflow === "scroll") {
@@ -773,10 +800,15 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
         this.zone.runOutsideAngular(() => scroller?.addEventListener("scroll", this.onRowsScroll, { passive: true }));
       }
     }
-    if (this.phoneFlow !== !!scroller) {
-      this.phoneFlow = !!scroller;
+    const flow = !!scroller && this.fillClass;
+    if (this.phoneFlow !== flow) {
+      this.phoneFlow = flow;
       this.host.classList.toggle("dt-phone-flow", this.phoneFlow);
       this.cd.detectChanges();
+    }
+    // A table with no scroll of its own: on a phone its batches come with the page's (or it shows every row); else its pages again.
+    if (this.paginated && !this.serverMode && !this.fillClass) {
+      this.applyPhoneScroll();
     }
   }
 
@@ -1245,7 +1277,13 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
     }
     const links = (this.footerStartEl?.nativeElement.children.length ?? 0) > 0;
     const pages = this.paginated && !(this.fitsOnePage || this.phoneScroll);
-    footer.classList.toggle("dt-footer-hidden", !links && !pages);
+    // A phone: no footer — its links are in the header.
+    footer.classList.toggle("dt-footer-hidden", this.phone || (!links && !pages));
+    // A phone's links' place with none drawn (Manage only, which a phone has not: its tb-table-links is there, empty) takes no
+    // room — the Temperature list's top no deeper than the Ambience list's, which has no links.
+    this.phoneLinksEls?.forEach(({ nativeElement: el }) =>
+      el.classList.toggle("dt-links-none", !el.querySelector("button, a")),
+    );
   }
 
   ngAfterViewInit(): void {
@@ -1262,7 +1300,7 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
     }
     requestAnimationFrame(() => this.syncPhoneFlow());
     // A phone: an endless list (its rows grow as its end comes near) — and back to pages on a wider screen.
-    if (this.paginated && !this.serverMode && (this.fillHeight || this.fillPage)) {
+    if (this.paginated && (this.serverMode || this.fillHeight || this.fillPage)) {
       this.rootSub = this.root?.changes.subscribe(() => this.applyPhoneScroll());
       if (this.phoneScroll) {
         this.applyPhoneScroll();
@@ -1308,13 +1346,20 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
 
   /** A phone or not: one page of {@link DT_PHONE_BATCH} rows to start (an endless list), or the page size again. */
   private applyPhoneScroll(): void {
-    if (!this.paginator || this.serverMode || !this.paginated) {
+    if (!this.paginator || !this.paginated) {
+      return;
+    }
+    if (this.serverMode) {
+      // A phone: the first page, from which the list grows; a wider screen pages on from there.
+      if (this.phone && this.serverPage !== 0) {
+        this.pageChange.emit({ page: 0, pageSize: this.pageSize });
+      }
       return;
     }
     if (this.phoneScroll) {
       this.phoneRows = DT_PHONE_BATCH;
       this.paginator.pageIndex = 0;
-      this.paginator._changePageSize(this.phoneRows);
+      this.paginator._changePageSize(this.phoneBatched ? this.phoneRows : DT_PHONE_ALL);
     } else if (this.fillHeight) {
       this.fitPageToHeight();
     } else {
@@ -1326,7 +1371,13 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
   /** A phone's endless list scrolled near its end (the card's scroll — on a phone it scrolls as a whole): its next rows, while there are more. */
   private readonly onRowsScroll = (event: Event): void => {
     const scroll = event.currentTarget as HTMLElement | null;
-    if (!scroll || !this.paginator || !this.phoneScroll || this.phoneRows >= this.dataSource.pagedCount) {
+    if (!scroll || !this.paginator) {
+      return;
+    }
+    // A server-paged list: more once the page it asked for is in (its rows as many), while the server has more.
+    const serverMore =
+      this.phoneServer && this.serverPage === 0 && this.rows.length >= this.pageSize && this.rows.length < (this.serverTotal ?? 0);
+    if (!serverMore && (!this.phoneScroll || this.phoneRows >= this.dataSource.pagedCount)) {
       return;
     }
     if (scroll === this.flowScroller) {
@@ -1336,6 +1387,10 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
         return;
       }
     } else if (scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - DT_PHONE_END_PX) {
+      return;
+    }
+    if (serverMore) {
+      this.zone.run(() => this.pageChange.emit({ page: 0, pageSize: this.pageSize + DT_PAGE_ROWS }));
       return;
     }
     this.phoneRows += DT_PHONE_BATCH;

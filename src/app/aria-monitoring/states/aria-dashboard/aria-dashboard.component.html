@@ -33,8 +33,8 @@
                               [selected]="selectedSites" (selectedChange)="onSitesChange($event)"></tb-filter-list>
             </tb-filter-section>
           </tb-filter-sections>
-          <div class="aria-sidebar-links">
-            <button type="button" class="aria-link" [disabled]="!hasFilters" (click)="clearFilters()">Clear filters</button>
+          <div class="aria-sidebar-links" [class.tb-clear-filters-row]="phone">
+            <button type="button" class="aria-link tb-clear-filters" [disabled]="!hasFilters" (click)="clearFilters()">Clear filters</button>
             <button *ngIf="!phone" type="button" class="aria-link" (click)="columnPickerOpen = !columnPickerOpen">Customize columns</button>
           </div>
         </div>

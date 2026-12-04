@@ -19,8 +19,11 @@
 // internal layout (headers, table rows) pass $padding: 0 and keep their inner
 // elements on the standard 16px gutter; plain content cards use the default.
 $card-padding: 16px;
-// Corner radius shared by every card-like surface (cards, tables, charts, maps).
-$card-radius: 8px;
+// Corner radius shared by every card-like surface (cards, tables, charts, maps): 8px, or a phone's (`--tb-card-radius` on the
+// phone's root, `$phone-card-radius`).
+$card-radius: var(--tb-card-radius, 8px);
+// A phone's cards: UniFi's inset cards' corners (~20pt).
+$phone-card-radius: 20px;
 // Space between cards / controls stacked in a panel or sidebar (every dashboard).
 $card-stack-gap: 10px;
 // A form page's content width (the Settings page's Account, a gateway's own

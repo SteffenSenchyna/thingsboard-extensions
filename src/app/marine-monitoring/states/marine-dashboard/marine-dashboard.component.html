@@ -19,7 +19,7 @@
             <tb-check-filter heading="Home ports" [options]="portOptions" [selected]="selectedPorts" (selectedChange)="onPortsChange($event)"></tb-check-filter>
           </tb-filter-sections>
           <div class="marine-sidebar-links">
-            <button type="button" class="marine-text-link" [disabled]="!hasVesselFilters" (click)="clearVesselFilters()">Clear filters</button>
+            <button type="button" class="marine-text-link tb-clear-filters" [disabled]="!hasVesselFilters" (click)="clearVesselFilters()">Clear filters</button>
             <button type="button" class="marine-text-link" (click)="columnPickerOpen = !columnPickerOpen">Customize columns</button>
           </div>
         </div>

@@ -27,6 +27,7 @@ import {
   DataTablePhoneRole,
 } from "../../../components/shared/data-table/data-table.component";
 import { StatusPillComponent } from "../../../components/shared/status-pill/status-pill.component";
+import { DashboardRootDirective } from "../../../components/shared/dashboard/dashboard-root.directive";
 import { Insight, InsightListComponent } from "../../../components/shared/insight-list/insight-list.component";
 import { LineChartComponent } from "../../../components/shared/line-chart/line-chart.component";
 import { HourHeatmapComponent } from "../../../components/shared/hour-heatmap/hour-heatmap.component";
@@ -121,6 +122,10 @@ export class FuelReportsComponent {
 
   /** The folded sections open — an insight's click opens its own. */
   open: Record<ReportSection, boolean> = { slots: false, pumps: false, users: false, vehicles: false, denials: false };
+  /** A phone: the folded sections on a page of their own — an insight's click pushes its own. */
+  page: Record<ReportSection, boolean> = { slots: false, pumps: false, users: false, vehicles: false, denials: false };
+  /** The dashboard's root: laid out for a phone or not. */
+  private readonly root = inject(DashboardRootDirective, { optional: true });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /**
@@ -130,6 +135,11 @@ export class FuelReportsComponent {
   openInsight(insight: Insight): void {
     const target = insight.target as ReportSection | undefined;
     if (!target || !(target in this.open)) {
+      return;
+    }
+    if (this.root?.phone) {
+      // A phone: its table on a page pushed over the dashboard (UniFi's), not unfolded down the page.
+      this.page = { ...this.page, [target]: true };
       return;
     }
     const wasOpen = this.open[target];

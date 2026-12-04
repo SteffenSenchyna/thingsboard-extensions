@@ -1,0 +1,25 @@
+<!-- UniFi's option page: pushed over the dashboard, a card of the options, the picked one ticked. -->
+<div *ngIf="rendered" class="op-page" role="dialog" aria-modal="true" [attr.aria-label]="title" [class.op-shown]="shown"
+     (transitionend)="onTransitionEnd($event)">
+  <header class="op-pagebar">
+    <button type="button" class="op-back" aria-label="Back" (click)="closed.emit()"><mat-icon>arrow_back_ios_new</mat-icon></button>
+    <h2 class="op-title">{{ title }}</h2>
+  </header>
+
+  <div class="op-body">
+    <input *ngIf="searchable" type="search" class="op-search" placeholder="Search" autocomplete="off" autocapitalize="off" spellcheck="false"
+           aria-label="Search" [value]="filter" (input)="filter = $any($event.target).value" />
+
+    <div class="op-card" role="listbox" [attr.aria-label]="title">
+      <button *ngFor="let o of shownOptions; trackBy: trackByValue" type="button" class="op-row" role="option"
+              [attr.aria-selected]="o.value === value" (click)="pick(o)">
+        <span class="op-text">
+          <span class="op-label" [class.op-label--none]="!o.label">{{ o.label || "No change" }}</span>
+          <span *ngIf="o.note" class="op-note">{{ o.note }}</span>
+        </span>
+        <mat-icon *ngIf="o.value === value" class="op-check">check</mat-icon>
+      </button>
+      <div *ngIf="!shownOptions.length" class="op-empty">{{ emptyText }}</div>
+    </div>
+  </div>
+</div>

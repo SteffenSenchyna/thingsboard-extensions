@@ -96,12 +96,19 @@ $frame-padding: 16px;
       --tb-page-overflow-y: visible;
       --tb-page-shrink: 0;
       --tb-page-min-height: auto;
+      // Its cards rounder, as UniFi's inset cards.
+      --tb-card-radius: #{card.$phone-card-radius};
     }
 
-    // A phone: the main column is the page's one scroll — what's in it at its content's height (nothing shrinks to fit), its end
-    // clear of a phone's home indicator. Not around a nested app (Home's, with one open: `tb-has-nested`) — its own main column
-    // scrolls.
+    // A phone: the main column is the page's one scroll, from the screen's top — its content starting under the title bar (the
+    // rail's, laid over the root's top: `rail.$phone-bar-room`) and scrolling on up under its glass — what's in it at its content's
+    // height (nothing shrinks to fit), its end clear of a phone's home indicator, or in the IoTA app of its tab bar
+    // (`--tb-mobile-bottom-inset`, the app's: the column runs on under the bar). Not around a nested app (Home's, with one open:
+    // `tb-has-nested`) — its own main column scrolls, under Home's title bar. What it pins at its top (`tb-sticky-tabs`) is pinned
+    // under the bar (`--tb-phone-sticky-top`).
     &.tb-phone:not(.tb-has-nested) > #{$main} {
+      --tb-phone-sticky-top: #{rail.$phone-bar-room};
+      padding-top: calc(#{rail.$phone-bar-room} + var(--tb-frame-padding));
       overflow-x: hidden;
       overflow-y: auto;
       overscroll-behavior-y: contain;
@@ -114,7 +121,7 @@ $frame-padding: 16px;
         content: "";
         display: block;
         flex: 0 0 auto;
-        height: env(safe-area-inset-bottom, 0px);
+        height: rail.$phone-safe-bottom;
       }
     }
   }
@@ -190,7 +197,7 @@ $frame-padding: 16px;
 /// them.
 @mixin tb-sticky-tabs {
   position: sticky;
-  top: 0;
+  top: var(--tb-phone-sticky-top, 0px);
   z-index: 2;
   flex: 0 0 auto;
   padding-bottom: card.$card-stack-gap;
@@ -233,6 +240,11 @@ $sidebar-columns-gap: 12px;
 /// the filters' inset. Pinned there (as UniFi's): in a sidebar column that
 /// scrolls, the filters scroll under the links, which float over them on the
 /// dashboard's own background (no line above them).
+///
+/// A phone's drawer has no "Clear filters" (`.tb-clear-filters`), as UniFi's
+/// has none. The row goes too when that was its only link: its markup marks it
+/// (`tb-clear-filters-row`, bound where its other links come and go — never a
+/// `:has()` rule, which re-matches on every DOM change).
 @mixin tb-dashboard-sidebar-links {
   position: sticky;
   bottom: 0;
@@ -245,6 +257,16 @@ $sidebar-columns-gap: 12px;
   gap: 12px;
   padding: 12px 0 4px filter.$filter-inset;
   background: var(--c-bg-neutral-min);
+
+  :host-context(.tb-phone) & {
+    .tb-clear-filters {
+      display: none;
+    }
+
+    &.tb-clear-filters-row {
+      display: none;
+    }
+  }
 }
 
 /// The space between the Settings page's section menu and a filters column

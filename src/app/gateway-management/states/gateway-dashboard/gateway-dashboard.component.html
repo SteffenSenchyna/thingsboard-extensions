@@ -59,7 +59,7 @@
             </tb-filter-sections>
             <!-- At the foot: clear the filters, and pick the table's columns (the picker opens beside the sidebar). -->
             <div class="gm-sidebar-links">
-              <button type="button" class="gm-link" [disabled]="!hasGatewayFilters" (click)="clearGatewayFilters()">Clear filters</button>
+              <button type="button" class="gm-link tb-clear-filters" [disabled]="!hasGatewayFilters" (click)="clearGatewayFilters()">Clear filters</button>
               <button type="button" class="gm-link" (click)="columnPickerOpen = !columnPickerOpen">Customize columns</button>
             </div>
           </ng-container>

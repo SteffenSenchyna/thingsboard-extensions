@@ -1102,6 +1102,32 @@ mat-icon.dt-empty-icon {
   overflow: visible;
 }
 
+/* ---- A phone: every table hugs its rows -------------------------------- */
+
+// The rule on a phone: a table is as tall as its rows (and its header), never stretched to the window — a short list ends where
+// its last row does, the page's background under it (UniFi's inset lists). Whatever its page gives it (`fillHeight`, a flex
+// parent's stretch, a view's height) gives way: `max-height: max-content` caps a stretched box at its content. The page scrolls
+// (`phoneFlow`), its rows coming as the page's end nears.
+:host(.dt-phone) {
+  flex: 0 0 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: max-content !important;
+}
+
+:host(.dt-phone) .dt-card {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+}
+
+:host(.dt-phone) .dt-card .dt-scroll,
+:host(.dt-phone) .dt-card.dt-reserve-search:not(.dt-searching) .dt-scroll {
+  flex: 0 0 auto;
+  min-height: 0;
+  max-height: none;
+}
+
 /* ---- A phone's condensed table (`phoneCompact`): the name, its key values -- */
 
 // QC Lab's condensed table, every table's on a phone: two columns under their headings — the row's name with its muted line
@@ -1121,6 +1147,24 @@ mat-icon.dt-empty-icon {
   @include table.tb-cell-title;
   font-weight: 500;
   overflow-wrap: anywhere;
+}
+
+// A name with its pill beside it (a "badge" column: an excursion's Too cold): one line, the pill after the name, both centred.
+.dt-pn-title--badged {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.dt-pn-name {
+  min-width: 0;
+}
+
+.dt-pn-badge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-weight: 400;
 }
 
 // The muted line: its parts on one line while they fit, wrapping past that — a rule before each but the first.
@@ -1244,4 +1288,32 @@ mat-icon.dt-empty-icon {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+}
+
+/* ---- A phone: the footer's links in the header ----------------------------------------------------------------------- */
+
+// The table's links ("Create new", its own) at the header's end, after its buttons (tb-table-links draws them as round buttons).
+.dt-phone-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+// No header: the links in a row of their own atop the rows, at the right; none, no row.
+.dt-phone-tools {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 0;
+
+  &:empty {
+    display: none;
+  }
+}
+
+// Either place with no link drawn in it (`dt-links-none`, set by the component): no room.
+.dt-phone-links.dt-links-none,
+.dt-phone-tools.dt-links-none {
+  display: none;
 }

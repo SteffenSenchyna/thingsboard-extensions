@@ -14,13 +14,14 @@
 /// limitations under the License.
 ///
 
-import { Component, EventEmitter, HostBinding, Input, OnChanges, OnDestroy, Optional, Output, SimpleChanges } from "@angular/core";
+import { Component, EventEmitter, HostBinding, Input, OnChanges, OnDestroy, Optional, Output, SimpleChanges, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { SharedModule } from "@shared/public-api";
 import { CheckboxComponent } from "../checkbox/checkbox.component";
 import { FilterListOption, filterOptionLabel } from "../filter-list/filter-list.component";
 import { FilterSectionComponent } from "../filter-section/filter-section.component";
 import { FilterSectionsState } from "../filter-sections/filter-sections.component";
+import { FILTER_PICKED_CLASS, FilterPicks } from "../sidebar-layout/filter-picks";
 
 /**
  * A short filter group for the sidebar: a `tb-filter-section` (divider, heading,
@@ -49,9 +50,29 @@ export class CheckFilterComponent implements OnChanges, OnDestroy {
   /** Inside a `tb-filter-sections`: whether its empty options are hidden ("Hide empty filters"). */
   constructor(@Optional() private readonly sections: FilterSectionsState | null) {}
 
+  /** Its sidebar's picks (a phone's "n Selected"), if it's in one. */
+  private readonly picks = inject(FilterPicks, { optional: true });
+
+  /** Has picks: a phone's "n Selected" keeps it. */
+  @HostBinding(`class.${FILTER_PICKED_CLASS}`) get picked(): boolean {
+    return this.selected.length > 0;
+  }
+
+  private reportPicks(): void {
+    this.sections?.picked(this, this.selected.length > 0);
+    this.picks?.set(this, this.selected.length, () => this.emitPicks([]));
+  }
+
+  private emitPicks(ids: string[]): void {
+    this.selected = ids;
+    // Reported now, before the other filters recount.
+    this.reportPicks();
+    this.selectedChange.emit(ids);
+  }
+
   ngOnChanges(changes: SimpleChanges): void {
     if (changes["selected"]) {
-      this.sections?.picked(this, this.selected.length > 0);
+      this.reportPicks();
     }
     // The counts are the totals while no other filter has picks: the snapshot follows them; else it holds.
     if (changes["options"] && (!this.snapshot || !this.sections?.othersPicked(this))) {
@@ -62,6 +83,7 @@ export class CheckFilterComponent implements OnChanges, OnDestroy {
 
   ngOnDestroy(): void {
     this.sections?.forget(this);
+    this.picks?.forget(this);
   }
 
   /**
@@ -108,10 +130,7 @@ export class CheckFilterComponent implements OnChanges, OnDestroy {
   }
 
   toggle(id: string): void {
-    this.selected = this.isChecked(id) ? this.selected.filter((s) => s !== id) : [...this.selected, id];
-    // Reported now, before the other filters recount.
-    this.sections?.picked(this, this.selected.length > 0);
-    this.selectedChange.emit(this.selected);
+    this.emitPicks(this.isChecked(id) ? this.selected.filter((s) => s !== id) : [...this.selected, id]);
   }
 
   /** A click on the row's own area toggles it; the box and the action (buttons) handle their own clicks. */

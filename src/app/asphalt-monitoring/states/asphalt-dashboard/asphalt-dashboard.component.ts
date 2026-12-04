@@ -538,6 +538,17 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
     return this.page;
   }
 
+  /** Nested: its alarms page's list, for the host's alarms button. */
+  get nestedAlarmCount(): number {
+    return this.panelAlarms.length;
+  }
+
+  /** Nested: its alarms page, from the host's alarms button (a second tap closes it). */
+  toggleAlarms(): void {
+    this.onRailBottomClick("alarms");
+    this.cd.detectChanges();
+  }
+
   selectRailPage(id: string): void {
     this.selectPage(id);
     this.cd.detectChanges();
@@ -1388,6 +1399,7 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
       return { ...a, originatorName: d?.name ?? a.originatorName };
     };
     this.panelAlarms = this.allAlarms.filter((a) => names.has(a.originatorId)).map(named);
+    this.host?.alarmsChanged(); // nested: the host's alarms button counts these
     const id = this.selectedTank?.deviceId;
     this.detailAlarms = id ? this.allAlarms.filter((a) => a.originatorId === id) : [];
     const burnerId = this.selectedBurner?.deviceId;

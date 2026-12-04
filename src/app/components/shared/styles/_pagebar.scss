@@ -1,0 +1,82 @@
+///
+/// Copyright © 2016-2025 The Thingsboard Authors
+///
+/// Licensed under the Apache License, Version 2.0 (the "License");
+/// you may not use this file except in compliance with the License.
+/// You may obtain a copy of the License at
+///
+///     http://www.apache.org/licenses/LICENSE-2.0
+///
+/// Unless required by applicable law or agreed to in writing, software
+/// distributed under the License is distributed on an "AS IS" BASIS,
+/// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+/// See the License for the specific language governing permissions and
+/// limitations under the License.
+///
+
+
+@use "glass";
+@use "rail";
+
+// A page pushed over a phone's dashboard (UniFi's System Logs, iOS's push): its title bar — glass, under the status bar, the
+// round back button at its start and the title in its middle. The alarms' page (`tb-bottom-sheet [page]`) and the side panels'
+// on a phone (`tb-detail-panel`) share it. In the IoTA app the app draws it instead (its back button and the page's title):
+// leave it out there (`:host-context(.tb-mobile-shell)`).
+
+/// The bar, over the page's top (`position: absolute` in the page): its content starts under it (`rail.$phone-bar-room`).
+@mixin tb-phone-pagebar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: rail.$phone-bar-room;
+  padding: rail.$phone-safe-top (rail.$phone-bar-inset + rail.$phone-button-size + 8px) 0;
+  touch-action: pan-y;
+  @include glass.tb-glass-bar;
+}
+
+/// Its back button: round glass at the bar's start, a chevron in it.
+@mixin tb-phone-back {
+  position: absolute;
+  left: rail.$phone-bar-inset;
+  bottom: (rail.$phone-bar-height - rail.$phone-button-size) * 0.5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: rail.$phone-button-size;
+  height: rail.$phone-button-size;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  @include glass.tb-glass-control;
+  transition: transform 0.12s ease;
+
+  &:active {
+    transform: scale(0.94);
+  }
+
+  // A descendant: ThingsBoard's own mat-icon colour would turn it near-black.
+  mat-icon {
+    @include rail.tb-rail-icon(20px, 20);
+    color: var(--c-text-neutral-heavy);
+  }
+}
+
+/// Its title, in the middle.
+@mixin tb-phone-pagebar-title {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--c-text-neutral-heavy);
+}

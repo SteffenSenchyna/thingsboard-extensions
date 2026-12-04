@@ -148,8 +148,8 @@
 
           <!-- At the foot of a table's filters: clear them (the search included), and — the Stations, Codes and Activity's
                Pumps tables — pick its columns (the picker opens beside the sidebar). -->
-          <div *ngIf="page !== 'reports'" class="fm-sidebar-links">
-            <button type="button" class="fm-link" [disabled]="!hasTableFilters" (click)="clearTableFilters()">Clear filters</button>
+          <div *ngIf="page !== 'reports'" class="fm-sidebar-links" [class.tb-clear-filters-row]="!columnChoice">
+            <button type="button" class="fm-link tb-clear-filters" [disabled]="!hasTableFilters" (click)="clearTableFilters()">Clear filters</button>
             <button *ngIf="columnChoice" type="button" class="fm-link" (click)="columnPickerOpen = !columnPickerOpen">Customize columns</button>
           </div>
         </div>
@@ -167,7 +167,7 @@
 
       <!-- A phone: the page's tab group (Codes: Users | Vehicles, Activity: Pumps | Codes) atop the page, over its list — as QC Lab's
            views; the filters' sheet holds the list's filters alone. -->
-      <tb-segmented-control *ngIf="phone && pageViews as views" class="fm-phone-views" [options]="views" [selected]="view" [showActiveLabel]="true"
+      <tb-segmented-control *ngIf="phone && pageViews as views" class="fm-phone-views" [pinned]="true" [options]="views" [selected]="view" [showActiveLabel]="true"
                             [fullWidth]="true" tooltipPosition="below" (selectedChange)="selectView($event)"></tb-segmented-control>
 
       <!-- Settings: the Organization (the shared product lines / markets / sites), the Applications, the Access (groups, users) and the Account. -->

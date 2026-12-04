@@ -67,7 +67,7 @@
       </div>
 
       <!-- A phone: Tanks | Burners atop the page, over its list. -->
-      <tb-segmented-control *ngIf="page === 'devices' && phone" class="asph-phone-views" [options]="viewOptions" [selected]="view"
+      <tb-segmented-control *ngIf="page === 'devices' && phone" class="asph-phone-views" [pinned]="true" [options]="viewOptions" [selected]="view"
                             [showActiveLabel]="true" [fullWidth]="true" tooltipPosition="below" (selectedChange)="selectView($event)"></tb-segmented-control>
 
       <!-- Burners: beside the sidebar (its group atop it). -->

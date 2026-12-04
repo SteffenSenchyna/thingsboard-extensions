@@ -16,6 +16,7 @@
 
 import { ChangeDetectorRef, Component, DestroyRef, EventEmitter, HostBinding, Input, Output, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
+import { MatIconModule } from "@angular/material/icon";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import type { TableManageState } from "../data-table/table-manage";
 import { DashboardRootDirective } from "../dashboard/dashboard-root.directive";
@@ -82,7 +83,7 @@ export class TableLinkComponent {
   templateUrl: "./table-links.component.html",
   styleUrls: ["./table-links.component.scss"],
   standalone: true,
-  imports: [CommonModule, TableLinkComponent],
+  imports: [CommonModule, MatIconModule, TableLinkComponent],
 })
 export class TableLinksComponent {
   @HostBinding("attr.title") readonly hostTitle: string | null = null;
@@ -118,6 +119,11 @@ export class TableLinksComponent {
       }
       cd.detectChanges();
     });
+  }
+
+  /** Laid out for a phone: "Create new" a round + button, in the table's header. */
+  get phone(): boolean {
+    return !!this.root?.phone;
   }
 
   /** The table's Manage state as shown: none on a phone. */

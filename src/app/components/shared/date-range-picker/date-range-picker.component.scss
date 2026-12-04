@@ -410,14 +410,15 @@ $field-font: Inter, Lato, Arial, sans-serif;
 .tbdr--narrow {
   // On the window across its top, the phone's edge round it (not under its field, half off the screen); no taller than the screen
   // with the browser's bars at their largest (`svh` — a phone browser's bottom bar lies over the page): longer, it scrolls in itself.
+  // Clear of the status bar and of what's over the page's foot (the IoTA app's tab bar, the home indicator).
   position: fixed;
-  top: rail.$phone-edge;
+  top: calc(#{rail.$phone-safe-top} + #{rail.$phone-edge});
   left: rail.$phone-edge;
   right: rail.$phone-edge;
   width: auto;
   max-width: none;
-  max-height: calc(100vh - #{2 * rail.$phone-edge});
-  max-height: calc(100svh - #{2 * rail.$phone-edge});
+  max-height: calc(100vh - #{rail.$phone-safe-top} - #{rail.$phone-safe-bottom} - #{2 * rail.$phone-edge});
+  max-height: calc(100svh - #{rail.$phone-safe-top} - #{rail.$phone-safe-bottom} - #{2 * rail.$phone-edge});
   overflow-y: auto;
   overscroll-behavior: contain;
 

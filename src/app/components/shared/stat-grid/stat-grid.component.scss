@@ -189,8 +189,17 @@ tb-status-pill.sg-change {
   margin: 5px 0 1px;
 }
 
+// The value and its change's chip on one line, the chip on the value's middle; wrapped under it where the cell is narrow.
+.sgs-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  max-width: 100%;
+}
+
 .sgs-change {
-  margin-top: 8px;
+  margin-top: 2px;
 }
 
 // How fresh it is ("As of 10:32 PM · updates every 2 min"): muted, small, under its chip.

@@ -46,3 +46,58 @@
   color: var(--c-text-neutral-light);
   border: 1px solid light-dark(var(--c-border-neutral-light), var(--c-border-neutral-normal));
 }
+
+// A phone's note row (UniFi's): its label, the note cut to a line at the row's end, muted, and a chevron; a tap opens its page.
+tb-setting-field.ds-note-row {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+
+.ds-note-value {
+  grid-column: 2;
+  justify-self: end;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-right: 24px;
+  font-size: 15px; // the rows' (setting-stack's $phone-text-size)
+  color: var(--c-text-neutral-light);
+}
+
+.ds-note-chevron {
+  grid-row: 1;
+  grid-column: 2;
+  justify-self: end;
+  width: 20px;
+  height: 20px;
+  margin-right: 0;
+  font-size: 20px;
+  color: var(--c-text-neutral-light);
+}
+
+// The note's page: one filled box, the page's width, its text at a phone's size (iOS zooms into a smaller one).
+.ds-note-page-box {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 160px;
+  margin: 8px 0 0;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--c-bg-neutral-extralight);
+  color: var(--c-text-neutral-heavy);
+  font: inherit;
+  font-size: 17px;
+  resize: none;
+  outline: none;
+  caret-color: var(--c-brand-accent);
+
+  &::placeholder {
+    color: var(--c-text-neutral-light);
+    opacity: 0.7;
+  }
+}

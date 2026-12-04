@@ -24,7 +24,6 @@ import {
   ElementRef,
   EventEmitter,
   HostBinding,
-  HostListener,
   Input,
   NgZone,
   OnChanges,
@@ -40,7 +39,20 @@ import { PHONE_TITLE_ACTIONS, PhoneTitleAction } from "../dashboard/phone-title-
 import { WidgetContext } from "@home/models/widget-component.models";
 import { DashboardRootDirective } from "../dashboard/dashboard-root.directive";
 import { DASHBOARD_PAGE_MOVES } from "../dashboard/page-moves";
+import {
+  MOBILE_RAIL_VERSION,
+  MobileRailCommand,
+  MobileRailEntry,
+  MobileRailState,
+  MOBILE_PAGES,
+  MobilePage,
+  announceMobileRail,
+  inMobileShell,
+  onMobileRailCommand,
+} from "../dashboard/mobile-app";
 import { sectionNavLogoUrl } from "../section-nav/section-nav.component";
+import { AppStats } from "../app-card/app-card.models";
+import { AppPickerComponent, AppPickerMode } from "../app-picker/app-picker.component";
 
 /** One entry of a {@link NavRailComponent}. */
 export interface NavRailItem {
@@ -65,9 +77,9 @@ export interface NavRailItem {
   on?: boolean;
   /** A `bottomItems` one shown at the rail's foot instead (the theme toggle, Send feedback, Account), after `footItems`. */
   foot?: boolean;
-  /** On a phone: a button of its own in the page's title bar (its icon, its count — the alarms) in place of its drawer entry. */
+  /** On a phone: a button of its own in the page's title bar (its icon, its count — the alarms) in place of its entry in the app picker. */
   phoneTitleButton?: boolean;
-  /** Not on a phone (its drawer leaves it out): the development switch and the theme toggle — a tenant administrator's, for a wider screen. */
+  /** Not on a phone (its app picker leaves it out): the development switch and the theme toggle — a tenant administrator's, for a wider screen. */
   phoneHidden?: boolean;
   /**
    * An app's page for its Managers alone (QC Lab's Users — a user in a group whose role manages members, at a plant running the
@@ -80,13 +92,6 @@ export interface NavRailItem {
 export function railPagesFor(pages: NavRailItem[], manages: boolean): NavRailItem[] {
   return manages ? pages : pages.filter((p) => !p.managersOnly);
 }
-
-/** A phone's drawer: a drag leftwards past this share of its width closes it, as does a flick (px / ms) past a few pixels. */
-const DRAWER_CLOSE_SHARE = 0.25;
-const DRAWER_CLOSE_SPEED = 0.5;
-const DRAWER_CLOSE_MIN_PX = 24;
-/** A move this far (px), leftwards and more across than up or down, is a drag of the drawer — less is still a tap. */
-const DRAWER_SWIPE_START_PX = 6;
 
 /** The expand / collapse toggle at the rail's foot: its icon and name what a click does. */
 const RAIL_EXPAND: NavRailItem = { id: "nr-expand", icon: "left_panel_open", label: "Expand" };
@@ -142,10 +147,12 @@ function cacheRailExpanded(expanded: boolean): void {
  * it or one of them is. Expanded (the toggle first at its foot — the user's pick, kept in their settings: {@link ctx}) it's a
  * list: each entry's icon and name, the page shown on the brand tint, an app's pages folding open under it (its own open to
  * start), no bubbles — its width easing open and shut, the list look kept until it has eased shut (nothing jumps). An entry
- * pressed puts its bubble down until the pointer leaves it. On a phone (the dashboard root's `tb-phone`, `tbDashboardRoot`) it's a title bar across the top — the
- * menu button, the page shown by name in its middle, the pieces' buttons (`PHONE_TITLE_ACTIONS`: the filters') and the
- * `phoneTitleButton` entries' (the alarms) at its end — and its list a drawer from the left over the page (its expanded look,
- * whatever the user's pick), swiped left or tapped beside to close. Replaces the
+ * pressed puts its bubble down until the pointer leaves it. On a phone (the dashboard root's `tb-phone`, `tbDashboardRoot`) it's
+ * no column but a title bar over the page's top, UniFi's — glass, the page scrolling up under it: the app picker's capsule at its
+ * start (the app shown, its page muted; `tb-app-picker`: the apps, or every page) — on Home's own page the user's initials (the
+ * rest of the rail) and "Apps" in its middle — and its buttons at its end, the pieces' (`PHONE_TITLE_ACTIONS`: the filters') and
+ * the `phoneTitleButton` entries' (the alarms). In the IoTA app (`mobile-app.ts`) it also tells the app's tab bar what it needs —
+ * the open app's pages as its tabs, what covers the page — and runs the app's taps as its own. Replaces the
  * filter sidebar where a dashboard has nothing to filter:
  *
  * ```html
@@ -154,12 +161,13 @@ function cacheRailExpanded(expanded: boolean): void {
  *              (bottomClick)="toggleTheme()"></tb-nav-rail>
  * ```
  */
+/** The alarms' entry (a `phoneTitleButton` one): in the IoTA app, an open app's last tab. */
+const ALARMS_TAB_ID = "alarms";
+
 @Component({
   selector: "tb-nav-rail",
-  template: `<!-- The rail's column — on a phone (the dashboard root's \`tb-phone\`), the drawer: from the left over the page, its list
-       look, opened from the title bar's menu button, swiped left (or a tap beside it) to close. -->
-  <div #column class="nr-column" [class.nr-open]="drawerOpen" [class.nr-dragging]="drawerDragging"
-       [style.transform]="drawerDrag < 0 ? 'translateX(' + drawerDrag + 'px)' : null" [attr.inert]="phone && !drawerOpen ? '' : null">
+  template: `<!-- The rail's column (not on a phone: the title bar's app picker lists its entries there). -->
+  <div class="nr-column">
     <!-- The pages and the second group: expanded, scrolling on their own when taller than the rail leaves them — the foot stays
          put under them (a divider over it while they scroll). -->
     <div #scroller class="nr-scroll">
@@ -183,7 +191,7 @@ function cacheRailExpanded(expanded: boolean): void {
     <!-- At the rail's foot, apart from both groups: the expand / collapse toggle, the development switch, then the theme toggle,
          Send feedback, Account (\`foot\` ones). -->
     <div #foot class="nr nr-foot">
-      <!-- The expand / collapse toggle: a wider screen's (a phone's drawer is the list). -->
+      <!-- The expand / collapse toggle. -->
       <ng-container *ngIf="!phone">
         <ng-container *ngTemplateOutlet="railItem; context: { $implicit: expandItem, current: false, bottom: true, toggle: true }"></ng-container>
       </ng-container>
@@ -193,33 +201,41 @@ function cacheRailExpanded(expanded: boolean): void {
     </div>
   </div>
 
-  <!-- A phone: the drawer's scrim (a tap on it closes the drawer), and the title bar across the dashboard's top — the menu button
-       (the drawer), the page shown by name in its middle (an app's page with its app muted after it), and its buttons at its end:
-       the pieces' under it (the filters' sheet), then the alarms (their count). -->
-  <div class="nr-scrim" aria-hidden="true" [class.nr-open]="drawerOpen" (click)="closeDrawer()"></div>
-  <header class="nr-top">
+  <!-- A phone: the title bar over the page's top (glass, the page scrolling up under it) — the app picker's capsule (the app shown,
+       its page muted while no tab bar has its pages) or, on Home's own page, the user's initials (the rest of the rail) and "Apps";
+       its buttons at its end: the pieces' under it (the filters'), then the alarms (their count). -->
+  <header class="nr-top" [class.nr-top-home]="homeGrid">
     <span class="nr-top-start">
-      <button type="button" class="nr-top-action" aria-label="Menu" aria-haspopup="dialog" [attr.aria-expanded]="drawerOpen" (click)="openDrawer()">
-        <mat-icon>menu</mat-icon>
+      <button *ngIf="homeGrid; else capsule" type="button" class="nr-glass nr-round nr-initials" aria-label="Menu" aria-haspopup="dialog"
+              [attr.aria-expanded]="pickerOpen" (click)="jiggle($event); pickerOpen = !pickerOpen">
+        <span *ngIf="initials; else person">{{ initials }}</span>
+        <ng-template #person><mat-icon>person</mat-icon></ng-template>
       </button>
+      <ng-template #capsule>
+        <button type="button" class="nr-glass nr-capsule" [attr.aria-label]="'Switch app, ' + capsuleName" aria-haspopup="dialog"
+                [attr.aria-expanded]="pickerOpen" (click)="jiggle($event); pickerOpen = !pickerOpen">
+          <mat-icon *ngIf="currentItem as item" class="nr-capsule-icon">{{ item.logo ? "" : item.icon }}<span *ngIf="item.logo" class="nr-logo" [style.--nr-logo]="logoUrl(item.logo)"></span></mat-icon>
+          <span class="nr-capsule-name">{{ capsuleName }}</span>
+          <span *ngIf="capsulePage" class="nr-capsule-page">{{ capsulePage }}</span>
+          <mat-icon class="nr-capsule-chevron" aria-hidden="true">expand_more</mat-icon>
+        </button>
+      </ng-template>
     </span>
-    <span class="nr-top-name">
-      <h1 class="nr-top-title">{{ phoneTitle?.title }}</h1>
-      <span *ngIf="phoneTitle?.sub" class="nr-top-sub">{{ phoneTitle?.sub }}</span>
-    </span>
+    <h1 *ngIf="homeGrid" class="nr-top-title">Apps</h1>
     <span class="nr-top-actions">
-      <button *ngFor="let action of titleActions; trackBy: trackByAction" type="button" class="nr-top-action" [attr.aria-label]="action.label"
-              aria-haspopup="dialog" (click)="action.run()">
+      <button *ngFor="let action of titleActions; trackBy: trackByAction" type="button" class="nr-glass nr-round" [attr.aria-label]="action.label"
+              [class.nr-off]="action.active === false" [class.nr-outline]="action.outline" aria-haspopup="dialog"
+              (click)="jiggle($event); action.run()">
         <mat-icon>{{ action.icon }}</mat-icon>
       </button>
-      <button *ngFor="let entry of headerEntries; trackBy: trackByEntry" type="button" class="nr-top-action" [attr.aria-label]="entry.item.label"
-              [class.active]="isCurrent(entry)" (click)="go(entry)">
-        <span class="nr-icon-wrap">
-          <mat-icon>{{ entry.item.logo ? "" : entry.item.icon }}<span *ngIf="entry.item.logo" class="nr-logo" [style.--nr-logo]="logoUrl(entry.item.logo)"></span></mat-icon>
-          <span *ngIf="entry.item.badge" class="nr-badge">{{ entry.item.badge }}</span>
-        </span>
+      <button *ngFor="let entry of headerEntries; trackBy: trackByEntry" type="button" class="nr-glass nr-round" [attr.aria-label]="entry.item.label"
+              [class.active]="isCurrent(entry)" (click)="jiggle($event); go(entry)">
+        <mat-icon>{{ entry.item.logo ? "" : entry.item.icon }}<span *ngIf="entry.item.logo" class="nr-logo" [style.--nr-logo]="logoUrl(entry.item.logo)"></span></mat-icon>
+        <span *ngIf="entry.item.badge" class="nr-top-count">{{ entry.item.badge > 99 ? "99+" : entry.item.badge }}</span>
       </button>
     </span>
+    <tb-app-picker *ngIf="phone" [open]="pickerOpen" [mode]="pickerMode" [items]="pageItems" [extra]="extraItems" [active]="active"
+                   [stats]="appStats" (pick)="openEntry($event)" (closed)="pickerOpen = false"></tb-app-picker>
   </header>
 
   <!-- An entry: its icon (its count on it) and — expanded — its name; collapsed, its name in a bubble beside it, an app's pages a
@@ -268,7 +284,7 @@ function cacheRailExpanded(expanded: boolean): void {
   </ng-template>`,
   styleUrls: ["./nav-rail.component.scss"],
   standalone: true,
-  imports: [CommonModule, SharedModule],
+  imports: [CommonModule, SharedModule, AppPickerComponent],
 })
 export class NavRailComponent implements OnChanges, AfterViewInit {
   /** Never let the browser's native tooltip show on the host. */
@@ -285,11 +301,16 @@ export class NavRailComponent implements OnChanges, AfterViewInit {
   /** At the rail's foot, apart from both groups, before the `foot` ones — the Home dashboard's development switch; clicks emit `bottomClick` too. */
   @Input() footItems: NavRailItem[] = [];
   @Output() bottomClick = new EventEmitter<string>();
+  /**
+   * Each app's tally, by its entry's id (Home's): on a phone the app picker lists the entries with one as the apps' cards, and Home's
+   * own page (the rail's first entry) is their grid — its title bar the user's initials and "Apps".
+   */
+  @Input() appStats: Record<string, AppStats> | null = null;
 
   /** Expanded: a list (each entry's icon and name) — the user's pick ({@link toggleExpanded}), as last shown in this browser to start. */
   expanded = cachedRailExpanded();
 
-  /** Its width: as wide as the list while expanded (`nr-wide` — easing open and shut; a phone's is the drawer's). */
+  /** Its width: as wide as the list while expanded (`nr-wide` — easing open and shut). */
   @HostBinding("class.nr-wide") get wide(): boolean {
     return this.expanded;
   }
@@ -302,14 +323,14 @@ export class NavRailComponent implements OnChanges, AfterViewInit {
   private easingShut = false;
   private easeTimer: ReturnType<typeof setTimeout> | undefined;
 
-  /** The list look shown: expanded, a phone's drawer (always a list there), or easing shut ({@link easingShut}). */
+  /** The list look shown: expanded, or easing shut ({@link easingShut}). */
   @HostBinding("class.nr-expanded") get listView(): boolean {
     return this.listPicked || this.easingShut;
   }
 
-  /** The list look as picked: expanded, or a phone's drawer — what an entry's click and an app's pages go by. */
+  /** The list look as picked (expanded) — what an entry's click and an app's pages go by. */
   get listPicked(): boolean {
-    return this.expanded || this.phone;
+    return this.expanded;
   }
 
   /**
@@ -433,8 +454,6 @@ export class NavRailComponent implements OnChanges, AfterViewInit {
       }
       return;
     }
-    // A phone's drawer closes as it goes somewhere (an app's pages only fold).
-    this.closeDrawer();
     if (bottom) {
       this.bottomPick(item.id);
     } else {
@@ -467,17 +486,17 @@ export class NavRailComponent implements OnChanges, AfterViewInit {
   }
 
   /**
-   * In the list as shown: on a phone, the drawer leaves out what has a button of its own in the title bar (`phoneTitleButton`:
+   * In the list as shown: on a phone, the app picker leaves out what has a button of its own in the title bar (`phoneTitleButton`:
    * the alarms) and what isn't for a phone (`phoneHidden`: the development switch, the theme toggle).
    */
   private readonly listed = (i: NavRailItem): boolean => !this.phone || (!i.phoneHidden && !i.phoneTitleButton);
 
-  /** The pages as shown (a phone's drawer: see {@link listed}). */
+  /** The pages as shown (a phone's app picker: see {@link listed}). */
   get pageItems(): NavRailItem[] {
     return this.phone ? this.items.filter(this.listed) : this.items;
   }
 
-  /** The second group as shown: the `bottomItems` that aren't `foot` ones (a phone's drawer: see {@link listed}). */
+  /** The second group as shown: the `bottomItems` that aren't `foot` ones (a phone's app picker: see {@link listed}). */
   get groupItems(): NavRailItem[] {
     return this.bottomItems.filter((i) => !i.foot && this.listed(i));
   }
@@ -487,35 +506,38 @@ export class NavRailComponent implements OnChanges, AfterViewInit {
     return [...this.footItems, ...this.bottomItems.filter((i) => i.foot)].filter(this.listed);
   }
 
-  // -- a phone: the title bar and the drawer ------------------------------------------
+  // -- a phone: the title bar and the app picker ---------------------------------------
 
   /** The title bar's buttons on a phone (`phoneTitleButton`: the alarms), at its end. */
   headerEntries: RailEntry[] = [];
   /** The title bar's buttons the pieces under it put there (the filters' sheet, `PHONE_TITLE_ACTIONS`), before the alarms. */
   titleActions: PhoneTitleAction[] = [];
-  /** A phone's drawer (the rail's column) is open; dragged leftwards this far (px, ≤ 0) — it follows the finger. */
-  drawerOpen = false;
-  drawerDrag = 0;
-  drawerDragging = false;
-
-  @ViewChild("column", { static: true }) private column!: ElementRef<HTMLElement>;
+  /** The app picker is open (the capsule's, the initials'). */
+  pickerOpen = false;
   private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
   private readonly cd = inject(ChangeDetectorRef);
   private readonly zone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
-  /** The dashboard's root: whether it's laid out for a phone (the title bar, the drawer). */
+  /** The dashboard's root: whether it's laid out for a phone (the title bar). */
   private readonly root = inject(DashboardRootDirective, { optional: true });
 
   constructor() {
-    // A phone or not: the drawer shut, the rail drawn again (before the next paint).
+    // A phone or not: the app picker shut, the rail drawn again (before the next paint).
     this.root?.changes.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      this.drawerOpen = false;
-      this.drawerDrag = 0;
+      this.pickerOpen = false;
       this.cd.detectChanges();
+      this.syncShell();
+    });
+    // The app's title bar: its taps run here while this rail is the one it shows; gone, the app is told (its bar leaves).
+    const stopCommands = onMobileRailCommand(this, (command) => this.runShellCommand(command));
+    this.destroyRef.onDestroy(() => {
+      this.gone = true;
+      stopCommands();
+      announceMobileRail(this, null);
     });
   }
 
-  /** Laid out for a phone: a title bar across the top, the rail a drawer from the left. */
+  /** Laid out for a phone: a title bar over the top, the rail's entries in its app picker. */
   get phone(): boolean {
     return !!this.root?.phone;
   }
@@ -524,23 +546,49 @@ export class NavRailComponent implements OnChanges, AfterViewInit {
     // Another page lit (not the first one shown): the side panels open in this rail's dashboard close — told once this
     // check is through, as their owners change state when they close.
     const moved = changes["active"];
+    if (moved && moved.previousValue !== moved.currentValue) {
+      this.pickerOpen = false; // a page picked (here, in the app's tab bar): the app picker closes
+    }
     if (moved && !moved.firstChange && moved.previousValue && moved.previousValue !== moved.currentValue) {
       const root = this.host.closest("[tbdashboardroot]") ?? this.host.parentElement;
       if (root) {
         void Promise.resolve().then(() => DASHBOARD_PAGE_MOVES.next(root));
       }
     }
-    // Every entry, as given (the drawer's lists leave out the ones with a title-bar button).
+    // Every entry, as given (the app picker leaves out the ones with a title-bar button).
     const entries: RailEntry[] = [
       ...this.items.map((item) => ({ item, bottom: false })),
       ...[...this.bottomItems, ...this.footItems].map((item) => ({ item, bottom: true })),
     ];
     this.headerEntries = entries.filter((e) => e.item.phoneTitleButton);
+    this.syncShell();
   }
 
   /** The rail's width on the dashboard root (`--tb-rail-width`): what's placed past the rail (the toasts) follows it. */
   private markWidth(): void {
     this.host.parentElement?.style.setProperty("--tb-rail-width", `${this.expanded ? RAIL_EXPANDED_PX : RAIL_COLLAPSED_PX}px`);
+  }
+
+  /**
+   * A tap on a title bar button: it springs back from its press — swelling past its size, then a smaller dip, and settling (UniFi's,
+   * iOS's glass buttons) — a transform only.
+   */
+  jiggle(event: Event): void {
+    const el = event.currentTarget as HTMLElement | null;
+    if (!el?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    el.getAnimations().forEach((a) => a.cancel());
+    el.animate(
+      [
+        { transform: "scale(0.88)", offset: 0 },
+        { transform: "scale(1.1)", offset: 0.3 },
+        { transform: "scale(0.96)", offset: 0.56 },
+        { transform: "scale(1.025)", offset: 0.78 },
+        { transform: "scale(1)", offset: 1 },
+      ],
+      { duration: 520, easing: "ease-out" }
+    );
   }
 
   ngAfterViewInit(): void {
@@ -550,13 +598,22 @@ export class NavRailComponent implements OnChanges, AfterViewInit {
       if (next.length !== this.titleActions.length || next.some((a, i) => a !== this.titleActions[i])) {
         this.titleActions = next;
         this.cd.detectChanges();
+        this.syncShell();
+      } else {
+        // The same buttons, a state changed (the filters' on or off): here, and in the app's title bar.
+        this.cd.detectChanges();
+        this.syncShell();
       }
     };
     syncActions();
     const actionsSub = PHONE_TITLE_ACTIONS.changes.subscribe(() => syncActions());
-    this.destroyRef.onDestroy(() => actionsSub.unsubscribe());
+    // A page pushed over the dashboard in the app, or closed: the app's title bar is its, or the rail's again.
+    const pagesSub = MOBILE_PAGES.changes.subscribe(() => this.syncShell());
+    this.destroyRef.onDestroy(() => {
+      actionsSub.unsubscribe();
+      pagesSub.unsubscribe();
+    });
     this.markWidth();
-    this.watchDrawerSwipe();
     // The width eased shut: the collapsed look (only the host's own width — its entries' transitions bubble here too; outside
     // Angular, so a hover's doesn't run change detection).
     const onEaseEnd = (e: TransitionEvent) => {
@@ -588,7 +645,7 @@ export class NavRailComponent implements OnChanges, AfterViewInit {
   private checkCrowded(): void {
     const scroller = this.scroller.nativeElement;
     if (!scroller.clientHeight) {
-      return; // hidden (a phone's drawer, shut)
+      return; // hidden (a phone's)
     }
     const free = this.foot.nativeElement.offsetTop - scroller.offsetTop - this.scrollBody.nativeElement.offsetHeight;
     const crowded = free < FOOT_DIVIDER_ROOM_PX;
@@ -618,100 +675,54 @@ export class NavRailComponent implements OnChanges, AfterViewInit {
     return entry.bottom ? this.active === entry.item.id || !!entry.item.on : this.isActive(entry.item);
   }
 
-  /** A phone's drawer: open (the title bar's menu button). */
-  openDrawer(): void {
-    this.drawerDrag = 0;
-    this.drawerOpen = true;
-  }
-
-  closeDrawer(): void {
-    this.drawerOpen = false;
-  }
-
-  /** A page of an app (the list's, expanded or a phone's drawer): opened — the drawer closing. */
+  /** An app's page (the expanded list's): opened. */
   pickPage(id: string): void {
-    this.closeDrawer();
     this.select(id);
   }
 
-  @HostListener("document:keydown.escape")
-  onEscape(): void {
-    this.closeDrawer();
+  /** The entry shown — the page shown, or the app holding it — among the pages (what the capsule names). */
+  get currentItem(): NavRailItem | null {
+    return this.pageItems.find((i) => this.isActive(i)) ?? null;
   }
 
-  /**
-   * A phone's drawer swiped away: touch events on it — a move leftwards, more across than up or down (that's its list's scroll),
-   * is the drawer's (a non-passive listener, so it can stop the scroll): it follows the finger, closing past a quarter of its
-   * width or with a flick; a short drag springs back.
-   */
-  private watchDrawerSwipe(): void {
-    const el = this.column.nativeElement;
-    let drag: { startX: number; startY: number; lastX: number; lastT: number; speed: number; taken: boolean } | null = null;
-    const start = (e: TouchEvent) => {
-      drag = null;
-      if (!this.phone || !this.drawerOpen || e.touches.length !== 1) {
-        return;
-      }
-      const t = e.touches[0];
-      drag = { startX: t.clientX, startY: t.clientY, lastX: t.clientX, lastT: e.timeStamp, speed: 0, taken: false };
-    };
-    const move = (e: TouchEvent) => {
-      const d = drag;
-      if (!d || e.touches.length !== 1) {
-        return;
-      }
-      const t = e.touches[0];
-      const dx = t.clientX - d.startX;
-      const dy = t.clientY - d.startY;
-      if (!d.taken) {
-        if (Math.abs(dx) < DRAWER_SWIPE_START_PX && Math.abs(dy) < DRAWER_SWIPE_START_PX) {
-          return;
-        }
-        if (dx >= 0 || Math.abs(dy) >= -dx) {
-          drag = null;
-          return;
-        }
-        d.taken = true;
-      }
-      if (e.cancelable) {
-        e.preventDefault();
-      }
-      const dt = Math.max(1, e.timeStamp - d.lastT);
-      d.speed = (t.clientX - d.lastX) / dt;
-      d.lastX = t.clientX;
-      d.lastT = e.timeStamp;
-      this.zone.run(() => {
-        this.drawerDragging = true;
-        this.drawerDrag = Math.min(0, dx);
-        this.cd.detectChanges();
-      });
-    };
-    const end = () => {
-      const d = drag;
-      drag = null;
-      if (!d?.taken || !this.drawerDragging) {
-        return;
-      }
-      const width = el.offsetWidth || 1;
-      const close = -this.drawerDrag > width * DRAWER_CLOSE_SHARE || (-this.drawerDrag > DRAWER_CLOSE_MIN_PX && d.speed < -DRAWER_CLOSE_SPEED);
-      this.zone.run(() => {
-        // Let go: it slides on out from where it is (closing), or springs back.
-        this.drawerDragging = false;
-        this.drawerDrag = 0;
-        if (close) {
-          this.drawerOpen = false;
-        }
-        this.cd.detectChanges();
-      });
-    };
-    const listeners: [string, EventListener, AddEventListenerOptions][] = [
-      ["touchstart", start as EventListener, { passive: true }],
-      ["touchmove", move as EventListener, { passive: false }],
-      ["touchend", end, { passive: true }],
-      ["touchcancel", end, { passive: true }],
-    ];
-    this.zone.runOutsideAngular(() => listeners.forEach(([type, fn, opts]) => el.addEventListener(type, fn, opts)));
-    this.destroyRef.onDestroy(() => listeners.forEach(([type, fn]) => el.removeEventListener(type, fn)));
+  /** The capsule's name: the app (or page) shown, else the page's (a second group's, the foot's). */
+  get capsuleName(): string {
+    return this.currentItem?.label ?? this.phoneTitle?.title ?? "";
+  }
+
+  /** The capsule's muted page: an app's page shown. */
+  get capsulePage(): string {
+    const page = this.currentItem?.children?.find((c) => c.id === this.active);
+    return page && page.label !== this.capsuleName ? page.label : "";
+  }
+
+  /** Home's own page (the rail's first entry, beside the apps' tallies): the apps' grid — the initials and "Apps" in the title bar. */
+  get homeGrid(): boolean {
+    const first = this.pageItems[0];
+    return this.hasApps && !!first && this.active === first.id && !this.appStats?.[first.id];
+  }
+
+  /** Some entries are apps with a tally (Home's rail). */
+  private get hasApps(): boolean {
+    return !!this.appStats && this.pageItems.some((i) => !!this.appStats?.[i.id]);
+  }
+
+  /** What the app picker lists: Home's menu from its own page, the apps from an app, every page in a rail with no apps. */
+  get pickerMode(): AppPickerMode {
+    return this.homeGrid ? "menu" : this.hasApps ? "apps" : "pages";
+  }
+
+  /** The app picker's chips: the second group and the foot, as a phone lists them. */
+  get extraItems(): NavRailItem[] {
+    return [...this.groupItems, ...this.footList];
+  }
+
+  /** The user's initials (the menu's button on Home's own page): their first and last names', else their email's first letter. */
+  get initials(): string {
+    const user = this.widgetCtx?.currentUser;
+    const first = user?.firstName?.trim()?.[0] ?? "";
+    const last = user?.lastName?.trim()?.[0] ?? "";
+    return (first + last || user?.sub?.trim()?.[0] || "").toUpperCase();
   }
 
   /** A title bar button's own click: a page selected, or the second group's / the foot's `bottomClick`. */
@@ -745,6 +756,184 @@ export class NavRailComponent implements OnChanges, AfterViewInit {
 
   trackById(_: number, item: NavRailItem): string {
     return item.id;
+  }
+
+  // -- the IoTA app's title bar (a phone's, in the app: `mobile-app.ts`) ---------------
+
+  /** The app draws the title bar: a phone's layout, in the IoTA app (`tb-mobile-shell` on `html`). */
+  get shell(): boolean {
+    return this.phone && inMobileShell();
+  }
+
+  private gone = false;
+  private shellQueued = false;
+  /** The state the app was last told (its JSON; empty: none, or the rail left its bar). */
+  private shellSent = "";
+
+  /**
+   * The app's title bar told what the rail shows now — once, after whatever changed it this turn, and only as it changes — and
+   * the page's own title bar left out while the app draws it (`nr-shell`: set on the host straight away — a host binding waits for
+   * the dashboard's own check). No longer a phone's: the app's bar leaves, the page's comes back.
+   */
+  private syncShell(): void {
+    if (this.shellQueued) {
+      return;
+    }
+    this.shellQueued = true;
+    queueMicrotask(() => {
+      this.shellQueued = false;
+      if (this.gone) {
+        return;
+      }
+      const shell = this.shell;
+      this.host.classList.toggle("nr-shell", shell);
+      if (shell && this.pickerOpen) {
+        this.pickerOpen = false;
+        this.cd.markForCheck();
+      }
+      const state = shell ? this.shellState() : null;
+      const sent = state ? JSON.stringify(state) : "";
+      if (sent === this.shellSent) {
+        return;
+      }
+      this.shellSent = sent;
+      announceMobileRail(this, state);
+    });
+  }
+
+  /** What the app's title bar shows: the rail's lists (its app picker), the page shown, the title bar's buttons, what covers it. */
+  private shellState(): MobileRailState {
+    const entry = (item: NavRailItem, current: boolean): MobileRailEntry => ({
+      id: item.id,
+      icon: item.icon,
+      label: item.label,
+      ...(item.logo ? { logo: item.logo } : {}),
+      ...(item.badge ? { badge: item.badge } : {}),
+      ...(item.divider ? { divider: true } : {}),
+      ...(item.on !== undefined ? { on: item.on } : {}),
+      ...(current ? { current: true } : {}),
+      ...(item.children?.length ? { children: item.children.map((c) => entry(c, c.id === this.active)) } : {}),
+      ...(this.appStats?.[item.id] ? { stats: this.appStats[item.id] } : {}),
+    });
+    const within = this.host.parentElement;
+    const page = MOBILE_PAGES.topWithin(within, "page");
+    const tab = MOBILE_PAGES.topWithin(within, "tab");
+    const actions = this.shownActions;
+    // An app's tabs (an app of Home's, open): its pages — the app itself, with none — then its Alarms, lit while they show.
+    const alarms = this.headerEntries.find((e) => e.item.id === ALARMS_TAB_ID)?.item;
+    const app = (item: NavRailItem): MobileRailEntry => {
+      const shown = entry(item, true);
+      if (!alarms || !this.appStats?.[item.id]) {
+        return shown;
+      }
+      const pages = (shown.children?.length ? shown.children : [{ ...entry(item, true), children: undefined }]).map((c) => ({
+        ...c,
+        current: !tab && !!c.current,
+      }));
+      if (!shown.children?.length) {
+        pages[0].current = !tab;
+      }
+      const tabEntry: MobileRailEntry = {
+        id: ALARMS_TAB_ID,
+        icon: "warning",
+        label: alarms.label,
+        ...(alarms.badge ? { badge: alarms.badge } : {}),
+        ...(tab ? { current: true } : {}),
+      };
+      return { ...shown, children: [...pages, tabEntry] };
+    };
+    return {
+      version: MOBILE_RAIL_VERSION,
+      items: this.pageItems.map((i) => (this.isActive(i) ? app(i) : entry(i, false))),
+      group: this.groupItems.map((i) => entry(i, this.active === i.id)),
+      foot: this.footList.map((i) => entry(i, this.active === i.id || !!i.on)),
+      active: this.active,
+      title: this.phoneTitle,
+      // A button's on / off (the filters': grey with none picked) as `on`.
+      actions: actions.map(({ id, icon, label, active, search, query, card }) => ({
+        id,
+        icon,
+        label,
+        ...(active === undefined ? {} : { on: active }),
+        ...(search ? { search: true, query: query ?? "" } : {}),
+        ...(card ? { card: true } : {}),
+      })),
+      buttons: this.headerEntries.map((e) => entry(e.item, this.isCurrent(e))),
+      page: page ? { title: page.title, ...(page.edit ? { edit: { canApply: page.edit.canApply } } : {}) } : null,
+      drawer: !!MOBILE_PAGES.topWithin(within, "drawer"),
+      sheet: !!MOBILE_PAGES.topWithin(within, "sheet"),
+    };
+  }
+
+  /**
+   * The title bar's buttons in the app: a tab's page up (the alarms'), its buttons alone, not those of the page under it — which
+   * may share their ids (each `tb-sidebar-layout`'s is "filters"), so a tap runs the one it shows.
+   */
+  private get shownActions(): PhoneTitleAction[] {
+    const tab = MOBILE_PAGES.topWithin(this.host.parentElement, "tab");
+    return tab ? this.titleActions.filter((a) => tab.el.contains(a.el)) : this.titleActions;
+  }
+
+  /** What's over this rail's dashboard (an app nested in it too) on top — a page, a drawer: what a `back` closes. */
+  private get topPushed(): MobilePage | null {
+    return MOBILE_PAGES.topWithin(this.host.parentElement);
+  }
+
+  /** A tap in the app's title bar: run as the page's own title bar runs it. */
+  private runShellCommand(command: MobileRailCommand): void {
+    this.zone.run(() => {
+      if (command.kind === "back") {
+        this.topPushed?.close();
+      } else if (command.kind === "search") {
+        this.shownActions.find((a) => a.id === command.id)?.search?.(command.text ?? "");
+      } else if (command.kind === "apply" || command.kind === "cancel") {
+        // The edit bar's check or X: the top page's form applies or cancels its changes.
+        const edit = MOBILE_PAGES.topWithin(this.host.parentElement, "page")?.edit;
+        if (command.kind === "apply" && edit?.canApply) {
+          edit.apply();
+        } else if (command.kind === "cancel") {
+          edit?.cancel();
+        }
+      } else if (command.kind === "action") {
+        this.shownActions.find((a) => a.id === command.id)?.run();
+      } else {
+        // A tab picked in the app's tab bar: a tab's page up (the alarms') gives way to it — or stays, its own tab picked again.
+        const tab = MOBILE_PAGES.topWithin(this.host.parentElement, "tab");
+        if (tab && command.id === ALARMS_TAB_ID) {
+          return;
+        }
+        tab?.close();
+        this.openEntry(command.id);
+      }
+      this.cd.markForCheck();
+    });
+  }
+
+  /**
+   * An entry picked (the app picker's, the app's tab bar's): a title bar button's (the alarms), an app — its first page, as the
+   * collapsed rail opens it, unless it's the app shown —, a page, or a second group's / the foot's (`bottomClick`); the page with
+   * unapplied edits asks first.
+   */
+  openEntry(id: string): void {
+    const button = this.headerEntries.find((e) => e.item.id === id);
+    if (button) {
+      this.go(button);
+      return;
+    }
+    const item = this.items.find((i) => i.id === id);
+    if (item) {
+      if (!item.children?.length) {
+        this.select(item.id);
+      } else if (!this.isActive(item)) {
+        this.select(item.children[0].id);
+      }
+      return;
+    }
+    if (this.items.some((i) => i.children?.some((c) => c.id === id))) {
+      this.select(id);
+    } else if ([...this.bottomItems, ...this.footItems].some((i) => i.id === id)) {
+      this.bottomPick(id);
+    }
   }
 
   /** Each logo's mask (by its markup), made once. */

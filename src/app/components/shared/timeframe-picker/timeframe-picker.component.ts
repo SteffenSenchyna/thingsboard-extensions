@@ -14,7 +14,22 @@
 /// limitations under the License.
 ///
 
-import { Component, ElementRef, EventEmitter, HostBinding, Input, Output } from "@angular/core";
+import {
+  AfterViewInit,
+  Component,
+  DestroyRef,
+  ElementRef,
+  EventEmitter,
+  HostBinding,
+  Input,
+  NgZone,
+  OnDestroy,
+  Output,
+  inject,
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { DashboardRootDirective } from "../dashboard/dashboard-root.directive";
+import { PHONE_TITLE_ACTIONS, PhoneTitleAction } from "../dashboard/phone-title-actions";
 import { SegmentedControlComponent, SegmentOption } from "../segmented-control/segmented-control.component";
 
 /** The id the picker reports while a custom date range (from the calendar) is in use. */
@@ -54,6 +69,10 @@ export const TB_TIMEFRAME_OPTIONS: SegmentOption[] = [
  * {@link customClick} with that button (the anchor for a `tb-date-range-picker`,
  * which opens with its left edge at the icon); set `selected` to {@link TB_CUSTOM_TIMEFRAME} once a
  * range is applied. `fullWidth` stretches the segments across the container.
+ *
+ * In a phone's filters page (a `tb-sidebar-layout`'s sheet) one with `customRange` isn't in the filters: it's a calendar button
+ * of its own in the title bar, next to the filters', which opens the Time Range card (its {@link customClick}, as the calendar
+ * segment's) — the card's presets standing in for the segments.
  */
 @Component({
   selector: "tb-timeframe-picker",
@@ -62,7 +81,7 @@ export const TB_TIMEFRAME_OPTIONS: SegmentOption[] = [
   standalone: true,
   imports: [SegmentedControlComponent],
 })
-export class TimeframePickerComponent {
+export class TimeframePickerComponent implements AfterViewInit, OnDestroy {
   @Input() options: SegmentOption[] = TB_TIMEFRAME_OPTIONS;
   @Input() selected = "1D";
   /** Add the calendar (custom range) segment. */
@@ -72,7 +91,56 @@ export class TimeframePickerComponent {
   /** The calendar segment was clicked — emits that button: open a date-range picker at it. */
   @Output() customClick = new EventEmitter<HTMLElement>();
 
-  constructor(private host: ElementRef<HTMLElement>) {}
+  private titleAction: PhoneTitleAction | null = null;
+  private removeTitleAction: (() => void) | null = null;
+
+  constructor(
+    private host: ElementRef<HTMLElement>,
+    private zone: NgZone,
+  ) {}
+
+  private readonly root = inject(DashboardRootDirective, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
+
+  ngAfterViewInit(): void {
+    // Projected into the filters page once laid out (and moved out of it, and back, as the dashboard goes wide and narrow).
+    const sync = () => requestAnimationFrame(() => this.syncLifted());
+    sync();
+    this.root?.changes.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(sync);
+  }
+
+  /** In a phone's filters page: out of it, its calendar the title bar's button; elsewhere, itself (see the class docs). */
+  private syncLifted(): void {
+    const el = this.host.nativeElement;
+    const lift = this.customRange && !!el.closest(".sl-sheet");
+    // Set on the element, inline: it lands at once (not with a change detection), over a layout's own `display` for it.
+    el.classList.toggle("tbtf-lifted", lift);
+    el.style.display = lift ? "none" : "";
+    if (lift && !this.titleAction) {
+      this.titleAction = {
+        id: "timeframe",
+        icon: "calendar_month",
+        outline: true,
+        // Grey, as an icon button, not the accent; first, before the filters' button.
+        active: false,
+        order: -1,
+        label: "Time range",
+        // The Time Range card, up from the foot: no page slides in.
+        card: true,
+        el,
+        run: () => this.zone.run(() => this.customClick.emit(el)),
+      };
+      this.removeTitleAction = PHONE_TITLE_ACTIONS.add(this.titleAction);
+    } else if (!lift && this.titleAction) {
+      this.removeTitleAction?.();
+      this.removeTitleAction = null;
+      this.titleAction = null;
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.removeTitleAction?.();
+  }
 
   get segments(): SegmentOption[] {
     return this.customRange

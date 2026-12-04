@@ -98,3 +98,51 @@
     border-top-color: var(--c-tooltip-bg);
   }
 }
+
+// A phone's row (the group's left out — UniFi picks every option on its own page): the picked one's label and a chevron at the row's end, the
+// options on their page (`tb-option-page`). Elsewhere it isn't drawn.
+.bg-row {
+  display: none;
+}
+
+:host-context(.tb-phone) {
+  .bg-group {
+    display: none;
+  }
+
+  .bg-row {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
+    max-width: 100%;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--c-text-neutral-light);
+    font: inherit;
+    font-size: 15px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+  }
+
+  .bg-row-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bg-row-chevron {
+    flex: 0 0 auto;
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: var(--c-icon-neutral-light);
+  }
+}

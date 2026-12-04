@@ -1,13 +1,16 @@
-<!-- A strip (a headline given): the headline at the left — its label, its large value, its change's chip, its trend line along its foot — the
+<!-- A strip (a headline given): the headline at the left — its label, its large value with its change's chip beside it, its trend line along its foot — the
      other figures beside it, every cell divided by a hairline. Else the plain grid of figures. -->
 <div *ngIf="headline as h; else grid" class="sgs" [style.--sg-columns]="columns">
   <div class="sgs-head">
     <div class="sg-label"><span>{{ h.label }}</span></div>
-    <span *ngIf="wireframe; else headValue" class="sg-wf sgs-wf" aria-hidden="true"></span>
-    <ng-template #headValue>
-      <div class="sgs-value">{{ h.value }}<span *ngIf="h.unit" class="sg-unit">{{ h.unit }}</span></div>
-    </ng-template>
-    <tb-status-pill *ngIf="h.change && !wireframe" class="sgs-change" [tone]="h.change.tone || 'neutral'" [icon]="changeIcon(h.change.direction)">{{ h.change.text }}</tb-status-pill>
+    <!-- Its value, its change's chip beside it (under it, where the cell is too narrow for both). -->
+    <div class="sgs-row">
+      <span *ngIf="wireframe; else headValue" class="sg-wf sgs-wf" aria-hidden="true"></span>
+      <ng-template #headValue>
+        <div class="sgs-value">{{ h.value }}<span *ngIf="h.unit" class="sg-unit">{{ h.unit }}</span></div>
+      </ng-template>
+      <tb-status-pill *ngIf="h.change && !wireframe" class="sgs-change" [tone]="h.change.tone || 'neutral'" [icon]="changeIcon(h.change.direction)">{{ h.change.text }}</tb-status-pill>
+    </div>
     <span *ngIf="h.note" class="sgs-note">{{ h.note }}</span>
     <!-- Its trend over the window: a line and the area under it, stretched to the cell's width (the line keeps its width). -->
     <svg *ngIf="trendLine" class="sgs-trend" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">

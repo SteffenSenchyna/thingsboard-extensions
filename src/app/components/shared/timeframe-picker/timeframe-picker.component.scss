@@ -91,3 +91,8 @@
     flex: 1 1 0;
   }
 }
+
+// Its selected option is a coloured label, no box: the control's sliding box stays hidden.
+::ng-deep tb-timeframe-picker tb-segmented-control .seg-thumb {
+  display: none;
+}

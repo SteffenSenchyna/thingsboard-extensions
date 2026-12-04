@@ -1,0 +1,347 @@
+///
+/// Copyright © 2016-2025 The Thingsboard Authors
+///
+/// Licensed under the Apache License, Version 2.0 (the "License");
+/// you may not use this file except in compliance with the License.
+/// You may obtain a copy of the License at
+///
+///     http://www.apache.org/licenses/LICENSE-2.0
+///
+/// Unless required by applicable law or agreed to in writing, software
+/// distributed under the License is distributed on an "AS IS" BASIS,
+/// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+/// See the License for the specific language governing permissions and
+/// limitations under the License.
+///
+
+@use "../styles/form";
+@use "../styles/glass";
+@use "../styles/motion";
+@use "../styles/panel";
+@use "../styles/rail";
+
+:host {
+  display: contents;
+}
+
+$gap: 6px;
+$radius: 28px;
+$tint: light-dark(var(--c-bg-brand-semilight), var(--c-bg-brand-extralight));
+// A control's fill on the glass (the search, the round button, a tile, a chip).
+$fill: color-mix(in srgb, var(--c-bg-neutral-light) 85%, transparent);
+
+// Beside it: catches the tap that closes it (nothing dimmed — a popover, not a sheet).
+.ap-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: panel.$phone-sheet-backdrop-z;
+  display: none;
+
+  &.ap-shown {
+    display: block;
+  }
+}
+
+// From the title bar's top-left corner (it opens over its capsule), the screen's width but a margin, at most 420px; its height
+// what's left above the app's tab bar (or the home indicator), its list scrolling past that.
+.ap {
+  position: fixed;
+  top: calc(#{rail.$phone-safe-top} + #{$gap});
+  left: 12px;
+  z-index: panel.$phone-sheet-z;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(420px, calc(100vw - 24px));
+  max-height: calc(100dvh - #{rail.$phone-safe-top} - #{$gap} - #{rail.$phone-safe-bottom} - 8px);
+  padding: 12px;
+  box-sizing: border-box;
+  border-radius: $radius;
+  @include glass.tb-glass-panel;
+  font-family: Roboto, "Helvetica Neue", sans-serif;
+  color: var(--c-text-neutral-heavy);
+  visibility: hidden;
+  pointer-events: none;
+  @include motion.tb-popover-pop(top left);
+
+  &.ap-shown {
+    visibility: visible;
+    pointer-events: auto;
+    @include motion.tb-popover-shown;
+  }
+}
+
+// What scrolls inside (the cards, the tiles), its edges clear of the corners.
+.ap-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: -4px;
+  padding: 4px;
+}
+
+/* ---- The apps --------------------------------------------------------------------------------------------------------- */
+
+.ap-search {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ap-search-box {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+// The round filter button beside the search (the alarms page's), lit on the brand tint while the pills show or one's picked.
+.ap-round {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: form.$search-capsule-height;
+  height: form.$search-capsule-height;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: $fill;
+  color: var(--c-text-neutral-heavy);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  mat-icon {
+    @include rail.tb-rail-icon(22px, 24);
+    color: inherit;
+  }
+
+  &.on {
+    background: $tint;
+    color: var(--c-brand-accent);
+  }
+}
+
+.ap-pills {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+}
+
+.ap-pill {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 16px;
+  background: $fill;
+  color: var(--c-text-neutral-heavy);
+  font: 500 14px Roboto, "Helvetica Neue", sans-serif;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &.on {
+    background: $tint;
+    color: var(--c-brand-accent);
+    font-weight: 600;
+  }
+}
+
+.ap-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ap-none {
+  margin: 24px 0;
+  text-align: center;
+  font-size: 15px;
+  color: var(--c-text-neutral-light);
+}
+
+// "All apps": Home's own page, the apps' grid — a filled capsule in the brand's colour at the foot.
+.ap-all {
+  flex: 0 0 auto;
+  height: 48px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--c-brand-accent);
+  color: #fff;
+  font: 600 17px Roboto, "Helvetica Neue", sans-serif;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ---- Tiles, the pages' list, chips --------------------------------------------------------------------------------------- */
+
+.ap-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ap-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: $fill;
+  color: var(--c-text-neutral-heavy);
+  font: 500 15px Roboto, "Helvetica Neue", sans-serif;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  .ap-icon {
+    color: var(--c-icon-neutral-normal);
+  }
+
+  &.on {
+    background: $tint;
+    color: var(--c-brand-accent);
+    font-weight: 600;
+
+    .ap-icon {
+      color: var(--c-brand-accent);
+    }
+  }
+}
+
+.ap-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-tile .ap-icon,
+.ap-page .ap-icon,
+.ap-chip .ap-icon {
+  flex: 0 0 auto;
+  @include rail.tb-rail-icon(20px, 20);
+}
+
+.ap-logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: currentColor;
+  -webkit-mask: var(--ap-logo) center / contain no-repeat;
+  mask: var(--ap-logo) center / contain no-repeat;
+}
+
+.ap-count {
+  flex: 0 0 auto;
+  min-width: 20px;
+  padding: 2px 6px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: var(--c-bg-error-normal);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.ap-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ap-pages-title {
+  padding-left: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--c-text-neutral-light);
+}
+
+.ap-pages-list {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: $fill;
+  overflow: hidden;
+}
+
+.ap-page {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 42px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--c-text-neutral-heavy);
+  font: 400 15px Roboto, "Helvetica Neue", sans-serif;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  // A rule between two, from the label's start.
+  & + & {
+    box-shadow: inset 44px 1px 0 -43px light-dark(var(--c-border-neutral-light), var(--c-border-neutral-normal));
+  }
+
+  .ap-icon {
+    color: var(--c-icon-neutral-normal);
+  }
+
+  &.on {
+    color: var(--c-brand-accent);
+    font-weight: 600;
+
+    .ap-icon {
+      color: var(--c-brand-accent);
+    }
+  }
+}
+
+.ap-page .ap-check {
+  flex: 0 0 auto;
+  @include rail.tb-rail-icon(20px, 20);
+  color: var(--c-brand-accent);
+}
+
+.ap-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ap-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 12px;
+  border: 0;
+  border-radius: 20px;
+  background: $fill;
+  color: var(--c-text-neutral-heavy);
+  font: 500 14px Roboto, "Helvetica Neue", sans-serif;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  .ap-icon {
+    @include rail.tb-rail-icon(18px, 20);
+    color: var(--c-icon-neutral-normal);
+  }
+
+  &.on {
+    background: $tint;
+    color: var(--c-brand-accent);
+
+    .ap-icon {
+      color: var(--c-brand-accent);
+    }
+  }
+}

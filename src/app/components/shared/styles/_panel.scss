@@ -30,6 +30,10 @@ $panel-border: 1px solid light-dark(var(--c-border-neutral-light), var(--c-borde
 $panel-shadow: light-dark(-8px 0 24px 0 rgba(0, 0, 0, 0.08), -8px 0 28px 0 rgba(0, 0, 0, 0.22));
 // The click-off scrim behind a panel or a sheet.
 $scrim: rgba(0, 0, 0, 0.25);
+// The wash behind a card up from a phone's foot (the info card, the Time Range card): dims in the light; in the dark the page
+// lifts a touch to grey, as UniFi's does, so the black card stands out. The IoTA app washes its title bar the same (keep with
+// `kTbSheetWash` in thingsboard-mobile).
+$sheet-scrim: light-dark($scrim, rgba(130, 132, 140, 0.12));
 // A phone's panel from the right edge (a detail panel, the alarms' and the filters' — `tb-bottom-sheet from="right"`): the
 // screen's width but this sliver at its left, the page showing there — the panels' trail in it (its 44px tabs against the panel),
 // a gap between them and the screen's edge.

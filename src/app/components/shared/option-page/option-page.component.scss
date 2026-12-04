@@ -1,0 +1,170 @@
+///
+/// Copyright © 2016-2025 The Thingsboard Authors
+///
+/// Licensed under the Apache License, Version 2.0 (the "License");
+/// you may not use this file except in compliance with the License.
+/// You may obtain a copy of the License at
+///
+///     http://www.apache.org/licenses/LICENSE-2.0
+///
+/// Unless required by applicable law or agreed to in writing, software
+/// distributed under the License is distributed on an "AS IS" BASIS,
+/// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+/// See the License for the specific language governing permissions and
+/// limitations under the License.
+///
+
+
+@use "../styles/pagebar";
+@use "../styles/rail";
+
+// UniFi's option page (its Safeguard Scope): over a phone's sheets and pages (a detail page opens it), under the info sheet and the
+// date sheet (2900) and the dialogs (3000). It slides in from the right as an iOS push does.
+$z: 2800;
+$duration: 0.32s;
+$easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+$row-height: 48px;
+$hairline: 0.5px solid light-dark(var(--c-border-neutral-light), var(--c-border-neutral-normal));
+
+:host {
+  display: contents;
+}
+
+.op-page {
+  position: fixed;
+  inset: 0;
+  z-index: $z;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-bg-neutral-min);
+  color: var(--c-text-neutral-heavy);
+  font-family: Inter, Roboto, "Helvetica Neue", sans-serif;
+  transform: translateX(100%);
+  transition: transform $duration $easing;
+
+  &.op-shown {
+    transform: translateX(0);
+  }
+}
+
+.op-pagebar {
+  @include pagebar.tb-phone-pagebar;
+}
+
+.op-back {
+  @include pagebar.tb-phone-back;
+}
+
+.op-title {
+  @include pagebar.tb-phone-pagebar-title;
+}
+
+// In the IoTA app the app's title bar is the page's (its back button and title): the page's own is left out.
+:host-context(.tb-mobile-shell) .op-pagebar {
+  display: none;
+}
+
+.op-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(#{rail.$phone-bar-room} + 16px) 16px max(16px, var(--tb-mobile-safe-bottom, 0px), env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
+
+// A search over a long list: a capsule field over the card. Its text 16px — iOS zooms into a smaller field.
+.op-search {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin: 0 0 12px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 20px;
+  background: var(--c-bg-neutral-extralight);
+  color: var(--c-text-neutral-heavy);
+  font: inherit;
+  font-size: 16px;
+  caret-color: var(--c-brand-accent);
+  outline: none;
+
+  &::placeholder {
+    color: var(--c-text-neutral-light);
+  }
+}
+
+// The options: a card of rows, a hairline between them.
+.op-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px;
+  border-radius: 16px;
+  background: var(--c-bg-neutral-extralight);
+}
+
+.op-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: $row-height;
+  padding: 10px 0;
+  box-sizing: border-box;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  & + & {
+    border-top: $hairline;
+  }
+
+  &:active .op-label {
+    opacity: 0.6;
+  }
+}
+
+.op-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.op-label {
+  font-size: 15px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+
+  &.op-label--none {
+    color: var(--c-text-neutral-light);
+  }
+}
+
+.op-note {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-neutral-light);
+  overflow-wrap: anywhere;
+}
+
+.op-check {
+  flex: 0 0 auto;
+  font-size: 22px;
+  width: 22px;
+  height: 22px;
+  color: var(--c-brand-accent);
+}
+
+.op-empty {
+  padding: 14px 0;
+  font-size: 15px;
+  color: var(--c-text-neutral-light);
+}

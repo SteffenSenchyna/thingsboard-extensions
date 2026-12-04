@@ -486,6 +486,17 @@ export class AriaDashboardComponent implements OnInit, OnDestroy, NestedDashboar
     return this.page;
   }
 
+  /** Nested: its alarms page's list, for the host's alarms button. */
+  get nestedAlarmCount(): number {
+    return this.panelAlarms.length;
+  }
+
+  /** Nested: its alarms page, from the host's alarms button (a second tap closes it). */
+  toggleAlarms(): void {
+    this.onRailBottomClick("alarms");
+    this.cd.detectChanges();
+  }
+
   /** One page: whatever Home's rail picks (its id unused), it's Scales. */
   selectRailPage(): void {
     this.cd.detectChanges();
@@ -940,6 +951,7 @@ export class AriaDashboardComponent implements OnInit, OnDestroy, NestedDashboar
     this.alarmCounts = countAlarmsByOriginator(this.allAlarms);
     const names = new Map(this.tableRows.map((r) => [r.deviceId, r.name]));
     this.panelAlarms = this.allAlarms.filter((a) => names.has(a.originatorId)).map((a) => ({ ...a, originatorName: names.get(a.originatorId) ?? a.originatorName }));
+    this.host?.alarmsChanged(); // nested: the host's alarms button counts these
     const id = this.selectedScale?.deviceId;
     this.detailAlarms = id ? this.allAlarms.filter((a) => a.originatorId === id) : [];
   }

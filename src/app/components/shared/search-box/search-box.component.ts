@@ -53,6 +53,8 @@ export class SearchBoxComponent {
   @Input() placeholder = "Search";
   /** The compact control height (a table's title row, beside its window picker) instead of a form input's — as `tb-select`'s. */
   @Input() @HostBinding("class.tbsb-compact") compact = false;
+  /** A phone's: a filled capsule at a thumb's height, its text at a phone's size (UniFi's, the IoTA app's app picker's). */
+  @Input() @HostBinding("class.tbsb-capsule") capsule = false;
   @Output() termsChange = new EventEmitter<string[]>();
   @Output() textChange = new EventEmitter<string>();
   /** The whole search — the chips plus the text being typed — on any change. */

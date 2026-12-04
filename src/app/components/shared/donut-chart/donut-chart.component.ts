@@ -17,9 +17,7 @@
 import { AfterViewInit, Component, ElementRef, HostBinding, Input, NgZone, OnChanges, OnDestroy, SimpleChanges, ViewChild } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import * as echarts from "echarts/core";
-import { PieChart } from "echarts/charts";
-import { TooltipComponent } from "echarts/components";
-import { SVGRenderer } from "echarts/renderers";
+import { PieChart, SVGRenderer, TooltipComponent } from "../echarts-parts";
 import { chartTooltipHtml, chartTooltipStyle, hideChartTooltipOnLeave } from "../chart-tooltip";
 
 echarts.use([PieChart, TooltipComponent, SVGRenderer]);

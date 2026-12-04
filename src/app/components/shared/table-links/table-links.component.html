@@ -1,6 +1,10 @@
-<!-- "Create new | Manage | (the table's own links)"; managing: "Edit (n) | Delete (n) | Select all (n) / Deselect all | Done". A phone: no Manage. -->
+<!-- "Create new | Manage | (the table's own links)"; managing: "Edit (n) | Delete (n) | Select all (n) / Deselect all | Done". A phone: no
+     Manage, and "Create new" a round + button (the links are in the table's header there). -->
 <ng-container *ngIf="!shownManage?.managing; else managing">
-  <tb-table-link *ngIf="canCreate" [divider]="false" [disabled]="createDisabled" (action)="create.emit()">Create new</tb-table-link>
+  <button *ngIf="canCreate && phone" type="button" class="tl-round" [disabled]="createDisabled" aria-label="Create new" (click)="create.emit()">
+    <mat-icon>add</mat-icon>
+  </button>
+  <tb-table-link *ngIf="canCreate && !phone" [divider]="false" [disabled]="createDisabled" (action)="create.emit()">Create new</tb-table-link>
   <tb-table-link *ngIf="shownManage as m" [divider]="canCreate" [disabled]="manageDisabled" (action)="m.start()">Manage</tb-table-link>
   <ng-content></ng-content>
 </ng-container>

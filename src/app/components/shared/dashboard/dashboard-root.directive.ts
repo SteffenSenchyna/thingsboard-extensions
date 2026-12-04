@@ -152,3 +152,15 @@ export function markSheetOpen(owner: object, el: Element, open: boolean, roots?:
   }
   return list;
 }
+
+/**
+ * `el` moved into its dashboard's root (the nearest `[tbDashboardRoot]` above it), as the date picker's host sits there: fixed in
+ * it, no card, panel or transform around where it was cuts or shifts it, and it keeps the dashboard's theme. Angular still takes
+ * it away with its view (its renderer removes a node wherever it is). No root above it: it stays.
+ */
+export function moveToDashboardRoot(el: HTMLElement): void {
+  const root = el.parentElement?.closest("[tbdashboardroot]");
+  if (root && el.parentElement !== root) {
+    root.appendChild(el);
+  }
+}

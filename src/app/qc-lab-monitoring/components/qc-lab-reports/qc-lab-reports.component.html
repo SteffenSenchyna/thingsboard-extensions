@@ -15,8 +15,9 @@
     limitations under the License.
 
 -->
-<!-- The insights: what stands out — a card each, warnings first; a click opens its folded section below and scrolls to it. -->
-<tb-insight-list [insights]="report.insights" [wireframe]="wireframe" (insightClick)="openInsight($event)"></tb-insight-list>
+<!-- The insights: what stands out — a card each, warnings first; a click opens its folded section below and scrolls to it (a phone:
+     the cards alone, nothing to open — it has no sections). -->
+<tb-insight-list [insights]="phone ? stillInsights : report.insights" [wireframe]="wireframe" (insightClick)="openInsight($event)"></tb-insight-list>
 
 <!-- The figures strip: the time in range (its change against the period before, its course a slot, how fresh), then the excursions,
      the time out of range, the longest excursion, the devices always in range, the devices reporting and those without a range. -->
@@ -50,17 +51,18 @@
 
 <!-- The folded sections: a heading each — its count after it — over a sortable table, folded to start: the days (a day's window: its
      hours), the devices (their channels together) and the excursions. -->
-<div class="qr-sections">
-  <tb-collapsible-card [flat]="true" data-section="slots" [(expanded)]="open.slots" [title]="slotTitle" [count]="wireframe ? null : report.details.slots.length">
+<!-- Not on a phone: its tables don't read there (the insights and the cards above tell it). -->
+<div *ngIf="!phone" class="qr-sections">
+  <tb-collapsible-card [flat]="true" data-section="slots" [(expanded)]="open.slots" [(pageOpen)]="page.slots" [title]="slotTitle" [count]="wireframe ? null : report.details.slots.length">
     <tb-data-table [showHeader]="false" [columns]="slotColumns" [rows]="report.details.slots" [sortable]="true" [fitPageSize]="true"
                    [loading]="wireframe" trackByKey="id" emptyText="No readings"></tb-data-table>
   </tb-collapsible-card>
-  <tb-collapsible-card [flat]="true" data-section="devices" [(expanded)]="open.devices" title="Devices" [count]="wireframe ? null : report.details.devices.length">
+  <tb-collapsible-card [flat]="true" data-section="devices" [(expanded)]="open.devices" [(pageOpen)]="page.devices" title="Devices" [count]="wireframe ? null : report.details.devices.length">
     <tb-data-table [showHeader]="false" [columns]="deviceColumns" [rows]="report.details.devices" [sortable]="true" [fitPageSize]="true"
                    [loading]="wireframe" trackByKey="id" emptyText="No devices"></tb-data-table>
   </tb-collapsible-card>
   <!-- Each run out of range: its first reading out to the first back in (the readings' own times). -->
-  <tb-collapsible-card [flat]="true" data-section="excursions" [(expanded)]="open.excursions" title="Excursions" [count]="wireframe ? null : report.details.excursions.length">
+  <tb-collapsible-card [flat]="true" data-section="excursions" [(expanded)]="open.excursions" [(pageOpen)]="page.excursions" title="Excursions" [count]="wireframe ? null : report.details.excursions.length">
     <tb-data-table [showHeader]="false" [columns]="excursionColumns" [rows]="report.details.excursions" [sortable]="true" [fitPageSize]="true"
                    [loading]="wireframe" trackByKey="id" emptyText="No excursions">
       <!-- Which way it was out: Too cold, Too warm, Too dry or Too wet — its pill and icon. -->

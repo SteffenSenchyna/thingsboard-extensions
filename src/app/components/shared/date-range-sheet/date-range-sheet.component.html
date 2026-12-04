@@ -1,0 +1,32 @@
+<!-- UniFi's Time Range card: up from the screen's foot over a dimmed page (a tap on it cancels). -->
+<ng-container *ngIf="rendered">
+  <div class="drs-scrim" [class.drs-shown]="shown" (click)="cancelled.emit()"></div>
+  <div class="drs-card" role="dialog" aria-modal="true" [attr.aria-label]="title" [class.drs-shown]="shown" (transitionend)="onTransitionEnd($event)">
+    <h2 class="drs-title">{{ title }}</h2>
+
+    <!-- The quick ranges, ending now (sideways when they don't fit); the one in use outlined — Custom once a pill's changed. -->
+    <div *ngIf="!day" class="drs-chips">
+      <button *ngFor="let p of presets" type="button" class="drs-chip" [class.drs-chip--on]="preset === p" (click)="pickPreset(p)">{{ p.label }}</button>
+      <button type="button" class="drs-chip" [class.drs-chip--on]="!preset" (click)="preset = null">Custom</button>
+    </div>
+
+    <!-- The ends: a date pill and a time pill each — the phone's own pickers. -->
+    <div class="drs-rows">
+      <div class="drs-row">
+        <span class="drs-row-label">{{ day ? "Date" : "Starts at" }}</span>
+        <input class="drs-pill" type="date" aria-label="Start date" [value]="startDay" [attr.min]="minDay || null" [attr.max]="maxDay || null"
+               (change)="edit('startDay', $any($event.target).value)">
+        <input *ngIf="!day" class="drs-pill" type="time" aria-label="Start time" [value]="startClock" (change)="edit('startClock', $any($event.target).value)">
+      </div>
+      <div *ngIf="!day" class="drs-row">
+        <span class="drs-row-label">Ends at</span>
+        <input class="drs-pill" type="date" aria-label="End date" [value]="endDay" [attr.min]="minDay || null" [attr.max]="maxDay || null"
+               (change)="edit('endDay', $any($event.target).value)">
+        <input class="drs-pill" type="time" aria-label="End time" [value]="endClock" (change)="edit('endClock', $any($event.target).value)">
+      </div>
+    </div>
+
+    <button type="button" class="drs-apply" [disabled]="!valid" (click)="apply()">Apply</button>
+    <button type="button" class="drs-cancel" (click)="cancelled.emit()">Cancel</button>
+  </div>
+</ng-container>

@@ -102,6 +102,11 @@ html:has(.tb-phone.dark) body {
   background-color: #0a0c10 !important;
 }
 
+// In the IoTA app the app draws the phone's title bar (and a pushed page's) above the web view: the page keeps no room for its own.
+html.tb-mobile-shell {
+  --tb-phone-bar: 0px;
+}
+
 tb-root:has(.tb-phone) {
   .tb-primary-toolbar,
   section.tb-dashboard-toolbar {

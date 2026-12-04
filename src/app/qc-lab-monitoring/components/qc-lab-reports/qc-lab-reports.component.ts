@@ -22,6 +22,7 @@ import { SummaryCardsComponent } from "../../../components/shared/summary-cards/
 import { StatGridComponent } from "../../../components/shared/stat-grid/stat-grid.component";
 import { DataTableCellDirective, DataTableColumn, DataTableComponent, DataTablePhoneRole } from "../../../components/shared/data-table/data-table.component";
 import { StatusPillComponent } from "../../../components/shared/status-pill/status-pill.component";
+import { DashboardRootDirective } from "../../../components/shared/dashboard/dashboard-root.directive";
 import { Insight, InsightListComponent } from "../../../components/shared/insight-list/insight-list.component";
 import { LineChartComponent } from "../../../components/shared/line-chart/line-chart.component";
 import { QcReport } from "./qc-lab-reports.models";
@@ -83,7 +84,28 @@ export class QcLabReportsComponent {
 
   /** The folded sections open — an insight's click opens its own. */
   open: Record<ReportSection, boolean> = { slots: false, devices: false, excursions: false };
+  /** A phone: the folded sections on a page of their own — an insight's click pushes its own. */
+  page: Record<ReportSection, boolean> = { slots: false, devices: false, excursions: false };
+  /** The dashboard's root: laid out for a phone or not. */
+  private readonly root = inject(DashboardRootDirective, { optional: true });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Laid out for a phone: no folded sections (their tables don't read there), the insights not buttons. */
+  get phone(): boolean {
+    return !!this.root?.phone;
+  }
+
+  private stillOf: Insight[] | null = null;
+  private stillCache: Insight[] = [];
+
+  /** The insights without what a click opens (a phone's: it has no sections to open). */
+  get stillInsights(): Insight[] {
+    if (this.stillOf !== this.report.insights) {
+      this.stillOf = this.report.insights;
+      this.stillCache = this.report.insights.map(({ target, ...rest }) => rest);
+    }
+    return this.stillCache;
+  }
 
   /** An insight clicked: its section opened, then scrolled into view once it has (scrolled before, it stops at its heading). */
   openInsight(insight: Insight): void {
@@ -160,8 +182,8 @@ const EXCURSION_COLUMNS: DataTableColumn[] = [
   { key: "device", phone: "title", header: "Device", emphasis: "strong", nowrap: true },
   { key: "channel", phone: "sub", header: "Channel", nowrap: true },
   // Which way it was out (`OUT_WAYS`): Too cold, Too warm, Too dry or Too wet, its pill and icon; sorting by its name.
-  { key: "kind", phone: "sub", header: "Kind" },
+  { key: "kind", phone: "badge", header: "Kind" },
   figure("duration", "Duration", "trail"),
-  figure("peak", "Peak"),
+  figure("peak", "Peak", "hide"),
   { key: "range", phone: "hide", header: "Range", nowrap: true },
 ];

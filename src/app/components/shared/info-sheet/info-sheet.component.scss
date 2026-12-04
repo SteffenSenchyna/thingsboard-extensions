@@ -1,0 +1,105 @@
+///
+/// Copyright © 2016-2025 The Thingsboard Authors
+///
+/// Licensed under the Apache License, Version 2.0 (the "License");
+/// you may not use this file except in compliance with the License.
+/// You may obtain a copy of the License at
+///
+///     http://www.apache.org/licenses/LICENSE-2.0
+///
+/// Unless required by applicable law or agreed to in writing, software
+/// distributed under the License is distributed on an "AS IS" BASIS,
+/// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+/// See the License for the specific language governing permissions and
+/// limitations under the License.
+///
+
+
+@use "../styles/panel";
+@use "../styles/rail";
+
+// UniFi's info card: a hair in from the screen's sides and foot, filling the foot — the home indicator's room inside it, its lower
+// corners following the screen's — over the page washed out; over a phone's pages and the option page (2800), under the dialogs (3000).
+$edge: 6px;
+$radius: 28px;
+// The screen's foot inset (the home indicator's), 0 where there is none.
+$safe-bottom: max(var(--tb-mobile-safe-bottom, 0px), env(safe-area-inset-bottom, 0px));
+// The lower corners: the screen's own less the edge on a phone with rounded corners (a foot inset), the card's elsewhere.
+$foot-radius: clamp(#{$radius}, calc(#{$safe-bottom} * 1.5), 50px);
+$z: 2950;
+$duration: 0.32s;
+$easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+:host {
+  display: contents;
+}
+
+.is-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: $z;
+  background: panel.$sheet-scrim;
+  opacity: 0;
+  transition: opacity $duration ease;
+
+  &.is-shown {
+    opacity: 1;
+  }
+}
+
+.is-card {
+  position: fixed;
+  left: $edge;
+  right: $edge;
+  bottom: $edge;
+  z-index: $z + 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: calc(100svh - #{rail.$phone-safe-top} - #{$edge} - 8px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px 20px max(8px, calc(#{$safe-bottom} - #{$edge}));
+  box-sizing: border-box;
+  border-radius: $radius $radius $foot-radius $foot-radius;
+  // The page's own canvas: black in the dark, with a faint edge to keep it off the page under the scrim; white in the light.
+  background: var(--c-bg-neutral-min);
+  border: 0.5px solid light-dark(transparent, rgba(255, 255, 255, 0.1));
+  box-shadow: 0 12px 40px 0 light-dark(rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.55));
+  color: var(--c-text-neutral-heavy);
+  font-family: Inter, Roboto, "Helvetica Neue", sans-serif;
+  transform: translateY(calc(100% + #{$edge} + 40px));
+  transition: transform $duration $easing;
+
+  &.is-shown {
+    transform: translateY(0);
+  }
+}
+
+.is-title {
+  margin: 0;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.is-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 21px;
+  color: var(--c-text-neutral-heavy);
+  white-space: pre-line;
+}
+
+.is-close {
+  height: 48px;
+  border: 0;
+  background: transparent;
+  color: var(--c-brand-accent);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}

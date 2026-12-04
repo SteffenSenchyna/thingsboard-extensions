@@ -25,8 +25,9 @@ import { DashboardTheme } from "./dashboard-preferences";
 
 // A dashboard runs standalone (its own widget, its own rail) or nested: one
 // of the Home dashboard's apps, opened from Home's rail. Nested, it shows no
-// rail of its own — its pages are the menu beside its app in Home's rail, the
-// alarms and Settings are Home's — and it follows Home's theme; its place goes into the
+// rail of its own — its pages are the menu beside its app in Home's rail,
+// Settings is Home's, and Home's alarms button shows its alarms while it's
+// open — and it follows Home's theme; its place goes into the
 // URL with its app's id (`app`), so a reload or Back lands on it again.
 
 /** What the host (the Home dashboard) gives a dashboard it opens. */
@@ -39,6 +40,8 @@ export interface DashboardHost {
   settings?: Record<string, unknown>;
   /** The nested dashboard hands itself over once created (null when it goes): its pages join the host's rail. */
   attach(dashboard: NestedDashboard | null): void;
+  /** Its alarms' list changed (its {@link NestedDashboard.nestedAlarmCount}): the host's alarms button shows the new count. */
+  alarmsChanged(): void;
 }
 
 /**
@@ -57,6 +60,10 @@ export interface NestedDashboard {
    * widget opening on the app shows one logo until the app's first page is in.
    */
   readonly pageLoading: boolean;
+  /** Its active alarms in scope (its alarms page's list): the host's alarms button counts these while it's open. */
+  readonly nestedAlarmCount: number;
+  /** Opens its alarms page — or closes it, open — from the host's alarms button. */
+  toggleAlarms(): void;
 }
 
 /** A dashboard's URL state: nested, with its app's id (`app`) — the host opens the app from it. */

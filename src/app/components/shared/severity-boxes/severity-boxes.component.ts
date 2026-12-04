@@ -14,10 +14,11 @@
 /// limitations under the License.
 ///
 
-import { Component, EventEmitter, HostBinding, Input, OnChanges, Output } from "@angular/core";
+import { Component, ElementRef, EventEmitter, HostBinding, Input, OnChanges, Output, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { SeverityBarComponent } from "./severity-bar.component";
 import { TipDirective } from "../tip/tip.directive";
+import { isPhoneLayout } from "../dashboard/dashboard-root.directive";
 
 /** The severities, mildest first. */
 export const SEVERITY_BOXES = [
@@ -31,7 +32,7 @@ export const SEVERITY_BOXES = [
  * The alarm severities as a row of equal boxes, each its segmented bar
  * (`tb-severity-bar`) with its name in a tooltip:
  *
- *  - `mode="one"` (an alarm list's filter): one severity picked
+ *  - `mode="one"`: one severity picked
  *    ({@link selected}); a click on it again clears the pick;
  *  - `mode="many"` (a notification's severities): any of them picked
  *    ({@link picked}), each box on or off by itself;
@@ -39,7 +40,8 @@ export const SEVERITY_BOXES = [
  *    outline, at their own width on one line (none picked: all of them —
  *    every severity).
  *
- * `levels` narrows the boxes to the severities given (an alarm's own).
+ * `levels` narrows the boxes to the severities given (an alarm's own). `pills` (a phone's alarms page): each a filled capsule at its
+ * own width, the picked one on the brand tint — UniFi's severity chips, as the IoTA app's app picker draws its filters.
  *
  * ```html
  * <tb-severity-boxes [selected]="filter" (selectedChange)="filter = $event"></tb-severity-boxes>
@@ -65,11 +67,21 @@ export class SeverityBoxesComponent implements OnChanges {
   @Input() mode: "one" | "many" = "one";
   /** Only shown (a table's cell): the picked ones as lit marks — none picked: all of them. */
   @Input() @HostBinding("class.svb-readonly") readonly = false;
+  /** Filled capsules at their own width (UniFi's severity chips), not the row's equal outlined boxes — every filter's on a phone. */
+  @Input() pills = false;
   @Output() selectedChange = new EventEmitter<string | null>();
   /** `mode="many"`: the severities picked after a click, mildest first. */
   @Output() pickedChange = new EventEmitter<string[]>();
 
   boxes = SEVERITY_BOXES;
+
+  private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+
+  /** Pills: asked for, or a filter on a phone (marks only — `readonly` — keep their boxes). */
+  @HostBinding("class.svb-pills")
+  get pilled(): boolean {
+    return this.pills || (!this.readonly && isPhoneLayout(this.host));
+  }
 
   ngOnChanges(): void {
     const levels = this.levels;

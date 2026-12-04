@@ -108,7 +108,9 @@ For non-standard registries or alternative installation methods, please refer to
 
 ## Examples
 
-The `examples/` directory contains ready-to-use widget examples configured for development mode. Each example includes a detailed README and a JSON config for import:
+The `examples/` directory contains ready-to-use widget examples configured for development mode. Each example includes a detailed README and a JSON config for import.
+
+Their components are no longer in the bundle: no dashboard used them, and with chart.js and PrimeNG they added about 300 KB to every dashboard's download. To try one, restore `src/app/components/examples` from commit `664a1c6` and add it back to `src/app/public-api.ts` and `ThingsboardExtensionWidgetsModule`.
 
 - **[example-table](examples/example-table)** — basic widget creation (table with key-value pairs)
 - **[example-chart](examples/example-chart)** — ECharts library integration

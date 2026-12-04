@@ -81,7 +81,7 @@ $bar-height: 32px;
   @include filter.tb-filter-heading;
 }
 
-// "Tree grouping" (treeToggle): its label at the filters' inset, the switch at the row's end.
+// "Group by Market" (treeToggle): its label at the filters' inset, the switch at the row's end.
 .tbfl-tree-toggle {
   flex: 0 0 auto;
   padding-left: filter.$filter-inset;
@@ -550,6 +550,90 @@ $tree-line-color: var(--c-border-neutral-normal);
     background: var(--c-bg-hover-control);
     color: var(--c-text-neutral-heavy);
   }
+}
+
+/* ---- A phone's "Show More" ---------------------------------------------- */
+
+// Under a long list's first rows (UniFi's filter drawer): a row of the card, its blue words at the rows' inset.
+.tbfl-more {
+  flex: 0 0 auto;
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border: none;
+  border-top: 1px solid var(--c-border-neutral-light);
+  background: transparent;
+  color: var(--c-text-brand-normal);
+  font: 400 17px Roboto, "Helvetica Neue", sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* ---- A phone's tree (`phoneTree`): its groups ---------------------------- */
+
+// A parent (a market): a row that opens and closes, as "Selected (n)" — its name and count grey, the chevron at its end turning
+// over; a rule between one group and the next.
+.tbfl-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px 0 $row-inset;
+  border: none;
+  background: transparent;
+  color: var(--c-text-neutral-light);
+  font: 500 15px Roboto, "Helvetica Neue", sans-serif;
+  text-align: left;
+  cursor: pointer;
+
+  mat-icon {
+    flex: none;
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: var(--c-icon-neutral-light);
+    transition: transform 0.15s ease;
+  }
+
+  &.open mat-icon {
+    transform: rotate(180deg);
+  }
+}
+
+.tbfl-group-rows + .tbfl-group {
+  border-top: 1px solid var(--c-border-neutral-light);
+}
+
+.tbfl-group-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Its rows fold open / closed with the shared expand timing, as a tree's children do.
+.tbfl-group-rows {
+  display: grid;
+  grid-template-rows: 0fr;
+  overflow: hidden;
+  transition: grid-template-rows motion.$expand-duration motion.$expand-easing;
+
+  &.open {
+    grid-template-rows: 1fr;
+  }
+
+  &:not(.open) {
+    contain: inline-size;
+  }
+}
+
+.tbfl-group-inner {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 /* ---- Footer ------------------------------------------------------------- */

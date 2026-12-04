@@ -14,10 +14,11 @@
 /// limitations under the License.
 ///
 
-import { Component, EventEmitter, HostBinding, Input, OnChanges, OnInit, Output, SimpleChanges } from "@angular/core";
+import { ChangeDetectorRef, Component, EventEmitter, HostBinding, Input, OnChanges, OnInit, Output, SimpleChanges, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { SharedModule } from "@shared/public-api";
 import { InfoIconComponent } from "../info-icon/info-icon.component";
+import { BottomSheetComponent } from "../bottom-sheet/bottom-sheet.component";
 
 /**
  * Reusable collapsible card: a header (optional icon + title + chevron) that
@@ -30,13 +31,17 @@ import { InfoIconComponent } from "../info-icon/info-icon.component";
  *   …body…
  * </tb-collapsible-card>
  * ```
+ *
+ * `[(pageOpen)]`: its body on a page pushed over the dashboard instead (`tb-bottom-sheet [page]`, the alarms' — a phone's: a
+ * report's insight opens its folded section's table so, UniFi's way, rather than unfolding it down the page); its back button or a
+ * swipe closes it.
  */
 @Component({
   selector: "tb-collapsible-card",
   templateUrl: "./collapsible-card.component.html",
   styleUrls: ["./collapsible-card.component.scss"],
   standalone: true,
-  imports: [CommonModule, SharedModule, InfoIconComponent],
+  imports: [CommonModule, SharedModule, InfoIconComponent, BottomSheetComponent],
 })
 export class CollapsibleCardComponent implements OnChanges, OnInit {
   /**
@@ -78,6 +83,16 @@ export class CollapsibleCardComponent implements OnChanges, OnInit {
   /** Emits the new expanded state when toggled. */
   @Output() expandedChange = new EventEmitter<boolean>();
 
+  /** Its body on a page pushed over the dashboard (its title the page's), not in the card. */
+  @Input() pageOpen = false;
+  /** The page closed (its back button, a swipe). */
+  @Output() pageOpenChange = new EventEmitter<boolean>();
+
+  /** The body is on the page (open, or sliding away) — until the card is opened in place again. */
+  bodyInPage = false;
+  /** The page shown: a frame after it's made, so it slides in. */
+  sheetOpen = false;
+
   /**
    * Whether the body may overflow the card. Kept `false` while collapsed and
    * during the open/close animation (so the body is clipped as it grows), then
@@ -95,10 +110,39 @@ export class CollapsibleCardComponent implements OnChanges, OnInit {
    */
   animated = false;
 
+  private readonly cd = inject(ChangeDetectorRef);
+
   ngOnChanges(changes: SimpleChanges): void {
     if (changes["expanded"] && !changes["expanded"].firstChange) {
       this.animated = true;
     }
+    if (changes["pageOpen"]) {
+      if (this.pageOpen) {
+        this.openPage();
+      } else {
+        this.sheetOpen = false;
+      }
+    }
+  }
+
+  private openPage(): void {
+    if (this.bodyInPage && this.sheetOpen) {
+      return;
+    }
+    this.bodyInPage = true;
+    // Made closed, then opened: it slides in.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (this.pageOpen) {
+        this.sheetOpen = true;
+        this.cd.detectChanges();
+      }
+    }));
+  }
+
+  closePage(): void {
+    this.sheetOpen = false;
+    this.pageOpen = false;
+    this.pageOpenChange.emit(false);
   }
 
   ngOnInit(): void {
@@ -110,6 +154,8 @@ export class CollapsibleCardComponent implements OnChanges, OnInit {
       return;
     }
     this.animated = true;
+    // Its body back from the page, if it was there.
+    this.bodyInPage = false;
     this.expanded = !this.expanded;
     // Re-clip immediately when collapsing; the open transition lifts the clip
     // on transitionend (see onBodyTransitionEnd).

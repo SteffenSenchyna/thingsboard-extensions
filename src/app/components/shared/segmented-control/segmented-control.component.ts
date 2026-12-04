@@ -14,7 +14,7 @@
 /// limitations under the License.
 ///
 
-import { Component, EventEmitter, HostBinding, Input, Output } from "@angular/core";
+import { AfterViewInit, Component, ElementRef, EventEmitter, HostBinding, Input, NgZone, OnChanges, OnDestroy, Output, SimpleChanges, ViewChild, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { SharedModule } from "@shared/public-api";
 import { TipDirective } from "../tip/tip.directive";
@@ -43,7 +43,13 @@ export interface SegmentOption {
   standalone: true,
   imports: [CommonModule, SharedModule, TipDirective],
 })
-export class SegmentedControlComponent {
+export class SegmentedControlComponent implements OnChanges, AfterViewInit, OnDestroy {
+  @ViewChild("group", { static: true }) private groupRef!: ElementRef<HTMLElement>;
+  @ViewChild("thumb", { static: true }) private thumbRef!: ElementRef<HTMLElement>;
+  private readonly zone = inject(NgZone);
+  private resize?: ResizeObserver;
+  private frame = 0;
+
   @Input() options: SegmentOption[] = [];
   @Input() selected = "";
   /**
@@ -58,9 +64,63 @@ export class SegmentedControlComponent {
   @Input() tooltipPosition: "above" | "below" = "above";
   /** Stretch the group to its container's width. */
   @Input() @HostBinding("class.seg-full") fullWidth = false;
+  /**
+   * A phone's page tabs atop a list (UniFi's segmented control under its header): part of the page's header — pinned at the
+   * column's top (`--tb-phone-sticky-top`) on the page's background, the list scrolling on under it. Its consumers set it on a
+   * phone only.
+   */
+  @Input() @HostBinding("class.seg-pinned") pinned = false;
   @Output() selectedChange = new EventEmitter<string>();
   /** Every option click, including on the already-selected one (e.g. to reopen something). */
   @Output() optionClick = new EventEmitter<string>();
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes["selected"] || changes["options"]) {
+      this.placeThumb();
+    }
+  }
+
+  ngAfterViewInit(): void {
+    // Laid out again (shown after being hidden, the window resized, a badge's count): the box follows, with no slide.
+    this.zone.runOutsideAngular(() => {
+      this.resize = new ResizeObserver(() => this.placeThumb(false));
+      this.resize.observe(this.groupRef.nativeElement);
+    });
+    this.placeThumb(false);
+  }
+
+  ngOnDestroy(): void {
+    this.resize?.disconnect();
+    cancelAnimationFrame(this.frame);
+  }
+
+  /**
+   * The box over the selected option, a frame on (the options laid out for the new pick — a view switcher's widens): sliding there
+   * (`slide`), or put there at once (first shown, laid out again). Nothing selected, or the group not laid out (hidden): no box.
+   */
+  private placeThumb(slide = true): void {
+    cancelAnimationFrame(this.frame);
+    this.frame = requestAnimationFrame(() => {
+      const group = this.groupRef?.nativeElement;
+      const thumb = this.thumbRef?.nativeElement;
+      if (!group || !thumb) {
+        return;
+      }
+      const index = this.options.findIndex((o) => o.id === this.selected);
+      const button = index >= 0 ? group.querySelectorAll<HTMLElement>(".seg-btn")[index] : undefined;
+      if (!button || !button.offsetWidth) {
+        group.classList.remove("seg-slides");
+        return;
+      }
+      // Sliding only once it's been placed: its first place is where it starts.
+      const placed = group.classList.contains("seg-slides");
+      thumb.classList.toggle("seg-thumb-still", !slide || !placed);
+      thumb.style.width = `${button.offsetWidth}px`;
+      thumb.style.height = `${button.offsetHeight}px`;
+      thumb.style.transform = `translate(${button.offsetLeft}px, ${button.offsetTop}px)`;
+      group.classList.add("seg-slides");
+    });
+  }
 
   /** View-switcher with two options: both labelled, equal halves, no tooltips. */
   get splitLabels(): boolean {

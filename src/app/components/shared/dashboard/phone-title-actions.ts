@@ -23,11 +23,30 @@ import { Observable, Subject } from "rxjs";
  */
 export interface PhoneTitleAction {
   id: string;
+  /** A Material Symbols name. The IoTA app draws its title bar itself, from its own set (`tbRailIcon` in thingsboard-mobile):
+   *  a name it lacks shows as its grid, so a new one goes there too. */
   icon: string;
   label: string;
   /** Its owner's element: the title bar whose dashboard root holds it shows the button. */
   el: Element;
   run: () => void;
+  /** On or off (its glyph the accent, or grey — the filters' while none are picked); left out, it's always the accent. */
+  active?: boolean;
+  /**
+   * A search (a list's: the alarms'): in the IoTA app a tap opens a search field over the title bar, each change of its text run
+   * here ("" — cleared, the field closed); a search and a filter's button share one capsule there.
+   */
+  search?: (text: string) => void;
+  /** A search's text now. */
+  query?: string;
+  /** Its glyph drawn as an outline (the calendar's: filled, its frame and date grid run together), not filled as the others. */
+  outline?: boolean;
+  /** Its place among the title bar's buttons, lowest first (the calendar's before the filters'); left out, 0. Ties keep the order
+   *  they came in. */
+  order?: number;
+  /** A tap opens a card up from the screen's foot (the calendar's Time Range card), not a page: the IoTA app doesn't start its
+   *  tab bar under a page for it (as it does for the filters', whose page slides in over the bar). */
+  card?: boolean;
 }
 
 const actions = new Set<PhoneTitleAction>();
@@ -47,8 +66,13 @@ export const PHONE_TITLE_ACTIONS = {
       }
     };
   },
-  /** The buttons put there by pieces inside `root` (a dashboard root's title bar), in the order they came. */
+  /** A button's state changed (its {@link PhoneTitleAction.active}): the title bar redraws it. */
+  update(): void {
+    changed.next();
+  },
+  /** The buttons put there by pieces inside `root` (a dashboard root's title bar), by {@link PhoneTitleAction.order}, then in the
+   *  order they came. */
   within(root: Element | null): PhoneTitleAction[] {
-    return root ? [...actions].filter((a) => root.contains(a.el)) : [];
+    return root ? [...actions].filter((a) => root.contains(a.el)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) : [];
   },
 };

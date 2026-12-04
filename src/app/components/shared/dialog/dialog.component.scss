@@ -16,6 +16,7 @@
 
 @use "../styles/card";
 @use "../styles/icon-button";
+@use "../styles/rail";
 
 :host {
   display: contents;
@@ -187,16 +188,19 @@
   }
 }
 
-// A phone (the dashboard root's `tb-phone`): the screen but its edge — an info dialog (`fit`) still as tall as its content.
+// A phone (the dashboard root's `tb-phone`): the screen but its edge, clear of the status bar and of what's over the page's foot
+// (the IoTA app's tab bar, the home indicator) — an info dialog (`fit`) still as tall as its content.
 :host-context(.tb-phone) {
   .tbd-dialog {
+    top: calc(#{rail.$phone-safe-top} + 8px);
     width: calc(100% - 16px);
-    height: calc(100% - 16px);
+    height: calc(100% - #{rail.$phone-safe-top} - #{rail.$phone-safe-bottom} - 16px);
+    transform: translateX(-50%);
+    animation-name: tbd-in-top;
 
     &.tbd-fit {
-      top: 8px;
       height: auto;
-      max-height: calc(100% - 16px);
+      max-height: calc(100% - #{rail.$phone-safe-top} - #{rail.$phone-safe-bottom} - 16px);
     }
   }
 

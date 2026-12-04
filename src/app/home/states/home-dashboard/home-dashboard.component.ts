@@ -78,6 +78,8 @@ import { AlarmNotificationPanelComponent } from "../../../components/shared/alar
 import { injectCss } from "../../../components/shared/cdn-loader";
 import { DashboardHost, NestedDashboard } from "../../../components/shared/dashboard/nested-dashboard";
 import { HOME_APP_APPLICATIONS, HomeAppId } from "../../../components/shared/dashboard/home-apps";
+import { AppCardApp, AppStats } from "../../../components/shared/app-card/app-card.models";
+import { AppGridComponent } from "../../../components/shared/app-grid/app-grid.component";
 import { GatewayDashboardComponent } from "../../../gateway-management/states/gateway-dashboard/gateway-dashboard.component";
 import { MarineDashboardComponent } from "../../../marine-monitoring/states/marine-dashboard/marine-dashboard.component";
 import { FuelManagementDashboardComponent } from "../../../fuel-management/states/fuel-management-dashboard/fuel-management-dashboard.component";
@@ -306,6 +308,7 @@ interface EntityQueryPage {
     DashboardLoadingComponent,
     NavRailComponent,
     DashboardRootDirective,
+    AppGridComponent,
     SummaryCardsComponent,
     StatGridComponent,
     HourHeatmapComponent,
@@ -340,15 +343,26 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
   @Input() ctx!: WidgetContext;
 
   /**
-   * The rail ({@link buildRail}): Home, the alarms (their count; the panel),
-   * Entities and Gateways, a divider, the user's apps — an app's pages the
-   * menu beside it — and, a tenant administrator's, a divider and the Settings
+   * The rail ({@link buildRail}): Home, the alarms (their count; the panel —
+   * an open app's own, {@link railAlarmBadge}), Entities and Gateways, a
+   * divider, the user's apps — an app's pages the menu beside it — and, a tenant administrator's, a divider and the Settings
    * page's sections (a group's pages its menu).
    */
   railItems: NavRailItem[] = [{ id: "home", icon: "home", label: "Home" }];
   /** The rail's apps (Gateways, then — after a divider — the others), as the user may open them ({@link applyRailApps}). */
   private railApps: NavRailItem[] = [];
-  /** The alarms' count the rail shows (it's built again when it changes). */
+  /** Each app's tally ({@link buildRailStats}): on a phone, the app picker's cards, and Home's own page — their grid ({@link gridApps}). */
+  railStats: Record<string, AppStats> | null = null;
+  /** A phone's Home: the apps with a tally, as their cards. */
+  gridApps: AppCardApp[] = [];
+  /** The dashboard's root: a phone's layout (Home's own page the apps' grid). */
+  @ViewChild(DashboardRootDirective, { static: true }) private root?: DashboardRootDirective;
+
+  /** Laid out for a phone: Home's own page is the apps' grid. */
+  get phone(): boolean {
+    return !!this.root?.phone;
+  }
+  /** The alarms' count the rail shows ({@link railAlarmBadge}; it's built again when it changes). */
   private railAlarmCount = -1;
   /** The New feedback's count the rail shows on Settings › Feedback (a tenant administrator's; built again when it changes). */
   private railFeedbackCount = 0;
@@ -482,6 +496,8 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
     this.hosts = Object.fromEntries(NESTED_APPS.map((a) => [a.id, this.hostFor(a.id)])) as Record<NestedAppId, DashboardHost>;
     this.createStores();
     // The rail: Home, Entities (tenant administrators: Devices, Assets and their profiles in its menu), Gateways, a divider, the apps — the user's.
+    // A phone or not: Home's own page is the apps' grid, or the summary.
+    this.root?.changes.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.cd.detectChanges());
     this.applyRailApps();
     this.loadSiteApps();
     this.loadManagedApps();
@@ -552,6 +568,7 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
           if (this.destroyed) {
             return;
           }
+          this.syncRailAlarms(); // the alarms button: the app's count
           // Opened from its menu: on the page picked.
           if (dashboard && this.pendingPage && this.page === appId) {
             const page = this.pendingPage;
@@ -559,6 +576,14 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
             dashboard.selectRailPage(page);
           }
           this.cd.detectChanges();
+        });
+      },
+      // The open app's alarms changed: its count on the alarms button (on the next turn — it may be inside its change detection).
+      alarmsChanged: () => {
+        Promise.resolve().then(() => {
+          if (!this.destroyed && this.page === appId && this.syncRailAlarms()) {
+            this.cd.detectChanges();
+          }
         });
       },
     };
@@ -586,7 +611,14 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
       this.toasts,
       changed
     );
-    this.apps = new ApplicationStore(this.ctx, this.destroyRef, { assetType: s.applicationAssetType, siteRelation: s.applicationSiteRelation }, this.toasts, changed);
+    this.apps = new ApplicationStore(
+      this.ctx,
+      this.destroyRef,
+      // Its gateways too (its members): an app's card counts them.
+      { assetType: s.applicationAssetType, siteRelation: s.applicationSiteRelation, memberRelation: s.applicationGatewayRelation },
+      this.toasts,
+      changed
+    );
     this.apps.org = this.org;
     this.access = new AccessStore(this.ctx, this.destroyRef, { ownerTitle: s.ownerTitle }, this.toasts, changed, this.org, this.apps);
     this.feedback = new FeedbackStore(this.ctx, this.destroyRef, this.toasts, () => {
@@ -711,16 +743,35 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
 
   /** The rail's items, again (the apps the user may open known, or the alarms' count changed): see {@link railItems}. */
   private buildRail(): void {
-    this.railAlarmCount = this.alarms.length;
+    this.railAlarmCount = this.railAlarmBadge;
     this.railFeedbackCount = this.feedback?.unread ?? 0;
     this.railItems = [
       { id: "home", icon: "home", label: "Home" },
       // On a phone, a button of its own in the page's title bar (`phoneTitleButton`).
-      { id: ALARMS_ID, icon: "notifications", label: "Alarms", badge: this.alarms.length, phoneTitleButton: true },
+      { id: ALARMS_ID, icon: "notifications", label: "Alarms", badge: this.railAlarmCount, phoneTitleButton: true },
       ...(this.isTenantAdmin ? [ENTITIES_ITEM] : []),
       ...this.railApps,
       ...(this.isTenantAdmin ? this.settingsRailItems.map((i) => (i.id === FEEDBACK_SECTION.id ? { ...i, badge: this.railFeedbackCount } : i)) : []),
     ];
+    this.setRailStats(); // the apps shown may have changed
+  }
+
+  /**
+   * The alarms button's count: an open app's (none until it hands itself
+   * over), else all the alarms — in the IoTA app, the Alarms tab has those,
+   * so there the button shows only inside an app.
+   */
+  private get railAlarmBadge(): number {
+    return this.appPage ? (this.nested?.nestedAlarmCount ?? 0) : this.alarms.length;
+  }
+
+  /** Builds the rail again when its alarms count is stale (true when it did). */
+  private syncRailAlarms(): boolean {
+    if (this.railAlarmBadge === this.railAlarmCount) {
+      return false;
+    }
+    this.buildRail();
+    return true;
   }
 
   /**
@@ -804,7 +855,11 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
   /** A rail page — a new entry in the URL; an app's page from its menu: the app on it (opened first if it isn't). */
   selectPage(id: string): void {
     if (id === ALARMS_ID) {
-      this.alarmPanelOpen = !this.alarmPanelOpen; // a second click closes it
+      if (this.appPage) {
+        this.nested?.toggleAlarms(); // the open app's alarms page
+      } else {
+        this.alarmPanelOpen = !this.alarmPanelOpen; // a second click closes it
+      }
       return;
     }
     const section = this.settingsSectionOf(id);
@@ -872,10 +927,17 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
     if (page !== this.page) {
       this.nested = null; // the open app goes (a new one hands itself over once created)
     }
+    const fromApp = this.appPage;
     // Settings and the Entities pages: tenant administrators' alone — but Settings › Account, everyone's; an app, its users' (the rail's).
     const notTheirs = NESTED_APPS.some((a) => a.id === page) && !this.allowedApps?.has(page as NestedAppId);
     const adminOnly = (page === "settings" && this.settingsSection !== ACCOUNT_SECTION.id) || isEntityPage(page);
     this.page = (adminOnly && !this.isTenantAdmin) || notTheirs ? "home" : page;
+    if (this.appPage && !fromApp) {
+      this.alarmPanelOpen = false; // an app's alarms button is its own
+    }
+    if (this.railAlarmCount >= 0) {
+      this.syncRailAlarms(); // the rail is up: its alarms count, the page's
+    }
     this.requestAlarmsPerDay();
     if (this.page === "settings" && !this.settingsLoaded) {
       this.settingsLoaded = true;
@@ -982,6 +1044,66 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
     return [...this.devices.values()].filter((d) => profiles.has(d.profile));
   }
 
+  /** The apps' tallies, again ({@link buildRailStats}), and a phone's grid of their cards. */
+  private setRailStats(): void {
+    const stats = this.buildRailStats();
+    this.railStats = stats;
+    this.gridApps = this.railApps
+      .filter((a) => !!stats[a.id])
+      .map((a) => ({ id: a.id, icon: a.icon, label: a.label, logo: a.logo, stats: stats[a.id] }));
+  }
+
+  /** An app's card on a phone's Home: the app, on its first page. */
+  openApp(id: string): void {
+    const app = this.railApps.find((a) => a.id === id);
+    if (app) {
+      this.selectPage(app.children?.[0]?.id ?? app.id);
+    }
+  }
+
+  /**
+   * Each app's tally, for its card on a phone's Home and in its app picker — what the user can see of it: the sites it runs at
+   * (its Application's, of those they can read), its gateways (those its Application is applied to, as the Gateways page's
+   * Applications) and other devices (its device profiles'), how many of them are online, and their active alarms. A count not
+   * yet known is `null`. Only the apps with an Application have one: Gateways is no card (it's in Home's menu, with
+   * Entities).
+   */
+  private buildRailStats(): Record<string, AppStats> {
+    const known = !this.devicesLoading && this.apps.loaded;
+    const readable = new Set(this.org.sites.rows.map((r) => r.id));
+    const sitesKnown = this.apps.loaded && !this.org.sites.loading;
+    const tally = (fleet: DeviceInfo[], sites: number | null): AppStats => ({
+      sites,
+      gateways: known ? fleet.filter((d) => d.gateway).length : null,
+      devices: known ? fleet.filter((d) => !d.gateway).length : null,
+      online: known ? fleet.filter((d) => d.active).length : null,
+      // Their active alarms, each once (an alarm propagated to another device is its originator's).
+      alarms: known && !this.alarmsLoading ? fleet.reduce((n, d) => n + (this.alarmCounts.get(d.id) ?? 0), 0) : null,
+    });
+    const stats: Record<string, AppStats> = {};
+    for (const item of this.railApps) {
+      const name = NESTED_APP_APPLICATION[item.id as NestedAppId];
+      if (!name) {
+        continue; // Gateways: no app of the app's grid
+      }
+      const app = this.apps.applications.find((a) => a.name.toLowerCase() === name.toLowerCase());
+      const sites = sitesKnown ? (app ? (this.apps.sites.get(app.id) ?? []).filter((id) => readable.has(id)).length : 0) : null;
+      // Its devices, and the gateways it's applied to (once each: a gateway's profile may be one of its own).
+      const fleet = new Map<string, DeviceInfo>();
+      if (app) {
+        this.appDevices(app).forEach((d) => fleet.set(d.id, d));
+        (this.apps.members.get(app.id) ?? []).forEach((id) => {
+          const gateway = this.devices.get(id);
+          if (gateway?.gateway) {
+            fleet.set(id, gateway);
+          }
+        });
+      }
+      stats[item.id] = tally([...fleet.values()], sites);
+    }
+    return stats;
+  }
+
   /** The summary cards and the charts, from the apps, the devices, the alarms and the stored counts (when any of them changed). */
   private rebuild(): void {
     const inputs = [
@@ -1000,6 +1122,7 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
       return;
     }
     this.seenRows = inputs;
+    this.setRailStats();
     this.homeScope = this.scopeOf();
     this.summaryCards = this.buildSummaryCards();
     this.buildRankCards();
@@ -1643,9 +1766,7 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
     this.alarms = alarms;
     this.alarmCounts = countAlarmsByOriginator(this.alarms);
     this.alarmsLoading = false;
-    if (this.alarms.length !== this.railAlarmCount) {
-      this.buildRail(); // the rail's Alarms count
-    }
+    this.syncRailAlarms(); // the rail's Alarms count
     this.rebuild();
     this.cd.detectChanges();
   }

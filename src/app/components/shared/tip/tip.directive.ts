@@ -17,6 +17,58 @@
 import { Component, ComponentRef, Directive, ElementRef, HostBinding, Input, NgZone, OnDestroy, ViewContainerRef } from "@angular/core";
 import { DomSanitizer, SafeHtml } from "@angular/platform-browser";
 import { ChartTooltipRow, chartTooltipHtml } from "../chart-tooltip";
+import { isPhoneLayout, moveToDashboardRoot } from "../dashboard/dashboard-root.directive";
+import { InfoSheetComponent } from "../info-sheet/info-sheet.component";
+import { textOf } from "../option-page/option-page.component";
+
+/** The icons that mark an info note (an element that's one of them alone is an info icon). */
+const INFO_ICONS = new Set(["info", "info_outline", "help", "help_outline"]);
+
+/** The info sheet up now (one at a time). */
+let infoSheet: ComponentRef<InfoSheetComponent> | null = null;
+
+/**
+ * A phone's info note: UniFi's card from the screen's foot ({@link InfoSheetComponent}), titled with the setting it's about — the
+ * text beside the icon (its row's label, a checkbox's), else "Info". Put in the dashboard's root, so it takes the theme and no panel
+ * cuts it; another note takes its place.
+ */
+export function openInfoSheet(views: ViewContainerRef, anchor: HTMLElement, text: string): void {
+  infoSheet?.destroy();
+  const ref = views.createComponent(InfoSheetComponent);
+  infoSheet = ref;
+  const sheet = ref.location.nativeElement as HTMLElement;
+  anchor.after(sheet);
+  moveToDashboardRoot(sheet);
+  ref.instance.heading = infoHeading(anchor) || "Info";
+  ref.instance.text = text;
+  ref.instance.gone = () => {
+    ref.destroy();
+    if (infoSheet === ref) {
+      infoSheet = null;
+    }
+  };
+  ref.changeDetectorRef.detectChanges();
+  ref.instance.show();
+}
+
+/** What an info icon is about: the first text around it, a few boxes up at most (its label, a checkbox's) — a short one, else "". */
+function infoHeading(icon: HTMLElement): string {
+  let el = icon.parentElement;
+  for (let up = 0; el && up < 4; up++, el = el.parentElement) {
+    const text = textOf(el, icon);
+    if (text) {
+      return text.length <= 60 ? text : "";
+    }
+  }
+  return "";
+}
+
+/** The element is an info icon: an info glyph and nothing else in it. */
+function isInfoIcon(el: HTMLElement): boolean {
+  const icon = el.matches("mat-icon") ? el : el.querySelector("mat-icon");
+  const name = icon?.textContent?.trim() ?? "";
+  return INFO_ICONS.has(name) && (el.textContent ?? "").trim() === name;
+}
 
 /** The gap between the bubble's caret and what it names. */
 const GAP = 10;
@@ -191,7 +243,16 @@ export class TipDirective implements OnDestroy {
       this.close();
     }
   };
-  private readonly click = () => {
+  private readonly click = (event: MouseEvent) => {
+    // A phone's info icon: its note on the info sheet — the click is its alone (a label's field isn't focused, a card's header
+    // doesn't fold).
+    if (this.phoneInfo) {
+      event.preventDefault();
+      event.stopPropagation();
+      const host = this.el.nativeElement;
+      this.zone.run(() => openInfoSheet(this.views, host, (this.text as string).trim()));
+      return;
+    }
     // A tap's own click: the bubble it opened stays (a touch elsewhere, or a moment, takes it down).
     if (!this.tapped) {
       this.close();
@@ -200,7 +261,9 @@ export class TipDirective implements OnDestroy {
   private readonly press = (event: PointerEvent) => {
     this.pressed = true;
     if (event.pointerType === "touch") {
-      this.touch();
+      if (!this.phoneInfo) {
+        this.touch(event.target);
+      }
       return;
     }
     this.close();
@@ -275,12 +338,14 @@ export class TipDirective implements OnDestroy {
    * — again, or a touch elsewhere, or a few seconds, takes it down. A tap on a control (a button, a link, a field, a table's
    * row) is the control's alone: no bubble (it would be left over what the tap opened).
    */
-  private touch(): void {
+  private touch(target: EventTarget | null): void {
     const host = this.el.nativeElement;
     const wasUp = this.tapped;
     this.endTouch();
     this.close();
-    if (wasUp || host.closest(TOUCH_CONTROLS)) {
+    // A control's own tap: the element is one, sits in one, or the touch landed on one inside it (a round toggle's button).
+    const inner = target instanceof Element ? target.closest(TOUCH_CONTROLS) : null;
+    if (wasUp || host.closest(TOUCH_CONTROLS) || (inner && host.contains(inner))) {
       return;
     }
     this.open();
@@ -301,7 +366,16 @@ export class TipDirective implements OnDestroy {
     document.removeEventListener("pointerdown", this.touchAway, true);
   }
 
+  /** A phone's info icon: a tap opens the info sheet, no bubble. */
+  private get phoneInfo(): boolean {
+    const host = this.el.nativeElement;
+    return typeof this.text === "string" && !!this.text.trim() && isPhoneLayout(host) && isInfoIcon(host);
+  }
+
   private open(): void {
+    if (this.phoneInfo) {
+      return;
+    }
     const content = this.text;
     const rich = content && typeof content === "object" && (content.title || content.rows?.length) ? content : null;
     const text = typeof content === "string" ? content.trim() : "";

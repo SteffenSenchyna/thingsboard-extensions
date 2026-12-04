@@ -32,9 +32,7 @@ import {
 import { CommonModule } from "@angular/common";
 import { SharedModule } from "@shared/public-api";
 import * as echarts from "echarts/core";
-import { LineChart } from "echarts/charts";
-import { GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } from "echarts/components";
-import { SVGRenderer } from "echarts/renderers";
+import { GridComponent, LegendComponent, LineChart, MarkLineComponent, SVGRenderer, TooltipComponent } from "../echarts-parts";
 import { formatClockTime, formatDateTime, formatShortDate } from "../time-format";
 import { chartTooltipHtml, chartTooltipStyle, hexToRgba, hideChartTooltipOnLeave } from "../chart-tooltip";
 import { TrendPoint } from "../trend-chart/trend-chart.component";

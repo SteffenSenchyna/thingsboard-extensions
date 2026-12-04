@@ -33,8 +33,11 @@ import {
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { SharedModule } from "@shared/public-api";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { IconBadgeComponent } from "../icon-badge/icon-badge.component";
 import { markSheetOpen } from "../dashboard/dashboard-root.directive";
+import { DASHBOARD_PAGE_MOVES } from "../dashboard/page-moves";
+import { MOBILE_PAGES, inMobileShell } from "../dashboard/mobile-app";
 
 /** A drag down (from the right: rightwards) past this share of the sheet's height (width) closes it… */
 const CLOSE_SHARE = 0.25;
@@ -55,6 +58,16 @@ const SWIPE_START_PX = 8;
  * screen): the window's height, its width but a sliver at the left, its left corners rounded, a grab handle on its left edge;
  * swiped right — anywhere on it, a move more across than up or down (that's its list's scroll) — it closes.
  *
+ * `[page]="true"` (with `from="right"`): a page pushed over the dashboard, as UniFi's System Logs is (the alarms'): the whole screen,
+ * no corners, its own title bar — glass, its content scrolling up under it — a round back button (which closes it) and its title
+ * in the middle. It slides in and swipes away as the panel does. In the IoTA app ({@link MOBILE_PAGES}) the app's tab bar goes
+ * under its edge as it slides in: it starts sliding two frames after it tells the app, so the bar leads it.
+ *
+ * `[headless]` (with `from="right"`): a drawer, UniFi's filter drawer — the screen's whole height, its content clear of the status
+ * bar; in the IoTA app the app's tab bar fades out of its way.
+ *
+ * Its dashboard moving to another page (the rail's lit entry) closes it, as it does a side panel.
+ *
  * ```html
  * <tb-bottom-sheet [open]="open" icon="notifications" title="Alarms" (closed)="open = false">…</tb-bottom-sheet>
  * ```
@@ -63,10 +76,15 @@ const SWIPE_START_PX = 8;
   selector: "tb-bottom-sheet",
   standalone: true,
   imports: [CommonModule, SharedModule, IconBadgeComponent],
-  template: `<div class="bs-scrim" aria-hidden="true" [class.bs-shown]="open" (click)="closed.emit()"></div>
-    <div #sheet class="bs-sheet" role="dialog" [attr.aria-label]="title" [attr.inert]="open ? null : ''" [class.bs-shown]="open"
+  template: `<div class="bs-scrim" aria-hidden="true" [class.bs-shown]="shown" (click)="closed.emit()"></div>
+    <div #sheet class="bs-sheet" role="dialog" [attr.aria-label]="title" [attr.inert]="open ? null : ''" [class.bs-shown]="shown"
          [class.bs-dragging]="dragging" [style.transform]="dragBy > 0 ? (fromRight ? 'translateX(' : 'translateY(') + dragBy + 'px)' : null">
       <!-- The grip: the handle and the header — dragged down, the sheet follows (and closes past a quarter of its height). -->
+      <!-- A pushed page's title bar: the back button, its title in the middle. -->
+      <header *ngIf="pushed" class="bs-pagebar">
+        <button type="button" class="bs-back" aria-label="Back" (click)="closed.emit()"><mat-icon>arrow_back_ios_new</mat-icon></button>
+        <h2 class="bs-pagebar-title">{{ title }}</h2>
+      </header>
       <div #grip class="bs-grip">
         <span class="bs-handle"></span>
         <div class="bs-head">
@@ -94,6 +112,18 @@ export class BottomSheetComponent implements AfterViewInit, OnChanges, OnDestroy
   @Input() subtitle = "";
   /** Where it comes from: the bottom (a sheet), or the screen's right edge (a panel — the alarms'). */
   @Input() from: "bottom" | "right" = "bottom";
+  /** From the right: a page pushed over the dashboard, its own title bar a back button and its title (the alarms'). */
+  @Input() page = false;
+  /**
+   * No header (from the right): a drawer, as UniFi's filter drawer — closed with a tap on the sliver of the page left showing, a
+   * swipe right or Escape (the filters' sheet).
+   */
+  @HostBinding("class.bs-headless") @Input() headless = false;
+  /**
+   * A tab's page (with `[page]`, in the IoTA app): shown in place of the dashboard's page, at once — the app's title bar and tab
+   * bar stay (its Alarms tab lit), no back, no swipe; another tab, or the app's back, closes it.
+   */
+  @HostBinding("class.bs-tab") @Input() tab = false;
   /** Dismissed: a tap off it, its close button, Escape or a drag down (from the right: rightwards). */
   @Output() closed = new EventEmitter<void>();
 
@@ -105,6 +135,25 @@ export class BottomSheetComponent implements AfterViewInit, OnChanges, OnDestroy
   get fromRight(): boolean {
     return this.from === "right";
   }
+
+  /** A page pushed over the dashboard: the whole screen, its own title bar (a back button, its title). */
+  @HostBinding("class.bs-page")
+  get pushed(): boolean {
+    return this.page && this.fromRight;
+  }
+
+  /** A drawer (headless, from the right): the screen's whole height, over the title bar (and the IoTA app's tab bar). */
+  @HostBinding("class.bs-drawer")
+  get drawer(): boolean {
+    return this.headless && this.fromRight;
+  }
+
+  /**
+   * Shown (slid in): with `open` — but a page pushed in the IoTA app slides in two frames after it's opened, once the app has been
+   * told (its tab bar starts going under the page's edge first, so the edge never overtakes it).
+   */
+  shown = false;
+  private showFrame = 0;
 
   @ViewChild("sheet", { static: true }) private sheet!: ElementRef<HTMLElement>;
   @ViewChild("grip", { static: true }) private grip!: ElementRef<HTMLElement>;
@@ -128,13 +177,66 @@ export class BottomSheetComponent implements AfterViewInit, OnChanges, OnDestroy
   private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
   /** The dashboard roots marked while it's open (`tb-sheet-open`): the navbar steps aside. */
   private sheetRoots: Element[] | null = null;
+  /** Pushed as a page in the app while it's open: what takes it away again. */
+  private unpush: (() => void) | null = null;
+
+  constructor() {
+    // Its dashboard moved to another page (the rail's lit entry changed, a tab of the app's): an open sheet closes.
+    DASHBOARD_PAGE_MOVES.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((root) => {
+      if (this.open && root.contains(this.host)) {
+        this.closed.emit();
+      }
+    });
+  }
 
   ngOnChanges(): void {
     this.syncSheetMark();
+    this.syncPushed();
+    this.syncShown();
   }
 
   ngOnDestroy(): void {
+    cancelAnimationFrame(this.showFrame);
     this.syncSheetMark(true);
+    this.syncPushed(true);
+  }
+
+  /** Slid in as it opens (a page in the IoTA app: two frames on), out at once as it closes. */
+  private syncShown(): void {
+    cancelAnimationFrame(this.showFrame);
+    if (!this.open || !this.pushed || this.tab || !inMobileShell() || this.shown) {
+      this.shown = this.open;
+      return;
+    }
+    this.zone.runOutsideAngular(() => {
+      this.showFrame = requestAnimationFrame(() => {
+        this.showFrame = requestAnimationFrame(() =>
+          this.zone.run(() => {
+            this.shown = this.open;
+            this.cd.detectChanges();
+          }),
+        );
+      });
+    });
+  }
+
+  /**
+   * Open as a page or a drawer: the IoTA app told (its tab bar steps out of the way; its back closes it); closed or gone, it
+   * comes back.
+   */
+  private syncPushed(gone = false): void {
+    const up = this.open && (this.pushed || this.drawer) && !gone;
+    if (up && !this.unpush) {
+      this.unpush = MOBILE_PAGES.push({
+        kind: this.tab ? "tab" : this.pushed ? "page" : "drawer",
+        title: this.title,
+        el: this.host,
+        close: () => this.zone.run(() => this.closed.emit()),
+      });
+    } else if (!up && this.unpush) {
+      this.unpush();
+      this.unpush = null;
+    }
   }
 
   private syncSheetMark(gone = false): void {
@@ -149,7 +251,7 @@ export class BottomSheetComponent implements AfterViewInit, OnChanges, OnDestroy
 
   @HostListener("document:keydown.escape")
   onEscape(): void {
-    if (this.open) {
+    if (this.open && !this.tab) {
       this.closed.emit();
     }
   }
@@ -171,7 +273,7 @@ export class BottomSheetComponent implements AfterViewInit, OnChanges, OnDestroy
     };
     const start = (fromBody: boolean) => (e: TouchEvent) => {
       // From the bottom, the content's drag starts at its top only; from the right, any (a move across tells it apart).
-      if (!this.open || e.touches.length !== 1 || (fromBody && !this.fromRight && scrolled(e.target))) {
+      if (!this.open || this.tab || e.touches.length !== 1 || (fromBody && !this.fromRight && scrolled(e.target))) {
         return;
       }
       const { clientX: x, clientY: y } = e.touches[0];

@@ -28,6 +28,19 @@
   }
 }
 
+// The slider's track: the range input (and, on a phone, its knob).
+.ss-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ss-knob {
+  display: none;
+}
+
 // Native range slider — filled brand-blue up to the thumb, neutral track after.
 .ss-slider {
   flex: 1 1 auto;
@@ -72,6 +85,92 @@
 
   &::-moz-range-track {
     background: transparent;
+  }
+}
+
+// A phone: UniFi's slider — a thicker track filled to the knob's middle, a white capsule knob of the track's own (the range's
+// thumb is left out: the track takes the finger — see the component), swelling while pressed. Up and down stay the page's.
+$knob-width: 38px;
+$knob-height: 24px;
+// Springs (a damped overshoot, sampled): the press's swell (~25% over), and the drag's stretch (~20% over, quicker).
+$spring-press: "linear(0, 0.051, 0.184, 0.365, 0.566, 0.761, 0.933, 1.071, 1.169, 1.227, 1.249, 1.241, 1.211, 1.168, 1.118, 1.069, 1.025, 0.988, 0.962, 0.945, 0.938, 0.939, 0.945, 0.956, 0.968, 0.98, 0.992, 1.001, 1.008, 1.013, 1.015, 1.015, 1.014, 1.012, 1.009, 1.005, 1.003)";
+$spring-stretch: "linear(0, 0.062, 0.215, 0.417, 0.63, 0.825, 0.986, 1.103, 1.174, 1.205, 1.203, 1.178, 1.14, 1.096, 1.053, 1.016, 0.988, 0.969, 0.959, 0.957, 0.96, 0.967, 0.976, 0.985, 0.994, 1, 1.005, 1.008, 1.009, 1.009, 1.007)";
+
+:host-context(.tb-phone) {
+  .ss-track {
+    height: 32px;
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
+    // A held finger is the knob's: no text selection, so iOS shows no magnifier loupe and no callout.
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .ss-slider {
+    width: 100%;
+    height: 6px;
+    pointer-events: none;
+    background: linear-gradient(
+      to right,
+      var(--c-bg-brand-normal) 0,
+      var(--c-bg-brand-normal) calc(#{$knob-width * 0.5} + (100% - #{$knob-width}) * var(--ss-frac, 0)),
+      var(--ss-track) calc(#{$knob-width * 0.5} + (100% - #{$knob-width}) * var(--ss-frac, 0)),
+      var(--ss-track) 100%
+    );
+
+    &::-webkit-slider-thumb {
+      width: $knob-width;
+      height: $knob-height;
+      border: 0;
+      opacity: 0;
+    }
+
+    &::-moz-range-thumb {
+      width: $knob-width;
+      height: $knob-height;
+      border: 0;
+      opacity: 0;
+    }
+  }
+
+  .ss-knob {
+    display: block;
+    position: absolute;
+    top: 50%;
+    left: calc((100% - #{$knob-width}) * var(--ss-frac, 0));
+    width: $knob-width;
+    height: $knob-height;
+    box-sizing: border-box;
+    border-radius: 999px;
+    // iOS's knob: a white pill with volume — lit from above (a soft top-to-foot shade, a bright upper rim, a faint lower one),
+    // lifted off the track by a close contact shadow and a wider, softer one.
+    background: linear-gradient(to bottom, #fff 0%, #fff 45%, #f1f2f4 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      inset 0 -1px 1px rgba(0, 0, 0, 0.06),
+      0 0 0 0.5px rgba(0, 0, 0, 0.08),
+      0 1px 2px rgba(0, 0, 0, 0.18),
+      0 3px 8px rgba(0, 0, 0, 0.2);
+    translate: 0 -50%;
+    // The jelly: the press's swell on `scale`, the drag's stretch on `transform` (--ss-sx / --ss-sy, set as the finger moves) —
+    // each on a spring, overshooting and settling as UniFi's (iOS's) glass knob does.
+    transform: scale(var(--ss-sx, 1), var(--ss-sy, 1));
+    pointer-events: none;
+    transition:
+      scale 0.7s #{$spring-press},
+      transform 0.5s #{$spring-stretch},
+      background-color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  // Pressed: the same white knob, swollen (the spring on `scale`) — no glass.
+  .ss-pressed .ss-knob {
+    scale: 1.45 1.35;
+  }
+
+  .ss-disabled .ss-knob {
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1);
   }
 }
 

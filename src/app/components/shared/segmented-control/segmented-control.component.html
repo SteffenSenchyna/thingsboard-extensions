@@ -1,4 +1,6 @@
-<div class="seg-group" role="group" [class.seg-active-label]="showActiveLabel" [class.seg-split]="splitLabels">
+<div #group class="seg-group" role="group" [class.seg-active-label]="showActiveLabel" [class.seg-split]="splitLabels">
+  <!-- The selected option's box (UniFi's): one box under the options that slides to the one picked. -->
+  <span #thumb class="seg-thumb" aria-hidden="true"></span>
   <!-- Each option's tooltip: the dashboards' bubble (tbTip — drawn over the page, never cut off by a panel or a card). -->
   <button *ngFor="let opt of options; trackBy: trackById" (click)="select(opt.id)" [class.active]="selected === opt.id"
           [class.seg-icon-btn]="opt.icon" [attr.aria-pressed]="selected === opt.id" [attr.aria-label]="opt.label"

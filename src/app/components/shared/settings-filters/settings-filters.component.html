@@ -8,7 +8,7 @@
                  (textChange)="filterChange.emit({ searchText: $event })" (searchChange)="filterChange.emit({ search: $event })"></tb-search-box>
   <ng-content></ng-content>
   <div class="sf-links">
-    <button type="button" class="sf-link" [disabled]="!canClear" (click)="clear.emit()">Clear filters</button>
+    <button type="button" class="sf-link tb-clear-filters" [disabled]="!canClear" (click)="clear.emit()">Clear filters</button>
     <button type="button" class="sf-link" (click)="pickerOpenChange.emit(!pickerOpen)">Customize columns</button>
   </div>
 </div>

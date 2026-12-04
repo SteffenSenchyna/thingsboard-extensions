@@ -18,7 +18,8 @@
  * Whether a pointer-down should leave an open side panel alone instead of
  * closing it: clicks inside a panel (or on the panels' trail on its edge), on a clickable table row (that switches the
  * panel to the row instead) or a Time Machine card's name (the same), on a Time Machine (its marker moves the panel's charts'
- * pointer too), in the themed confirm dialog, or in a Material
+ * pointer too), in the themed confirm dialog, the calendar or a phone's Time Range card (`tb-date-range-sheet`), option page
+ * (`tb-option-page`) or info card (`tb-info-sheet`), or in a Material
  * overlay (tooltips, menus, selects). Anything else — blank table space, column
  * headers, the paginator, non-clickable rows, the rest of the dashboard — is an
  * outside click that closes the panel. Shared so every dashboard behaves alike.
@@ -27,7 +28,7 @@ export function keepsSidePanelOpen(target: EventTarget | null): boolean {
   const el = target instanceof Element ? target : null;
   return !!el?.closest(
     "tb-entity-detail-panel, tb-detail-panel, tb-panel-trail, tr.dt-row-clickable, tb-time-machine, tb-time-machine-card .tmc-name, " +
-      "tb-ext-confirm-dialog, tb-date-range-picker, .cdk-overlay-container"
+      "tb-ext-confirm-dialog, tb-date-range-picker, tb-date-range-sheet, tb-option-page, tb-info-sheet, .cdk-overlay-container"
   );
 }
 

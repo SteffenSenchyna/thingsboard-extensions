@@ -44,18 +44,59 @@ $tab-group-height: 2.5rem;
 /// A field's note as an info icon beside its label (inside the `<label>`), its text in the
 /// `tbTip` bubble — never helper text under the field. Its icon styled as a descendant (ThingsBoard's
 /// mat-icon colour would turn it near-black in dark mode).
+/// Every info icon's size (`tb-info-icon`, a label's, a chart's): one size, a phone's a touch bigger (a finger's target).
+$info-icon-size: 15px;
+$info-icon-size-phone: 18px;
+
+/// An info icon's glyph at the shared size — a phone's under `.tb-phone` (use it at a component's top level).
+@mixin tb-info-glyph {
+  mat-icon {
+    font-size: $info-icon-size;
+    width: $info-icon-size;
+    height: $info-icon-size;
+    color: var(--c-brand-accent);
+  }
+
+  :host-context(.tb-phone) & mat-icon {
+    font-size: $info-icon-size-phone;
+    width: $info-icon-size-phone;
+    height: $info-icon-size-phone;
+  }
+}
+
 @mixin tb-label-info {
   display: inline-flex;
   vertical-align: -3px;
   margin-left: 6px;
   cursor: help;
   outline: none;
+  @include tb-info-glyph;
+}
 
-  mat-icon {
-    font-size: 15px;
-    width: 15px;
-    height: 15px;
-    color: var(--c-brand-accent);
+/// A phone's search (`tb-search-box`'s `.tbsb`): a filled capsule, no border, a thumb's height, its text at a phone's size —
+/// UniFi's, as the IoTA app's app picker draws its own: the filters' drawer's, the alarms page's (`[capsule]`).
+$search-capsule-height: 44px;
+$phone-fill: var(--c-bg-neutral-extralight);
+
+@mixin tb-search-capsule {
+  height: $search-capsule-height;
+  padding: 0 14px;
+  border: 0;
+  border-radius: $search-capsule-height * 0.5;
+  background: $phone-fill;
+
+  input {
+    font-size: 17px;
+
+    &::placeholder {
+      color: var(--c-text-neutral-light);
+    }
+  }
+
+  .tbsb-icon {
+    font-size: 22px;
+    width: 22px;
+    height: 22px;
   }
 }
 

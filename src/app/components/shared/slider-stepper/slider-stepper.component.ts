@@ -14,11 +14,15 @@
 /// limitations under the License.
 ///
 
-import { Component, Input, OnChanges, forwardRef } from "@angular/core";
+import { ChangeDetectorRef, Component, ElementRef, Input, NgZone, OnChanges, OnDestroy, forwardRef, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from "@angular/forms";
 import { SharedModule } from "@shared/public-api";
 import { NumberBoxComponent } from "../number-box/number-box.component";
+import { isPhoneLayout } from "../dashboard/dashboard-root.directive";
+
+/** How far (px) a finger moves before the track knows a drag from a scroll. */
+const DRAG_SLOP = 6;
 
 /**
  * Themed numeric slider + stepper box (matches the dashboard `--c-*` tokens):
@@ -26,6 +30,10 @@ import { NumberBoxComponent } from "../number-box/number-box.component";
  * the shared number box (`tb-number-box`) on the right showing the value, an
  * optional unit, and up/down stepper buttons. Implements ControlValueAccessor so it works with
  * `formControlName` / `[(ngModel)]`.
+ *
+ * On a phone (the dashboard root's `tb-phone`) it's UniFi's (iOS's) slider: a white capsule knob that turns clear glass while
+ * it's dragged, and the track takes the finger itself — only a sideways drag moves the knob (by as far as the finger goes, from
+ * wherever it started), so a scroll that starts on it scrolls the page, and a tap changes nothing.
  */
 @Component({
   selector: "tb-slider-stepper",
@@ -35,7 +43,7 @@ import { NumberBoxComponent } from "../number-box/number-box.component";
   imports: [CommonModule, SharedModule, FormsModule, NumberBoxComponent],
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => SliderStepperComponent), multi: true }],
 })
-export class SliderStepperComponent implements ControlValueAccessor, OnChanges {
+export class SliderStepperComponent implements ControlValueAccessor, OnChanges, OnDestroy {
   @Input() min = 0;
   @Input() max = 100;
   @Input() step = 1;
@@ -57,6 +65,141 @@ export class SliderStepperComponent implements ControlValueAccessor, OnChanges {
 
   private onChange: (value: number) => void = () => undefined;
   private onTouched: () => void = () => undefined;
+
+  /** A phone's knob is being dragged (it turns clear). */
+  dragging = false;
+  private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+  private readonly zone = inject(NgZone);
+  private readonly cd = inject(ChangeDetectorRef);
+  /** The finger on the track: where it went down, the value then, and whether it's dragging yet. */
+  private touch: { id: number; x: number; y: number; from: number; width: number; drag: boolean; lastX: number; lastT: number } | null = null;
+  /** The pressed track and its knob (a phone's): the knob pops on a press and stretches with the finger's speed. */
+  private pressedTrack: HTMLElement | null = null;
+  private pressedKnob: HTMLElement | null = null;
+  private settleTimer?: ReturnType<typeof setTimeout>;
+
+  /** Where the value sits between min and max, 0 to 1 (a phone's knob and fill). */
+  get fraction(): number {
+    const range = this.max - this.min || 1;
+    return Math.min(1, Math.max(0, (this.value - this.min) / range));
+  }
+
+  ngOnDestroy(): void {
+    this.endTouch();
+  }
+
+  /** A phone: the finger down on the track — nothing moves until it goes sideways (up or down, the page scrolls). */
+  onTrackDown(event: PointerEvent): void {
+    if (this.disabled || this.touch || !isPhoneLayout(this.host)) {
+      return;
+    }
+    const track = event.currentTarget as HTMLElement;
+    const knob = track.querySelector<HTMLElement>(".ss-knob");
+    this.touch = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      from: this.value,
+      width: Math.max(1, track.clientWidth - (knob?.offsetWidth ?? 0)),
+      drag: false,
+      lastX: event.clientX,
+      lastT: event.timeStamp,
+    };
+    // UniFi's press: the knob swells into a clear lens with a spring (CSS), before the finger has moved.
+    this.pressedTrack = track;
+    this.pressedKnob = knob;
+    track.classList.add("ss-pressed");
+    this.zone.runOutsideAngular(() => {
+      window.addEventListener("pointermove", this.onTouchMove, { passive: false });
+      window.addEventListener("pointerup", this.onTouchEnd);
+      window.addEventListener("pointercancel", this.onTouchEnd);
+    });
+  }
+
+  private readonly onTouchMove = (event: PointerEvent): void => {
+    const t = this.touch;
+    if (!t || event.pointerId !== t.id) {
+      return;
+    }
+    const dx = event.clientX - t.x;
+    const dy = event.clientY - t.y;
+    if (!t.drag) {
+      if (Math.abs(dy) > DRAG_SLOP && Math.abs(dy) >= Math.abs(dx)) {
+        // Up or down: a scroll — the track lets it go.
+        this.endTouch();
+        return;
+      }
+      if (Math.abs(dx) <= DRAG_SLOP) {
+        return;
+      }
+      t.drag = true;
+      this.zone.run(() => {
+        this.dragging = true;
+        this.cd.detectChanges();
+      });
+    }
+    event.preventDefault();
+    this.stretch(event, t);
+    const raw = t.from + (dx / t.width) * (this.max - this.min);
+    const stepped = this.min + Math.round((raw - this.min) / (this.step || 1)) * (this.step || 1);
+    const next = this.nearestAllowed(Math.min(this.max, Math.max(this.min, stepped)));
+    if (next !== this.value) {
+      this.zone.run(() => {
+        this.setValue(next);
+        this.cd.detectChanges();
+      });
+    }
+  };
+
+  private readonly onTouchEnd = (event: PointerEvent): void => {
+    if (this.touch && event.pointerId === this.touch.id) {
+      this.endTouch();
+    }
+  };
+
+  /**
+   * The knob's jelly: stretched along the drag (and thinned across it) by the finger's speed, springing back once the finger slows
+   * or stops (the CSS spring on its transform).
+   */
+  private stretch(event: PointerEvent, t: { lastX: number; lastT: number }): void {
+    const knob = this.pressedKnob;
+    const dt = Math.max(1, event.timeStamp - t.lastT);
+    const speed = Math.abs(event.clientX - t.lastX) / dt; // px per ms
+    t.lastX = event.clientX;
+    t.lastT = event.timeStamp;
+    if (!knob) {
+      return;
+    }
+    const pull = Math.min(0.28, speed * 0.18);
+    knob.style.setProperty("--ss-sx", String(1 + pull));
+    knob.style.setProperty("--ss-sy", String(1 - pull * 0.55));
+    clearTimeout(this.settleTimer);
+    this.settleTimer = setTimeout(() => this.settle(), 70);
+  }
+
+  /** The knob's stretch let go: it springs back to its shape. */
+  private settle(): void {
+    this.pressedKnob?.style.removeProperty("--ss-sx");
+    this.pressedKnob?.style.removeProperty("--ss-sy");
+  }
+
+  private endTouch(): void {
+    clearTimeout(this.settleTimer);
+    this.settle();
+    this.pressedTrack?.classList.remove("ss-pressed");
+    this.pressedTrack = null;
+    this.pressedKnob = null;
+    this.touch = null;
+    window.removeEventListener("pointermove", this.onTouchMove);
+    window.removeEventListener("pointerup", this.onTouchEnd);
+    window.removeEventListener("pointercancel", this.onTouchEnd);
+    if (this.dragging) {
+      this.zone.run(() => {
+        this.dragging = false;
+        this.cd.detectChanges();
+      });
+    }
+  }
 
   /** Width of the filled (brand) portion of the track, as a CSS percentage. */
   get fillPercent(): string {

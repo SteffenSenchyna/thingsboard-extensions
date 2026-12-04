@@ -1,0 +1,200 @@
+///
+/// Copyright © 2016-2025 The Thingsboard Authors
+///
+/// Licensed under the Apache License, Version 2.0 (the "License");
+/// you may not use this file except in compliance with the License.
+/// You may obtain a copy of the License at
+///
+///     http://www.apache.org/licenses/LICENSE-2.0
+///
+/// Unless required by applicable law or agreed to in writing, software
+/// distributed under the License is distributed on an "AS IS" BASIS,
+/// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+/// See the License for the specific language governing permissions and
+/// limitations under the License.
+///
+
+@use "../styles/panel";
+@use "../styles/rail";
+
+// UniFi's Time Range card (its info sheet's frame): floating ~8pt in from the screen's edges and its foot, corners close to the
+// device's, over the page dimmed — over a phone's sheets and panels (a detail page opens it), under the dialogs (3000).
+$edge: 8px;
+$radius: 36px;
+$z: 2900;
+$duration: 0.32s;
+$easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+// The controls' height and a pill's (UniFi's 36pt chips and value pills); text 16px — iOS zooms into a smaller field.
+$control-height: 36px;
+
+:host {
+  display: contents;
+}
+
+.drs-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: $z;
+  background: panel.$sheet-scrim;
+  opacity: 0;
+  transition: opacity $duration ease;
+
+  &.drs-shown {
+    opacity: 1;
+  }
+}
+
+.drs-card {
+  position: fixed;
+  left: $edge;
+  right: $edge;
+  bottom: max(#{$edge}, var(--tb-mobile-safe-bottom, 0px), env(safe-area-inset-bottom, 0px));
+  z-index: $z + 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  max-height: calc(100svh - #{rail.$phone-safe-top} - #{2 * $edge});
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px 16px 12px;
+  box-sizing: border-box;
+  border-radius: $radius;
+  background: var(--c-bg-neutral-min);
+  box-shadow: 0 12px 40px 0 light-dark(rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.55));
+  color: var(--c-text-neutral-heavy);
+  font-family: Inter, Roboto, "Helvetica Neue", sans-serif;
+  transform: translateY(calc(100% + #{$edge} + 40px));
+  transition: transform $duration $easing;
+
+  &.drs-shown {
+    transform: translateY(0);
+  }
+}
+
+.drs-title {
+  margin: 0;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+// The quick ranges: a row of chips, sideways when they don't fit (no scrollbar), running to the card's edges.
+.drs-chips {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.drs-chip {
+  flex: 0 0 auto;
+  height: $control-height;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--c-bg-neutral-extralight);
+  color: var(--c-text-neutral-heavy);
+  font: inherit;
+  font-size: 15px;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &.drs-chip--on {
+    border-color: var(--c-brand-accent);
+    color: var(--c-brand-accent);
+  }
+}
+
+// The ends: an inner card of rows, a rule between them.
+.drs-rows {
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  background: var(--c-bg-neutral-extralight);
+}
+
+.drs-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 12px 8px 16px;
+  box-sizing: border-box;
+
+  & + & {
+    border-top: 1px solid light-dark(var(--c-border-neutral-light), var(--c-border-neutral-normal));
+  }
+}
+
+.drs-row-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 16px;
+  color: var(--c-text-neutral-heavy);
+}
+
+// A value pill: the phone's own picker under it (iOS's calendar popover, its time wheel) — no box of the browser's own.
+.drs-pill {
+  flex: 0 0 auto;
+  -webkit-appearance: none;
+  appearance: none;
+  height: $control-height;
+  min-width: 0;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: $control-height * 0.5;
+  background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.08));
+  color: var(--c-text-neutral-heavy);
+  font: inherit;
+  font-size: 16px;
+  line-height: $control-height;
+  text-align: center;
+  color-scheme: light dark;
+
+  &::-webkit-date-and-time-value {
+    text-align: center;
+  }
+
+  &:focus {
+    outline: none;
+    color: var(--c-brand-accent);
+  }
+}
+
+.drs-apply {
+  height: 50px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 25px;
+  background: var(--c-bg-brand-normal);
+  color: #fff;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.drs-cancel {
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--c-brand-accent);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -47,16 +47,16 @@
 <!-- The folded sections: a heading each — its count after it — over a sortable table, folded to start: the days (a day's window: its
      hours), the tanks and the movements (each fill and draw). -->
 <div class="ar-sections">
-  <tb-collapsible-card [flat]="true" data-section="slots" [(expanded)]="open.slots" [title]="slotTitle" [count]="wireframe ? null : report.details.slots.length">
+  <tb-collapsible-card [flat]="true" data-section="slots" [(expanded)]="open.slots" [(pageOpen)]="page.slots" [title]="slotTitle" [count]="wireframe ? null : report.details.slots.length">
     <tb-data-table [showHeader]="false" [columns]="slotColumns" [rows]="report.details.slots" [sortable]="true" [fitPageSize]="true"
                    [loading]="wireframe" trackByKey="id" emptyText="No readings"></tb-data-table>
   </tb-collapsible-card>
-  <tb-collapsible-card [flat]="true" data-section="tanks" [(expanded)]="open.tanks" title="Tanks" [count]="wireframe ? null : report.details.tanks.length">
+  <tb-collapsible-card [flat]="true" data-section="tanks" [(expanded)]="open.tanks" [(pageOpen)]="page.tanks" title="Tanks" [count]="wireframe ? null : report.details.tanks.length">
     <tb-data-table [showHeader]="false" [columns]="tankColumns" [rows]="report.details.tanks" [sortable]="true" [fitPageSize]="true"
                    [loading]="wireframe" trackByKey="id" emptyText="No tanks"></tb-data-table>
   </tb-collapsible-card>
   <!-- Each fill and draw the raw readings show — its start and duration theirs (wireframed while they're read); a slow drift isn't listed. -->
-  <tb-collapsible-card [flat]="true" data-section="movements" [(expanded)]="open.movements" title="Movements"
+  <tb-collapsible-card [flat]="true" data-section="movements" [(expanded)]="open.movements" [(pageOpen)]="page.movements" title="Movements"
                        [count]="wireframe || report.details.movementsLoading ? null : report.details.movements.length">
     <tb-data-table [showHeader]="false" [columns]="movementColumns" [rows]="report.details.movements" [sortable]="true" [fitPageSize]="true"
                    [loading]="wireframe || report.details.movementsLoading" trackByKey="id" emptyText="No fills or draws">

@@ -29,6 +29,8 @@ export interface HomeDashboardSettings {
   /** The applications' asset profile, and the relation from one to each site it runs at. */
   applicationAssetType: string;
   applicationSiteRelation: string;
+  /** The relation from an application to each gateway it's applied to (the Gateways page's Applications): an app's gateways on its card in the IoTA app. */
+  applicationGatewayRelation: string;
   /** The CARTO basemaps key (Marine's un-watermarked Roadmap tiles), passed to the apps Home opens in place. */
   cartoApiKey: string;
 }
@@ -48,4 +50,5 @@ export const homeDashboardDefaultSettings: HomeDashboardSettings = {
   productLineRelation: "Contains",
   applicationAssetType: "Application",
   applicationSiteRelation: "Contains",
+  applicationGatewayRelation: "Contains",
 };

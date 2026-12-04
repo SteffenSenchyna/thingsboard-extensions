@@ -1,4 +1,4 @@
-<tb-detail-panel [open]="open" [dismissible]="dismissible" [flushBody]="flushBody" (closed)="closed.emit()"
+<tb-detail-panel [open]="open" [pageTitle]="name" [dismissible]="dismissible" [flushBody]="flushBody" (closed)="closed.emit()"
                  (afterClosed)="afterClosed.emit()">
   <!-- Header summary: icon badge + name/subtitle (replaces the plain title). -->
   <div dp-title class="edp-summary">

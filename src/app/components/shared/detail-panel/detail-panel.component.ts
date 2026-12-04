@@ -36,6 +36,7 @@ import { SharedModule } from "@shared/public-api";
 import { ROW_HOVER_CLASS, clickableRowUnder, scrollBoxUnder } from "./side-panel-outside-click";
 import { DashboardRootDirective, PHONE_CLASS, markSheetOpen } from "../dashboard/dashboard-root.directive";
 import { DASHBOARD_PAGE_MOVES } from "../dashboard/page-moves";
+import { MOBILE_PAGES, MobilePage } from "../dashboard/mobile-app";
 
 /** A phone's panel (from the right edge): a drag rightwards past this share of its width closes it… */
 const SWIPE_CLOSE_SHARE = 0.25;
@@ -92,13 +93,14 @@ function queueMove(panel: DetailPanelComponent): void {
  * The panel stays rendered while it slides out, then emits {@link afterClosed}:
  * clear the content's data there (not on close) so it doesn't blank mid-slide.
  *
- * On a phone (the dashboard root's `tb-phone`) it's a sheet from the bottom
- * instead — the dashboard's width, a strip of the page left showing above it
- * (the panels' trail in it), a grab handle on top — that rises over a scrim
- * and closes with a swipe down (from its header, or from its body scrolled to
- * the top: it follows the finger and closes past a quarter of its height, or a
- * flick; a short drag springs back), a tap on the scrim, the close button or
- * Escape.
+ * On a phone (the dashboard root's `tb-phone`) it's a page pushed over the
+ * dashboard instead, as the alarms' (`tb-bottom-sheet [page]`) and UniFi's
+ * device pages are: the whole screen, sliding in from the right, its own title
+ * bar a round back button and its title ({@link pageTitle}) — in the IoTA app
+ * the app's ({@link MOBILE_PAGES}: its tab bar goes under the page's edge as it
+ * slides in, its back closes it). It closes with a swipe right (anywhere on it:
+ * it follows the finger and closes past a quarter of its width, or a flick; a
+ * short drag springs back), the back button or Escape.
  *
  * A panel opening as another closes takes its place at once (no slide) — the
  * panels of a trail (`tb-panel-trail`) swap so. A {@link dismissible} panel's
@@ -135,6 +137,8 @@ export class DetailPanelComponent implements OnChanges, OnDestroy {
   /** Drop the body's top padding so content starts flush under the header
    *  (level with the dashboard navbar's divider line). */
   @Input() flushBody = false;
+  /** A phone's page: the name its title bar shows (the panel's {@link title} if none) — the entity's, say. */
+  @Input() pageTitle = "";
 
   /** Emitted when the user closes the panel (close button or Escape — never a click-off). */
   @Output() closed = new EventEmitter<void>();
@@ -155,10 +159,13 @@ export class DetailPanelComponent implements OnChanges, OnDestroy {
   private readonly root = inject(DashboardRootDirective, { optional: true });
   private readonly rootSub = this.root?.changes.subscribe(() => {
     this.syncSheetMark();
+    this.syncPushed();
     this.cd.markForCheck();
   });
   /** The dashboard roots marked while its sheet is up (a phone's): the navbar steps aside. */
   private sheetRoots: Element[] | null = null;
+  /** Pushed as a page in the IoTA app while it's open on a phone: what takes it away again. */
+  private unpush: (() => void) | null = null;
 
   /**
    * A phone's panel moved (dragged rightwards, sliding out — a swap's doesn't): the shift on its dashboard roots
@@ -191,6 +198,29 @@ export class DetailPanelComponent implements OnChanges, OnDestroy {
       this.sheetRoots = null;
     }
   }
+  /**
+   * Open on a phone: a page the IoTA app is told of (its tab bar goes under the page's edge, its title bar shows the back button
+   * and {@link pageTitle}, its back closes it) — before the slide starts, two frames on (`move`), so the bar leads the page's
+   * edge. Closed, gone or no longer a phone's: taken away. Its title follows the panel's.
+   */
+  private syncPushed(): void {
+    const up = this.open && this.phone && !this.destroyed;
+    const title = this.pageTitle || this.title;
+    if (!up) {
+      this.unpush?.();
+      this.unpush = null;
+      this.pushed = null;
+    } else if (!this.unpush) {
+      this.pushed = { kind: "page", title, el: this.host.nativeElement, close: () => this.zone.run(() => this.closed.emit()) };
+      this.unpush = MOBILE_PAGES.push(this.pushed);
+    } else if (this.pushed && this.pushed.title !== title) {
+      // Another entity opened in its place: the same page, its title the new one's.
+      this.pushed.title = title;
+      MOBILE_PAGES.changed();
+    }
+  }
+  private pushed: MobilePage | null = null;
+
   /** The drag under way: where it started, its last move (for the flick's speed), and whether it's the sheet's yet. */
   private drag: { startX: number; startY: number; lastX: number; lastT: number; speed: number; target: EventTarget | null; taken: boolean } | null = null;
   private swipeTimer?: ReturnType<typeof setTimeout>;
@@ -329,6 +359,7 @@ export class DetailPanelComponent implements OnChanges, OnDestroy {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    this.syncPushed();
     if (!changes["open"]) {
       return;
     }
@@ -396,6 +427,7 @@ export class DetailPanelComponent implements OnChanges, OnDestroy {
   ngOnDestroy(): void {
     this.destroyed = true;
     this.syncSheetMark();
+    this.syncPushed();
     moving.delete(this);
     cancelAnimationFrame(this.frame ?? 0);
     cancelAnimationFrame(this.hoverFrame);
@@ -415,14 +447,9 @@ export class DetailPanelComponent implements OnChanges, OnDestroy {
   /**
    * A click on the scrim: on a clickable table row under it, the row's own
    * (it opens in the panel's place); anywhere else, nothing — the panel stays
-   * open (its close button or Escape closes it). On a phone (a sheet): it closes.
+   * open (its close button or Escape closes it).
    */
   onBackdropClick(event: MouseEvent): void {
-    // A phone's sheet: a tap off it closes it, as the phones' own sheets.
-    if (this.phone) {
-      this.closed.emit();
-      return;
-    }
     const under = clickableRowUnder(event.clientX, event.clientY);
     if (!under) {
       return;

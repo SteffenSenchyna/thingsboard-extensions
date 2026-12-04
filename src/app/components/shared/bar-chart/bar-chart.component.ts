@@ -17,9 +17,7 @@
 import { AfterViewInit, Component, ElementRef, EventEmitter, HostBinding, Input, NgZone, OnChanges, OnDestroy, Output, ViewChild } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import * as echarts from "echarts/core";
-import { BarChart } from "echarts/charts";
-import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
-import { SVGRenderer } from "echarts/renderers";
+import { BarChart, GridComponent, LegendComponent, SVGRenderer, TooltipComponent } from "../echarts-parts";
 import { chartTooltipHtml, chartTooltipStyle, hideChartTooltipOnLeave } from "../chart-tooltip";
 
 echarts.use([BarChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);

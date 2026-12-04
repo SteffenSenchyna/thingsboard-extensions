@@ -13,9 +13,16 @@
 /// See the License for the specific language governing permissions and
 /// limitations under the License.
 ///
+@use "../styles/icon-button";
 @use "../styles/table";
 
 // The footer's links in a row.
 :host {
   @include table.tb-table-footer-links;
+}
+
+// A phone: "Create new" a round + button in the table's header, beside its search button (the same button).
+.tl-round {
+  @include icon-button.tb-icon-button();
+  color: var(--c-brand-accent);
 }

@@ -65,31 +65,31 @@
 <!-- The folded sections (ARIA's look): a heading each — its count after it — over a sortable table, folded to start: the days (a day's
      window: the hours) with anything in them, the pumps, the users and vehicles (the code lists picked) and the denials. -->
 <div class="fr-sections">
-  <tb-collapsible-card [flat]="true" data-section="slots" [(expanded)]="open.slots" [title]="slotTitle" [count]="report.details.loadingTotals ? null : report.details.slots.length">
+  <tb-collapsible-card [flat]="true" data-section="slots" [(expanded)]="open.slots" [(pageOpen)]="page.slots" [title]="slotTitle" [count]="report.details.loadingTotals ? null : report.details.slots.length">
     <tb-data-table [showHeader]="false" [columns]="slotColumns" [rows]="report.details.slots" [sortable]="true" [fitPageSize]="true"
                    [loading]="wireframe || report.details.loadingTotals" trackByKey="id" emptyText="No dispenses"></tb-data-table>
   </tb-collapsible-card>
-  <tb-collapsible-card [flat]="true" data-section="pumps" [(expanded)]="open.pumps" title="Pumps" [count]="report.details.loadingTotals ? null : report.details.pumps.length">
+  <tb-collapsible-card [flat]="true" data-section="pumps" [(expanded)]="open.pumps" [(pageOpen)]="page.pumps" title="Pumps" [count]="report.details.loadingTotals ? null : report.details.pumps.length">
     <tb-data-table [showHeader]="false" [columns]="pumpColumns" [rows]="report.details.pumps" [sortable]="true" [fitPageSize]="true"
                    [loading]="wireframe || report.details.loadingTotals" trackByKey="id" emptyText="No pumps">
       <ng-template tbDataTableCell="vsLast" let-row><ng-container *ngTemplateOutlet="vsLastCell; context: { $implicit: row }"></ng-container></ng-template>
     </tb-data-table>
   </tb-collapsible-card>
-  <tb-collapsible-card *ngIf="report.details.users as users" [flat]="true" data-section="users" [(expanded)]="open.users" title="Users"
+  <tb-collapsible-card *ngIf="report.details.users as users" [flat]="true" data-section="users" [(expanded)]="open.users" [(pageOpen)]="page.users" title="Users"
                        [count]="report.details.loadingEvents ? null : users.length">
     <tb-data-table [showHeader]="false" [columns]="userColumns" [rows]="users" [sortable]="true" [fitPageSize]="true"
                    [loading]="wireframe || report.details.loadingEvents" trackByKey="id" emptyText="No dispenses">
       <ng-template tbDataTableCell="vsLast" let-row><ng-container *ngTemplateOutlet="vsLastCell; context: { $implicit: row }"></ng-container></ng-template>
     </tb-data-table>
   </tb-collapsible-card>
-  <tb-collapsible-card *ngIf="report.details.vehicles as vehicles" [flat]="true" data-section="vehicles" [(expanded)]="open.vehicles" title="Vehicles"
+  <tb-collapsible-card *ngIf="report.details.vehicles as vehicles" [flat]="true" data-section="vehicles" [(expanded)]="open.vehicles" [(pageOpen)]="page.vehicles" title="Vehicles"
                        [count]="report.details.loadingEvents ? null : vehicles.length">
     <tb-data-table [showHeader]="false" [columns]="vehicleColumns" [rows]="vehicles" [sortable]="true" [fitPageSize]="true"
                    [loading]="wireframe || report.details.loadingEvents" trackByKey="id" emptyText="No dispenses">
       <ng-template tbDataTableCell="vsLast" let-row><ng-container *ngTemplateOutlet="vsLastCell; context: { $implicit: row }"></ng-container></ng-template>
     </tb-data-table>
   </tb-collapsible-card>
-  <tb-collapsible-card [flat]="true" data-section="denials" [(expanded)]="open.denials" title="Denials" [count]="report.details.loadingEvents ? null : report.details.denials.length">
+  <tb-collapsible-card [flat]="true" data-section="denials" [(expanded)]="open.denials" [(pageOpen)]="page.denials" title="Denials" [count]="report.details.loadingEvents ? null : report.details.denials.length">
     <tb-data-table [showHeader]="false" [columns]="denialColumns" [rows]="report.details.denials" [sortable]="true" [fitPageSize]="true"
                    [loading]="wireframe || report.details.loadingEvents" trackByKey="id" emptyText="No denials">
       <!-- Its reason as the Activity page's pill ("Unknown user", "Pump timeout"). -->

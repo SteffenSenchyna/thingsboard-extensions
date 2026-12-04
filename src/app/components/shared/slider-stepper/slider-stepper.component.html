@@ -1,6 +1,10 @@
 <div class="ss-row" [class.ss-disabled]="disabled">
-  <input type="range" class="ss-slider" [min]="min" [max]="max" [step]="step" [value]="value" [disabled]="disabled"
-         [style.--ss-fill]="fillPercent" (input)="onSlider($event)" aria-label="Slider" />
+  <!-- On a phone the track takes the finger itself (see the component): a sideways drag moves the knob, an up or down one scrolls. -->
+  <div class="ss-track" data-tb-own-swipe [class.ss-dragging]="dragging" [style.--ss-frac]="fraction" (pointerdown)="onTrackDown($event)">
+    <input type="range" class="ss-slider" [min]="min" [max]="max" [step]="step" [value]="value" [disabled]="disabled"
+           [style.--ss-fill]="fillPercent" (input)="onSlider($event)" aria-label="Slider" />
+    <span class="ss-knob" aria-hidden="true"></span>
+  </div>
 
   <!-- The value, its unit and the stepper chevrons: the shared number box. -->
   <tb-number-box class="ss-box" [min]="min" [max]="max" [step]="step" [unit]="unit" [ranges]="ranges" [ngModel]="value" (ngModelChange)="setValue($any($event))"

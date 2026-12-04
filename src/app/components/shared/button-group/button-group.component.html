@@ -5,3 +5,11 @@
     <span class="bg-tip" *ngIf="o.tooltip">{{ o.tooltip }}</span>
   </button>
 </div>
+
+<!-- A phone: a row's value and a chevron, the options on their page (UniFi's — tb-option-page). -->
+<button *ngIf="options.length" type="button" class="bg-row" [disabled]="disabled" (click)="openPage()">
+  <span class="bg-row-value">{{ selectedLabel }}</span>
+  <mat-icon class="bg-row-chevron">chevron_right</mat-icon>
+</button>
+<tb-option-page *ngIf="options.length" [open]="pageOpen" [title]="pageTitle" [options]="options" [value]="value"
+                (picked)="pickValue($event)" (closed)="pageOpen = false"></tb-option-page>

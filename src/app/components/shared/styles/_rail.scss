@@ -14,6 +14,8 @@
 /// limitations under the License.
 ///
 
+@use "sass:string";
+
 // The icon rail — its measures, its items and its bubbles (an item's tooltip,
 // an app's page menu). One source for every rail: the dashboards'
 // (`tb-nav-rail`) and ThingsBoard's own side nav, which the white-labeling CSS
@@ -32,6 +34,20 @@ $expanded-width: 212px;
 $padding-y: 12px;
 // A phone's edge: the main column's frame (the shared frame's `--tb-frame-padding` on a phone), a panel's, the title bar's.
 $phone-edge: 8px;
+// A phone's title bar (`tb-nav-rail`'s, a pushed page's): its height under the status bar, its sides' inset, its round buttons
+// (UniFi's, iOS's 44pt).
+// In the IoTA app the app draws the title bar above the page (`tb-mobile-shell` on `html`: `--tb-phone-bar` 0, the global
+// stylesheet's) — the page's own and a pushed page's are left out, and no room is kept for them (`$phone-bar-room`).
+$phone-bar-height: 60px;
+$phone-bar-inset: 16px;
+$phone-button-size: 44px;
+// The status bar's room at the screen's top: the IoTA app's (it runs the page to the screen's top, `--tb-mobile-safe-top`), or
+// a browser's own safe area (none unless the page reaches under it).
+$phone-safe-top: string.unquote("max(var(--tb-mobile-safe-top, 0px), env(safe-area-inset-top, 0px))");
+// What's over the page's foot: the IoTA app's tab bar (`--tb-mobile-bottom-inset`), or the home indicator.
+$phone-safe-bottom: string.unquote("max(var(--tb-mobile-bottom-inset, 0px), env(safe-area-inset-bottom, 0px))");
+// The title bar's whole height, the status bar's room in it: where a page's content starts (it scrolls on up under the bar).
+$phone-bar-room: string.unquote("calc(#{$phone-safe-top} + var(--tb-phone-bar, #{$phone-bar-height}))");
 
 /// A page's own scroll box (whatever scrolls a page on a wider screen — its host, its body, a view): on a phone it doesn't
 /// scroll, shrink or squeeze — it flows at its content's height, and the page scrolls as one, in the dashboard's main column

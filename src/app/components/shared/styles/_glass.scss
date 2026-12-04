@@ -1,0 +1,68 @@
+// The phone's glass, iOS's look as far as a web page can draw it: a frosted fill — the page behind blurred, its colours lifted —
+// tinted with the dashboards' own surfaces, a bright rim and a soft shadow. (iOS's Liquid Glass also bends the page at its
+// edges; WebKit can't displace what's behind a box, so the glass here is frosted only.)
+//
+//   .my-button { @include glass.tb-glass-control; }          — a round button, a capsule (the title bar's)
+//   .my-popover { @include glass.tb-glass-panel; }           — a popover over the page (the app picker)
+//   .my-bar { position: absolute; @include glass.tb-glass-bar; } — a title bar the page scrolls under
+
+// The blur behind a control and a panel, and behind a bar (stronger: what scrolls under a bar is all detail).
+$control-blur: blur(14px) saturate(180%);
+$panel-blur: blur(24px) saturate(180%);
+$bar-blur: blur(20px) saturate(160%);
+
+// The rim: a hairline and a brighter top edge — light catching the glass — then its shadow on the page.
+$rim:
+  inset 0 0 0 0.5px light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.12)),
+  inset 0 1px 0 0 light-dark(rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.16));
+
+/// A control on glass (the title bar's round buttons, the app picker's capsule), as the IoTA app's native glass buttons
+/// (liquid_glass_widgets' `GlassIconButton`): a neutral frost — white over what's behind, faint on dark (the canvas a step
+/// lighter, no tint of its own), most of the way on light — blurred behind, a light rim all round, a little brighter at its top
+/// edge, and a soft lift.
+$control-rim:
+  inset 0 0 0 1px light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.11)),
+  inset 0 1px 0 0 light-dark(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.08));
+
+@mixin tb-glass-control {
+  background-color: light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.1));
+  -webkit-backdrop-filter: $control-blur;
+  backdrop-filter: $control-blur;
+  box-shadow:
+    $control-rim,
+    0 2px 10px 0 light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.3));
+}
+
+/// A panel on glass over the page (the app picker's popover): the canvas nearly opaque — its text reads over a busy page — the
+/// page behind softened, the rim and a deep shadow.
+@mixin tb-glass-panel {
+  background-color: light-dark(
+    color-mix(in srgb, var(--c-bg-neutral-min) 86%, transparent),
+    color-mix(in srgb, var(--c-bg-neutral-min) 90%, transparent)
+  );
+  -webkit-backdrop-filter: $panel-blur;
+  backdrop-filter: $panel-blur;
+  box-shadow:
+    $rim,
+    0 12px 40px 0 light-dark(rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.55));
+}
+
+/// A title bar the page scrolls under, as iOS's scroll edge: the canvas at most of its strength over the page blurred behind it,
+/// its lower edge fading out over `$fade` (no line) — what scrolls up under it shows through, softened and dimmed. On the bar's
+/// own `::before`, behind its content (the bar takes `isolation`); the bar is positioned by its owner.
+@mixin tb-glass-bar($fade: 20px) {
+  isolation: isolate;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 (-$fade) 0;
+    z-index: -1;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--c-bg-neutral-min) 76%, transparent);
+    -webkit-backdrop-filter: $bar-blur;
+    backdrop-filter: $bar-blur;
+    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - #{$fade * 2}), transparent);
+    mask-image: linear-gradient(180deg, #000 calc(100% - #{$fade * 2}), transparent);
+  }
+}

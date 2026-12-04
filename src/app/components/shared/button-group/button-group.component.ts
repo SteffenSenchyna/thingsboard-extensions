@@ -14,10 +14,11 @@
 /// limitations under the License.
 ///
 
-import { Component, Input, forwardRef } from "@angular/core";
+import { Component, ElementRef, Input, forwardRef, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
 import { SharedModule } from "@shared/public-api";
+import { OptionPageComponent, rowLabelOf } from "../option-page/option-page.component";
 
 /** An option in a {@link ButtonGroupComponent}. */
 export interface ButtonGroupOption {
@@ -113,7 +114,7 @@ export function fitsRadioRow(options: readonly { label: string }[]): boolean {
   templateUrl: "./button-group.component.html",
   styleUrls: ["./button-group.component.scss"],
   standalone: true,
-  imports: [CommonModule, SharedModule],
+  imports: [CommonModule, SharedModule, OptionPageComponent],
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => ButtonGroupComponent), multi: true }],
 })
 export class ButtonGroupComponent implements ControlValueAccessor {
@@ -121,6 +122,29 @@ export class ButtonGroupComponent implements ControlValueAccessor {
 
   value: string | null = null;
   disabled = false;
+  /** A phone: the options' page is open (its title the setting row's label). */
+  pageOpen = false;
+  pageTitle = "";
+  private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+
+  /** The picked option's label (the phone's row shows it). */
+  get selectedLabel(): string {
+    return this.options.find((o) => o.value === this.value)?.label ?? "";
+  }
+
+  openPage(): void {
+    if (!this.disabled) {
+      this.pageTitle = rowLabelOf(this.host) || "Select";
+      this.pageOpen = true;
+    }
+  }
+
+  pickValue(value: string): void {
+    const option = this.options.find((o) => o.value === value);
+    if (option) {
+      this.select(option);
+    }
+  }
 
   private onChange: (value: string | null) => void = () => undefined;
   private onTouched: () => void = () => undefined;

@@ -4,7 +4,7 @@
        Settings, else the theme toggle. -->
   <tb-nav-rail [ctx]="ctx" [items]="railItems" [active]="railActive" (activeChange)="selectPage($event)"
                [bottomItems]="railBottomItems" [footItems]="railFootItems"
-               (bottomClick)="onRailBottomClick($event)"></tb-nav-rail>
+               (bottomClick)="onRailBottomClick($event)" [appStats]="railStats"></tb-nav-rail>
 
   <div class="home-main" [class.home-main--app]="!!appPage">
 
@@ -12,7 +12,10 @@
          alarms' figures strip first (the last 30 days against the 30 before), then the summary cards (a scope's: its devices, active
          alarms, top alarms, devices by app — a split bar and its lines), the ranked cards a level under the scope (a plant's: none —
          each line its share, its bar online and offline) and the alarms' map by the day of the week and the hour. -->
-    <div *ngIf="page === 'home'" class="home-page">
+    <!-- A phone: the apps, UniFi's Sites list — a search, then each app's card (its sites, gateways, devices and active alarms). -->
+    <tb-app-grid *ngIf="page === 'home' && phone" [apps]="gridApps" (open)="openApp($event)"></tb-app-grid>
+
+    <div *ngIf="page === 'home' && !phone" class="home-page">
       <!-- The alarms' figures strip (the days the backend keeps — the Alarms Per Day rule chain: the viewer's scope's, a tenant
            administrator's every device's), at the top as the Fuel Reports page's. -->
       <tb-stat-grid *ngIf="alarmStrip as strip" [headline]="strip.headline" [items]="strip.items" [columns]="2"

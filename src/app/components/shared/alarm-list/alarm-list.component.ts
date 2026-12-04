@@ -14,18 +14,24 @@
 /// limitations under the License.
 ///
 
-import { Component, EventEmitter, Input, OnChanges, Output } from "@angular/core";
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { SharedModule } from "@shared/public-api";
 import { WidgetContext } from "@home/models/widget-component.models";
 import { AlarmSubscriptionNotices, AlarmSubscriptionsComponent } from "../alarm-subscriptions/alarm-subscriptions.component";
 import { SegmentOption } from "../segmented-control/segmented-control.component";
 import { SeverityBarComponent } from "../severity-boxes/severity-bar.component";
-import { SeverityBoxesComponent } from "../severity-boxes/severity-boxes.component";
+import { SEVERITY_BOXES, SeverityBoxesComponent } from "../severity-boxes/severity-boxes.component";
+import { SearchBoxComponent } from "../search-box/search-box.component";
 import { TimeframePickerComponent } from "../timeframe-picker/timeframe-picker.component";
 import { DataTableCellDirective, DataTableColumn, DataTableComponent } from "../data-table/data-table.component";
 import { TB_DATE_AT_TIME } from "../time-format";
 import { TipDirective } from "../tip/tip.directive";
+import { PHONE_TITLE_ACTIONS, PhoneTitleAction } from "../dashboard/phone-title-actions";
+import { SidebarLayoutComponent } from "../sidebar-layout/sidebar-layout.component";
+import { CheckFilterComponent } from "../check-filter/check-filter.component";
+import { FilterSectionsComponent } from "../filter-sections/filter-sections.component";
+import { FilterListOption } from "../filter-list/filter-list.component";
 
 /** One alarm in an {@link AlarmListComponent}. */
 export interface AlarmListItem {
@@ -61,8 +67,10 @@ const VIEWS: SegmentOption[] = [
 ];
 
 /**
- * Alarm list with a 4-box severity filter (click again to clear) above either one
- * header-less table or, when {@link grouped}, one compact card per originator.
+ * Alarm list with a 4-box severity filter (any of them picked; none: every severity) above either one
+ * header-less table or, when {@link grouped}, one compact card per originator —
+ * or, {@link searchBar} (a phone's alarms page), a search with a filter button
+ * over the severities as pills.
  * Each row shows the type, a segmented severity bar, the date and an optional
  * detail, with a Clear button emitting {@link clear}. A grouped card's title
  * carries {@link AlarmListItem.originatorSub} (its customer) as a sub-label.
@@ -80,8 +88,12 @@ const VIEWS: SegmentOption[] = [
     AlarmSubscriptionsComponent,
     SeverityBarComponent,
     SeverityBoxesComponent,
+    SearchBoxComponent,
     TimeframePickerComponent,
     TipDirective,
+    SidebarLayoutComponent,
+    CheckFilterComponent,
+    FilterSectionsComponent,
   ],
 })
 export class AlarmListComponent implements OnChanges {
@@ -111,6 +123,18 @@ export class AlarmListComponent implements OnChanges {
    * ({@link AlarmListItem.originatorName}, "P01") after its time.
    */
   @Input() showOriginator = false;
+  /**
+   * A phone's alarms page: a search on top (`tb-search-box [capsule]`, an alarm's type, device, site or reading) with a round
+   * filter button beside it, which shows the severities as pills under them (`tb-severity-boxes [pills]`) — the IoTA app's app
+   * picker's, UniFi's — held there as the list scrolls; not the row of severity boxes.
+   */
+  @Input() searchBar = false;
+  /**
+   * The IoTA app's Alarms tab: the search and the filter button in the app's title bar instead (`PHONE_TITLE_ACTIONS`, one
+   * capsule there; the search's field over the title bar), the filters in a `tb-sidebar-layout` as every dashboard's: its Filters
+   * button beside the search, its Filters page (the severities' check filter), "n Selected" and "Clear Filters".
+   */
+  @Input() titleSearch = false;
   /** Emits the alarm whose Clear button was pressed. */
   @Output() clear = new EventEmitter<AlarmListItem>();
 
@@ -118,14 +142,60 @@ export class AlarmListComponent implements OnChanges {
   /** A device's list: the alarms, or the user's notifications. */
   view = "alarms";
   readonly columns: DataTableColumn[] = [{ key: "alarm", header: "" }];
-  severityFilter: string | null = null;
-  /** Alarms after the severity filter. */
+  /** The severities picked (UPPER_CASE, any of them); none: every severity. */
+  severityFilter: string[] = [];
+  /** `searchBar`: the severities' pills shown (its filter button lit). */
+  filtersShown = false;
+  /** `searchBar`: the search's chips and the text being typed (`tb-search-box`'s), and the two together, lower case. */
+  searchChips: string[] = [];
+  searchText = "";
+  private search: string[] = [];
+  /** Alarms after the severity filter and the search. */
   filtered: AlarmListItem[] = [];
   /** {@link filtered} grouped per originator, in order of each one's newest alarm. */
   groups: AlarmGroup[] = [];
 
-  ngOnChanges(): void {
+  private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+  private readonly cd = inject(ChangeDetectorRef);
+  private titleActions: { search: PhoneTitleAction } | null = null;
+  private removeTitleActions: (() => void) | null = null;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.removeTitleActions?.());
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
     this.apply();
+    if (changes["titleSearch"]) {
+      this.syncTitleActions();
+    }
+  }
+
+  /** `titleSearch`: the search and the filter in the title bar; else gone (the search cleared). */
+  private syncTitleActions(): void {
+    if (this.titleSearch && !this.titleActions) {
+      const search: PhoneTitleAction = {
+        id: "alarms-search",
+        icon: "search",
+        label: "Search Alarms",
+        el: this.host,
+        run: () => undefined,
+        query: "",
+        search: (text) => {
+          search.query = text;
+          this.setSearch(text.split(/\s+/));
+          this.cd.markForCheck();
+        },
+      };
+      this.titleActions = { search };
+      this.removeTitleActions = PHONE_TITLE_ACTIONS.add(search);
+    } else if (!this.titleSearch && this.titleActions) {
+      this.removeTitleActions?.();
+      this.removeTitleActions = null;
+      this.titleActions = null;
+      this.filtersShown = false;
+      this.setSearch([]);
+    }
   }
 
   /** A device's list (its picker and notifications show). */
@@ -133,15 +203,40 @@ export class AlarmListComponent implements OnChanges {
     return !!this.ctx && !!this.deviceId;
   }
 
-  setSeverity(value: string | null): void {
-    this.severityFilter = value;
+  /** The Filters page's severities, each with how many alarms it has. */
+  get severityOptions(): FilterListOption[] {
+    return SEVERITY_BOXES.map((s) => ({
+      id: s.value,
+      label: s.label,
+      count: this.alarms.filter((a) => (a.severity || "").toUpperCase() === s.value).length,
+    }));
+  }
+
+  setSeverities(values: string[]): void {
+    this.severityFilter = values;
     this.apply();
+  }
+
+  setSearch(terms: string[]): void {
+    this.search = terms.map((t) => t.trim().toLowerCase()).filter((t) => !!t);
+    this.apply();
+  }
+
+  /** None to list: none at all, or none the filters keep. */
+  get emptyText(): string {
+    return this.alarms.length && (this.search.length || this.severityFilter.length) ? "No matching alarms" : "No alarms";
   }
 
   onClear(alarm: AlarmListItem): void {
     if (!alarm.cleared) {
       this.clear.emit(alarm);
     }
+  }
+
+  /** What the search looks in: the type, the device and its site, the reading, the severity — lower case. */
+  private searched(a: AlarmListItem): string {
+    const severity = SEVERITY_BOXES.find((s) => s.value === (a.severity || "").toUpperCase())?.label ?? a.severity;
+    return [a.type, a.originatorName, a.originatorSub, a.detailsData, severity].join(" ").toLowerCase();
   }
 
   trackByGroupId(_: number, g: { id: string }): string {
@@ -159,7 +254,10 @@ export class AlarmListComponent implements OnChanges {
 
   private apply(): void {
     const f = this.severityFilter;
-    this.filtered = f ? this.alarms.filter((a) => (a.severity || "").toUpperCase() === f) : this.alarms;
+    const terms = this.search;
+    this.filtered = this.alarms.filter(
+      (a) => (!f.length || f.includes((a.severity || "").toUpperCase())) && (!terms.length || terms.every((t) => this.searched(a).includes(t))),
+    );
     const byId = new Map<string, AlarmGroup>();
     for (const a of this.filtered) {
       let g = byId.get(a.originatorId);

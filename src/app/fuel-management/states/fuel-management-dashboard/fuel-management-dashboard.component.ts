@@ -1529,6 +1529,17 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
     return this.page === "settings" && this.host ? this.settingsSection : this.page;
   }
 
+  /** Nested: its alarms page's list, for the host's alarms button. */
+  get nestedAlarmCount(): number {
+    return this.panelAlarms.length;
+  }
+
+  /** Nested: its alarms page, from the host's alarms button (a second tap closes it). */
+  toggleAlarms(): void {
+    this.onRailBottomClick("alarms");
+    this.cd.detectChanges();
+  }
+
   selectRailPage(id: string): void {
     if (this.pages.some((p) => p.id === id) || id === "settings") {
       this.selectPage(id);
@@ -6309,6 +6320,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
       return { ...a, originatorName: d?.name ?? a.originatorName };
     };
     this.panelAlarms = this.allAlarms.filter((a) => names.has(a.originatorId)).map(named);
+    this.host?.alarmsChanged(); // nested: the host's alarms button counts these
     const id = this.selectedPump?.pumpId;
     this.detailAlarms = id ? this.allAlarms.filter((a) => a.originatorId === id) : [];
     // The station's: its PLC's and its pumps', each row naming its device (its pumps by their own label, "P01" — whatever the

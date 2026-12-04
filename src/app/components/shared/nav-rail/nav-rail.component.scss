@@ -21,6 +21,7 @@
 @use "../styles/panel";
 @use "../styles/motion";
 @use "../styles/theme";
+@use "../styles/glass";
 
 // The rail's measures, items and bubbles are `styles/_rail.scss` — shared with
 // ThingsBoard's own side nav (the white-labeling CSS), so change them there.
@@ -58,7 +59,7 @@
   }
 }
 
-// The rail's own column (on a phone, the bar and the drawer instead — below).
+// The rail's own column (not on a phone: the title bar instead — below).
 .nr-column {
   display: contents;
 }
@@ -497,74 +498,25 @@ $label-font: 500 13px Roboto, "Helvetica Neue", sans-serif;
   flex: none;
 }
 
-/* ---- A phone (the dashboard root's `tb-phone`): a title bar across the top, the rail a drawer from the left --------------- */
+/* ---- A phone (the dashboard root's `tb-phone`): no column, a title bar over the page's top ----------------------------- */
 
-// The drawer: the rail's list (its expanded look — each entry's icon and name, an app's pages folding open under it), from the
-// screen's left edge, its right corners rounded; it slides in and out as the phones' panels do (`tb-bottom-sheet`'s timing), and
-// follows the finger while dragged leftwards (the component's swipe).
-$drawer-width: 280px;
-$drawer-radius: 16px;
-$drawer-duration: 0.3s;
-$drawer-easing: cubic-bezier(0.2, 0.8, 0.2, 1);
-$drawer-shadow: light-dark(8px 0 24px 0 rgba(0, 0, 0, 0.08), 8px 0 28px 0 rgba(0, 0, 0, 0.22));
-
-.nr-scrim {
-  display: none;
-}
-
-// The root is a column on a phone (the shared frame): the rail its first row — the title bar — and its column the drawer,
-// standing on the window (the host isn't positioned; a nested app's page is under Home's bar too).
+// The root is a column on a phone (the shared frame): the rail no column of its own — its entries are the title bar's app picker's
+// — just the title bar, laid over the root's top (the main column starts under it and scrolls up under it: the frame's
+// `rail.$phone-bar-room`).
 :host-context(.tb-phone) {
   position: static;
-  order: -1;
-  width: 100%;
-  height: auto;
+  width: 0;
+  height: 0;
   padding: 0;
-  align-items: stretch;
   overflow: visible;
   transition: none;
 
+  .nr-column {
+    display: none;
+  }
+
   .nr-top {
     display: grid;
-  }
-
-  .nr-scrim {
-    display: block;
-  }
-
-  .nr-column {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    // Over the rail's whole layer and the page, as the panels (under the dialogs and the toasts).
-    z-index: panel.$phone-sheet-z;
-    display: flex;
-    flex-direction: column;
-    width: min(#{$drawer-width}, 85%);
-    box-sizing: border-box;
-    padding: calc(12px + env(safe-area-inset-top, 0px)) 0 max(12px, env(safe-area-inset-bottom, 0px));
-    background: var(--c-bg-neutral-min);
-    border-right: panel.$panel-border;
-    border-radius: 0 $drawer-radius $drawer-radius 0;
-    box-shadow: $drawer-shadow;
-    // A move across is its drag, up and down its list's scroll.
-    touch-action: pan-y;
-    transform: translateX(-100%);
-    visibility: hidden;
-    transition:
-      transform $drawer-duration $drawer-easing,
-      visibility 0s linear $drawer-duration;
-
-    &.nr-open {
-      transform: none;
-      visibility: visible;
-      transition: transform $drawer-duration $drawer-easing;
-    }
-
-    &.nr-dragging {
-      transition: none;
-    }
   }
 }
 
@@ -572,51 +524,32 @@ $drawer-shadow: light-dark(8px 0 24px 0 rgba(0, 0, 0, 0.08), 8px 0 28px 0 rgba(0
   display: none;
 }
 
-// Behind the drawer: the page dimmed (the panels' scrim) — a tap on it closes the drawer.
-.nr-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: panel.$phone-sheet-backdrop-z;
-  background: panel.$scrim;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity $drawer-duration ease;
-
-  &.nr-open {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
-
-// A phone's title bar: the menu button at its start (the drawer), the page shown by name right after it — an app's page with its
-// app muted after it — and its buttons at its end (the filters', the alarms'), on the canvas (no card, no line: the page starts
-// right under it). Not shown on a wider screen (the rail's tooltips and menus name the pages there).
+// The title bar: glass over the page's top, iOS's scroll edge (the page scrolling up under it shows through, blurred and dimmed,
+// its foot fading out with no line) — under the status bar (its room, `rail.$phone-safe-top`), 60px: the app picker's capsule
+// (or Home's initials) at its start, its round buttons at its end, Home's "Apps" in its middle. Over the main column and what's
+// in it (a map's panes too), under the sheets and panels (which hide it: `tb-sheet-open`). Not on a wider screen.
 .nr-top {
   display: none;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: panel.$rail-z;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   box-sizing: border-box;
-  min-width: 0;
-  height: 52px;
-  padding: 8px rail.$phone-edge 0;
+  height: rail.$phone-bar-room;
+  padding: rail.$phone-safe-top rail.$phone-bar-inset 0;
   font-family: Roboto, "Helvetica Neue", sans-serif;
+  @include glass.tb-glass-bar;
 }
 
 .nr-top-start {
   justify-self: start;
   display: inline-flex;
-}
-
-// The page's name, beside the menu button: the title, its app muted after it.
-.nr-top-name {
-  justify-self: start;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
   min-width: 0;
   max-width: 100%;
-  overflow: hidden;
 }
 
 .nr-top-actions {
@@ -625,57 +558,141 @@ $drawer-shadow: light-dark(8px 0 24px 0 rgba(0, 0, 0, 0.08), 8px 0 28px 0 rgba(0
   gap: 8px;
 }
 
-// A title bar button (the menu, the filters', the alarms'): the raised surface — a step above the cards, its edge, lifted — a
-// rounded square, its glyph the brand accent; the alarms' count on it.
-.nr-top-action {
+// Home's own page: "Apps", centred on the bar (between the initials and the buttons).
+.nr-top-title {
+  position: absolute;
+  left: 50%;
+  bottom: (rail.$phone-bar-height - 24px) * 0.5;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--c-text-neutral-heavy);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+// A control on the bar's glass: a round button (the initials, the filters', the alarms'), the capsule.
+.nr-glass {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  height: rail.$phone-button-size;
   padding: 0;
   box-sizing: border-box;
-  border: 1px solid var(--c-tooltip-rich-border);
-  border-radius: 12px;
-  background: var(--c-tooltip-rich-bg);
-  box-shadow: light-dark(0 2px 8px 0 rgba(0, 0, 0, 0.08), 0 2px 10px 0 rgba(0, 0, 0, 0.35));
+  border: 0;
+  color: var(--c-text-neutral-heavy);
+  font-family: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  @include glass.tb-glass-control;
   transition: transform 0.12s ease;
 
-  // A descendant: ThingsBoard's own mat-icon colour would turn it near-black in dark mode.
-  mat-icon {
-    @include rail.tb-rail-icon(22px, 24);
-    color: var(--c-brand-accent);
-  }
-
+  // Held: pressed in (its release springs back, \`jiggle\`).
   &:active {
-    transform: scale(0.94);
+    transform: scale(0.88);
   }
 }
 
-// A sheet open over the dashboard (the root's `tb-sheet-open`): the title steps aside (the sheet covers the screen).
+// A round button: its glyph the brand accent (a descendant: ThingsBoard's own mat-icon colour would turn it near-black).
+.nr-round {
+  flex: 0 0 auto;
+  width: rail.$phone-button-size;
+  border-radius: 50%;
+
+  mat-icon {
+    @include rail.tb-rail-icon(22px, 24);
+    color: var(--c-brand-accent);
+    transition: color 0.25s ease;
+  }
+
+  // Off (the filters' while none are picked): its glyph grey.
+  &.nr-off mat-icon {
+    color: var(--c-text-neutral-light);
+  }
+
+  // An outlined glyph (the calendar's: filled, it reads as a block of squares).
+  &.nr-outline mat-icon {
+    font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+  }
+}
+
+// The user's initials (Home's menu).
+.nr-initials span {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-brand-accent);
+}
+
+// The alarms' count on its button's top end corner, over its edge (iOS's badge).
+.nr-top-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 20px;
+  padding: 2px 6px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: var(--c-bg-error-normal);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  pointer-events: none;
+}
+
+// The app picker's capsule: the app shown — its icon, its name, its page muted — and a chevron.
+.nr-capsule {
+  min-width: 0;
+  max-width: 100%;
+  gap: 8px;
+  padding: 0 14px 0 12px;
+  border-radius: rail.$phone-button-size * 0.5;
+}
+
+.nr-capsule .nr-capsule-icon {
+  flex: 0 0 auto;
+  @include rail.tb-rail-icon(20px, 20);
+  color: var(--c-brand-accent);
+}
+
+.nr-capsule-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.nr-capsule-page {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--c-text-neutral-light);
+}
+
+.nr-capsule .nr-capsule-chevron {
+  flex: 0 0 auto;
+  margin-left: -2px;
+  @include rail.tb-rail-icon(18px, 20);
+  color: var(--c-text-neutral-semilight);
+}
+
+// A sheet open over the dashboard (the root's `tb-sheet-open`): the title bar steps aside (the sheet covers the screen).
 :host-context(.tb-sheet-open) .nr-top {
   visibility: hidden;
 }
 
-.nr-top-title {
-  flex: 0 1 auto;
-  min-width: 0;
-  margin: 0;
-  font-size: 18px;
-  font-weight: 500;
-  line-height: 26px;
-  color: var(--c-text-neutral-heavy);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.nr-top-sub {
-  flex: 0 0 auto;
-  font-size: 13px;
-  color: var(--c-text-neutral-light);
-  white-space: nowrap;
+// In the IoTA app the app draws the title bar (`nr-shell`, set by the rail): the page's own is left out.
+:host(.nr-shell) .nr-top {
+  display: none;
 }

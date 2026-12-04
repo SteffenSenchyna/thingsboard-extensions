@@ -115,8 +115,6 @@ This means you can import ThingsBoard internals directly — the build resolves 
 
 **`components/shared/`** — every piece the dashboards share: the page frame and rail, tables, filters, panels, forms, charts, the Organization, applications and Access stores, and the styles (`styles/_*.scss`). A change of look or behaviour goes here, never into one dashboard.
 
-**`ExamplesModule`** — reference widget implementations demonstrating cards, tables, charts, and action widgets. These are working examples of how to wire up ThingsBoard widget lifecycle APIs.
-
 **`sensors/`** — TS302 temperature sensor configuration widget. Standalone Angular component with reactive forms, three tabs (General, Calibration, Alarm), syncing against ThingsBoard device server attributes.
 
 ### Styling System

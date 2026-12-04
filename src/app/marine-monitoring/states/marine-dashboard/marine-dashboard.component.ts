@@ -419,6 +419,18 @@ export class MarineDashboardComponent implements OnInit, OnDestroy, NestedDashbo
   get railActive(): string {
     return this.view === "vessel" ? "vessels" : this.view;
   }
+
+  /** Nested: its alarms page's list, for the host's alarms button. */
+  get nestedAlarmCount(): number {
+    return this.panelAlarms.length;
+  }
+
+  /** Nested: its alarms page, from the host's alarms button (a second tap closes it). */
+  toggleAlarms(): void {
+    this.onRailBottomClick("alarms");
+    this.cd.detectChanges();
+  }
+
   /** Nested in the Home dashboard: a view picked from the menu beside its app in Home's rail. */
   selectRailPage(id: string): void {
     this.selectView(id);
@@ -2034,6 +2046,7 @@ export class MarineDashboardComponent implements OnInit, OnDestroy, NestedDashbo
       const v = vessels.get(a.originatorId);
       return { ...a, originatorName: v?.name || a.originatorName || "Unknown vessel" };
     });
+    this.host?.alarmsChanged(); // nested: the host's alarms button counts these
   }
 
   private applyDetailAlarms(): void {

@@ -8,8 +8,8 @@
         <tb-copy-box [value]="hostname || '—'" [fullWidth]="true" [inputSized]="true"></tb-copy-box>
       </tb-setting-field>
 
-      <tb-setting-field label="Name (Label)">
-        <input type="text" formControlName="label" placeholder="Set a name" aria-label="Name (Label)" />
+      <tb-setting-field label="Label">
+        <input type="text" formControlName="label" placeholder="Set a label" aria-label="Label" />
       </tb-setting-field>
 
       <tb-setting-field *ngIf="groups.length" label="Groups">
@@ -21,9 +21,22 @@
       <!-- A dashboard's own identity field (a gateway's applications), between the label and the note. -->
       <ng-content select="[identity]"></ng-content>
 
-      <tb-setting-field label="Note">
-        <textarea formControlName="description" rows="3" placeholder="Add a note" aria-label="Note"></textarea>
-      </tb-setting-field>
+      <!-- A phone's note: UniFi's — a row (its text, cut to a line, and a chevron) opening a page of its own, one filled text box. -->
+      <ng-container *ngIf="phone; else noteBox">
+        <tb-setting-field label="Note" class="ds-note-row" role="button" tabindex="0" aria-label="Note"
+                          (click)="noteOpen = true" (keydown.enter)="noteOpen = true">
+          <span class="ds-note-value" [class.ds-note-empty]="!form.value.description">{{ form.value.description || "Add a note" }}</span>
+          <mat-icon class="ds-note-chevron">chevron_right</mat-icon>
+        </tb-setting-field>
+        <tb-bottom-sheet from="right" [page]="true" title="Note" [open]="noteOpen" (closed)="noteOpen = false">
+          <textarea class="ds-note-page-box" formControlName="description" rows="6" placeholder="Add a note" aria-label="Note"></textarea>
+        </tb-bottom-sheet>
+      </ng-container>
+      <ng-template #noteBox>
+        <tb-setting-field label="Note">
+          <textarea formControlName="description" rows="3" placeholder="Add a note" aria-label="Note"></textarea>
+        </tb-setting-field>
+      </ng-template>
     </tb-setting-stack>
   </tb-card>
 

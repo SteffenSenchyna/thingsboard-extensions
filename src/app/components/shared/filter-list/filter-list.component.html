@@ -1,6 +1,6 @@
 <div *ngIf="heading" class="tbfl-heading">{{ heading }}</div>
-<!-- treeToggle: a tree's "Tree grouping" switch (its label, the switch at the row's end) — off, a flat list by name. -->
-<tb-ext-switch *ngIf="treeToggle && hasTree" class="tbfl-tree-toggle" label="Tree grouping" [labelFirst]="true" [ngModel]="treeOn"
+<!-- treeToggle: a tree's "Group by Market" switch (its label, the switch at the row's end) — off, a flat list by name. -->
+<tb-ext-switch *ngIf="treeToggle && hasTree" class="tbfl-tree-toggle" label="Group by Market" [labelFirst]="true" [ngModel]="treeOn"
                (ngModelChange)="treeOn = $event"></tb-ext-switch>
 
 <section class="tbfl-card">
@@ -13,8 +13,8 @@
     </button>
   </label>
 
-  <!-- "Selected (n)" — expands to the selection as removable chips (multi-select only). -->
-  <div *ngIf="multiple" class="tbfl-selected">
+  <!-- "Selected (n)" — expands to the selection as removable chips (multi-select only; not on a phone). -->
+  <div *ngIf="multiple && !phone" class="tbfl-selected">
     <button type="button" class="tbfl-selected-toggle" [class.open]="selectedOpen"
             [attr.aria-expanded]="selectedOpen" (click)="selectedOpen = !selectedOpen">
       <span>Selected ({{ chips.length }})</span>
@@ -39,7 +39,7 @@
   <!-- The rows (tbfl-rows: as wide as the widest — a long label scrolls the list sideways, never cut). -->
   <div *ngIf="!multiple" class="tbfl-list" role="radiogroup">
     <div class="tbfl-rows">
-      <div *ngFor="let n of visibleNodes; trackBy: trackByNode" class="tbfl-option" [class.disabled]="isDisabled(n.option)" tabindex="-1" role="presentation"
+      <div *ngFor="let n of shownNodes; trackBy: trackByNode" class="tbfl-option" [class.disabled]="isDisabled(n.option)" tabindex="-1" role="presentation"
            (click)="onRowClick(n.option, $event)" (keydown.enter)="onRowClick(n.option, $event)">
         <button type="button" class="tbfl-radio-row" role="radio" [attr.aria-checked]="isSelected(n.option.id)"
                 [disabled]="isDisabled(n.option)" (click)="pick(n.option)">
@@ -53,12 +53,17 @@
 
   <div #list *ngIf="multiple" class="tbfl-list">
     <div class="tbfl-rows">
-      <ng-container *ngFor="let n of visibleNodes; trackBy: trackByNode">
-        <ng-container *ngTemplateOutlet="treeRow; context: { $implicit: n, depth: 0, last: false }"></ng-container>
+      <ng-container *ngFor="let n of shownNodes; trackBy: trackByNode">
+        <ng-container *ngTemplateOutlet="phoneTree ? groupRow : treeRow; context: { $implicit: n, depth: 0, last: false }"></ng-container>
       </ng-container>
     </div>
     <div *ngIf="!visibleNodes.length" class="tbfl-empty">{{ emptyText }}</div>
   </div>
+
+  <!-- A phone: a long list's first rows, then "Show More" (UniFi's filter drawer) — "Show Less" folds them again. -->
+  <button *ngIf="phoneCapped" type="button" class="tbfl-more" [attr.aria-expanded]="phoneMore" (click)="phoneMore = !phoneMore">
+    {{ phoneMore ? "Show Less" : "Show More" }}
+  </button>
 
   <!-- A row and, a parent's, the rows under it (any depth). The top level: a twisty folding it (a spacer on a leaf, in a tree). Under it:
        past the branch — the elbow into its box, the line on to the next sibling (not on the last), each level a step further in. -->
@@ -92,6 +97,35 @@
         </ng-container>
       </div>
     </div>
+  </ng-template>
+
+  <!-- A phone's tree (phoneTree): a parent a row that opens and closes (its name, its count, a chevron) over its rows — a selectable
+       parent's own value first; an option a row of its box. -->
+  <ng-template #groupRow let-n>
+    <ng-container *ngIf="n.children.length; else groupOption">
+      <button type="button" class="tbfl-group" [class.open]="isGroupOpen(n)" [attr.aria-expanded]="isGroupOpen(n)" (click)="toggleGroup(n)">
+        <span class="tbfl-group-label">{{ labelOf(n.option) }}</span>
+        <mat-icon>expand_more</mat-icon>
+      </button>
+      <div class="tbfl-group-rows" [class.open]="isGroupOpen(n)" [attr.inert]="isGroupOpen(n) ? null : ''">
+        <div class="tbfl-group-inner">
+          <div *ngIf="n.option.selectable" class="tbfl-option" [class.disabled]="isOwnDisabled(n.option)">
+            <tb-ext-checkbox class="tbfl-check" [label]="ownLabelOf(n.option)" [ngModel]="isSelected(n.option.id)"
+                             (ngModelChange)="toggleOwn(n.option)" [disabled]="isOwnDisabled(n.option)"></tb-ext-checkbox>
+          </div>
+          <ng-container *ngFor="let c of n.children; trackBy: trackByNode">
+            <ng-container *ngTemplateOutlet="groupRow; context: { $implicit: c }"></ng-container>
+          </ng-container>
+        </div>
+      </div>
+    </ng-container>
+    <ng-template #groupOption>
+      <div class="tbfl-option" [class.disabled]="isDisabled(n.option)" tabindex="-1" role="presentation"
+           (click)="onRowClick(n.option, $event)" (keydown.enter)="onRowClick(n.option, $event)">
+        <tb-ext-checkbox class="tbfl-check" [label]="labelOf(n.option)" [ngModel]="state(n.option)" (ngModelChange)="toggle(n.option)"
+                         [disabled]="isDisabled(n.option) || !leafIds(n.option).length"></tb-ext-checkbox>
+      </div>
+    </ng-template>
   </ng-template>
 
   <!-- The links (multi-select only; a single-choice list ends with its rows), and at the right — while the list hides rows, or is

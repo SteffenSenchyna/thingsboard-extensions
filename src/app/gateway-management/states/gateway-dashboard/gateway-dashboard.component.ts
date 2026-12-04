@@ -1327,6 +1327,17 @@ export class GatewayDashboardComponent implements OnInit, OnDestroy, NestedDashb
     return this.page === "settings" ? this.settingsSection : this.page;
   }
 
+  /** Nested: its alarms page's list, for the host's alarms button. */
+  get nestedAlarmCount(): number {
+    return this.panelAlarms.length;
+  }
+
+  /** Nested: its alarms page, from the host's alarms button (a second tap closes it). */
+  toggleAlarms(): void {
+    this.onRailBottomClick("alarms");
+    this.cd.detectChanges();
+  }
+
   selectRailPage(id: string): void {
     if (this.pages.some((p) => p.id === id)) {
       this.selectPage(id);
@@ -3919,6 +3930,7 @@ export class GatewayDashboardComponent implements OnInit, OnDestroy, NestedDashb
       return { ...a, originatorName: d?.name ?? a.originatorName };
     };
     this.panelAlarms = this.allAlarms.filter((a) => names.has(a.originatorId)).map(named);
+    this.host?.alarmsChanged(); // nested: the host's alarms button counts these
     this.alarmCounts = countAlarmsByOriginator(this.allAlarms);
     const id = this.selectedGateway?.id;
     this.detailAlarms = id ? this.allAlarms.filter((a) => a.originatorId === id) : [];

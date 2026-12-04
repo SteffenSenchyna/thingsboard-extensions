@@ -1,0 +1,71 @@
+<!-- Beside the popover: a tap there closes it (the page under it untouched). -->
+<div class="ap-backdrop" [class.ap-shown]="open" aria-hidden="true" (click)="closed.emit()"></div>
+
+<div class="ap" role="dialog" [attr.aria-label]="mode === 'menu' ? 'Menu' : 'Switch app'" [class.ap-shown]="open"
+     [attr.inert]="open ? null : ''">
+
+  <!-- The apps (UniFi's site selector): the search and the filter button, the filters as pills while it's lit, the cards, "All apps". -->
+  <ng-container *ngIf="mode === 'apps'">
+    <div class="ap-search">
+      <tb-search-box class="ap-search-box" [capsule]="true" [(terms)]="terms" [(text)]="text" (searchChange)="search = $event"></tb-search-box>
+      <button type="button" class="ap-round" [class.on]="filtersShown || filter !== 'all'" [attr.aria-pressed]="filtersShown"
+              aria-label="Filters" (click)="filtersShown = !filtersShown">
+        <mat-icon>filter_list</mat-icon>
+      </button>
+    </div>
+    <div *ngIf="filtersShown" class="ap-pills" role="radiogroup" aria-label="Filters">
+      <button *ngFor="let f of filters" type="button" class="ap-pill" role="radio" [class.on]="f.id === filter"
+              [attr.aria-checked]="f.id === filter" (click)="setFilter(f.id)">{{ f.label }}</button>
+    </div>
+    <div class="ap-scroll">
+      <div *ngIf="shownApps.length; else none" class="ap-cards">
+        <tb-app-card *ngFor="let app of shownApps; trackBy: trackById" [app]="app" [selected]="isActive(app)" [inPanel]="true"
+                     (pick)="choose(app)"></tb-app-card>
+      </div>
+      <ng-template #none><p class="ap-none">No results found</p></ng-template>
+      <ng-container *ngTemplateOutlet="pageList"></ng-container>
+    </div>
+    <button *ngIf="home" type="button" class="ap-all" (click)="choose(home)">All apps</button>
+  </ng-container>
+
+  <!-- The rest of the rail (Home's menu), or every page of a rail with no apps: tiles in the rail's groups, the open app's pages, chips. -->
+  <div *ngIf="mode !== 'apps'" class="ap-scroll">
+    <div *ngFor="let group of groups" class="ap-tiles">
+      <button *ngFor="let item of group; trackBy: trackById" type="button" class="ap-tile" [class.on]="isActive(item)"
+              [attr.aria-current]="isActive(item) ? 'page' : null" (click)="choose(item)">
+        <ng-container *ngTemplateOutlet="icon; context: { $implicit: item }"></ng-container>
+        <span class="ap-label">{{ item.label }}</span>
+        <span *ngIf="item.badge" class="ap-count">{{ count(item.badge) }}</span>
+      </button>
+    </div>
+    <ng-container *ngTemplateOutlet="pageList"></ng-container>
+    <div *ngIf="extra.length" class="ap-chips">
+      <button *ngFor="let item of extra; trackBy: trackById" type="button" class="ap-chip" [class.on]="active === item.id || !!item.on"
+              (click)="choose(item)">
+        <ng-container *ngTemplateOutlet="icon; context: { $implicit: item }"></ng-container>
+        <span>{{ item.label }}</span>
+        <span *ngIf="item.badge" class="ap-count">{{ count(item.badge) }}</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- The open app's pages: a grouped list under its name, the page shown ticked. -->
+<ng-template #pageList>
+  <div *ngIf="current as app" class="ap-pages">
+    <span class="ap-pages-title">{{ app.label }}</span>
+    <div class="ap-pages-list">
+      <button *ngFor="let page of app.children; trackBy: trackById" type="button" class="ap-page" [class.on]="active === page.id"
+              [attr.aria-current]="active === page.id ? 'page' : null" (click)="choose(page)">
+        <ng-container *ngTemplateOutlet="icon; context: { $implicit: page }"></ng-container>
+        <span class="ap-label">{{ page.label }}</span>
+        <span *ngIf="page.badge" class="ap-count">{{ count(page.badge) }}</span>
+        <mat-icon *ngIf="active === page.id" class="ap-check" aria-hidden="true">check</mat-icon>
+      </button>
+    </div>
+  </div>
+</ng-template>
+
+<ng-template #icon let-item>
+  <mat-icon class="ap-icon">{{ item.logo ? "" : item.icon }}<span *ngIf="item.logo" class="ap-logo" [style.--ap-logo]="logoUrl(item.logo)"></span></mat-icon>
+</ng-template>

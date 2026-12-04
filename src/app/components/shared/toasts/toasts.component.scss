@@ -37,8 +37,9 @@
   pointer-events: none;
 }
 
-// A phone (the dashboard root's `tb-phone`): across the dashboard's top (the rail is a tab bar at its foot there).
+// A phone (the dashboard root's `tb-phone`): across the dashboard's top, clear of the status bar.
 :host-context(.tb-phone) {
+  top: calc(#{rail.$phone-safe-top} + 8px);
   left: 16px;
   right: 16px;
   width: auto;

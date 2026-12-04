@@ -75,3 +75,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+// The severities' pills on a phone sit on the card: on the page's own black, so an unpicked one doesn't melt into it; from the left,
+// under the row's toggles.
+tb-severity-boxes {
+  --svb-pill-fill: var(--c-bg-neutral-min);
+  --svb-pill-align: flex-start;
+}

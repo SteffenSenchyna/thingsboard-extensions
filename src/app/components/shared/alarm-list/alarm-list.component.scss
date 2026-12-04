@@ -19,12 +19,64 @@
 @use "../styles/card";
 @use "../styles/status";
 @use "../styles/event-row";
+@use "../styles/form";
+@use "../styles/rail";
 
 :host {
   display: flex;
   flex-direction: column;
   gap: card.$card-stack-gap;
   font-family: Roboto, "Helvetica Neue", sans-serif;
+}
+
+/* ---- A phone's alarms page: the search, its filter button, the severities' pills (`searchBar`) ---------------------------- */
+
+// The list's top, scrolling with it (up under the page's title bar).
+.al-search {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: rail.$phone-edge 0 4px;
+}
+
+.al-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.al-search-box {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+// A round filled button beside the search (UniFi's, the app picker's), lit on the brand tint while the pills show or one's picked.
+.al-filter {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: form.$search-capsule-height;
+  height: form.$search-capsule-height;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: form.$phone-fill;
+  color: var(--c-text-neutral-heavy);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.1s ease, color 0.1s ease;
+
+  mat-icon {
+    font-size: 22px;
+    width: 22px;
+    height: 22px;
+  }
+
+  &.on {
+    background: light-dark(var(--c-bg-brand-semilight), var(--c-bg-brand-extralight));
+    color: var(--c-brand-accent);
+  }
 }
 
 /* ---- Alarm row ----------------------------------------------------------- */
@@ -46,4 +98,9 @@
 // The device a row is of (`showOriginator`: a station's PLC or a pump), in the title's colour — what tells its rows apart.
 .al-originator {
   color: var(--c-text-neutral-heavy);
+}
+
+// The Alarms tab's filters' sidebar layout: only its Filters page shows (a phone's), nothing in the page's flow.
+.al-filters-host {
+  height: 0;
 }

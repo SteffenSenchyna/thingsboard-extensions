@@ -58,33 +58,10 @@ $tab-radius: 10px;
   }
 }
 
-// A phone's panel comes from the right edge, a sliver of the page left at its left: the strip in that sliver, on the panel's edge
-// as on a wider screen (on the window, as the panel — it may stand in a nested app's root, under Home's title).
-:host-context(.tb-phone) {
-  // One piece with the panel: moved as it moves (`--tb-panel-shift`, set by the panel — its drag, its slide out by its own
-  // width), at its timing, and at once while it follows the finger (`tb-panel-dragging`). No fade: it stays solid as it slides
-  // out with the panel, gone once the slide is over.
-  .pt-strip {
-    position: fixed;
-    z-index: panel.$phone-sheet-edge-z;
-    top: 12px;
-    right: calc(100% - #{panel.$phone-panel-inset});
-    opacity: 1;
-    transform: translateX(var(--tb-panel-shift, 0px));
-    transition:
-      transform $panel-slide-duration $panel-slide-easing,
-      visibility 0s linear $panel-slide-duration;
-
-    &.pt-shown {
-      transition: transform $panel-slide-duration $panel-slide-easing;
-    }
-  }
-
-  // A finger has no hover: no bubble, and no × (the sheet's own close, or a swipe, ends the trail).
-  .pt-tip,
-  .pt-close {
-    display: none;
-  }
+// A phone's panel is a page over the whole screen (`tb-detail-panel`): no sliver beside it for the strip — left out; the page's back
+// (or a swipe) ends the trail.
+:host-context(.tb-phone) .pt-strip {
+  display: none;
 }
 
 .pt-item {

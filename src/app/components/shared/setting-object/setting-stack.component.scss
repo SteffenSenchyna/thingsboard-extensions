@@ -22,3 +22,454 @@
   flex-direction: column;
   gap: form.$field-gap;
 }
+
+/* ---- A phone: UniFi's settings rows ------------------------------------------------------------------------------------------
+   On a phone a settings card reads as UniFi Network's do (docs: thingsboard-mobile's UniFi reference, §5 Cards and rows, §7 Forms):
+   a card of rows split by hairlines, each a label at its start and its value or control at its end — no boxed fields:
+   - a text field borderless, its text at the row's end; a note under its label, the row's width;
+   - a select its value and a chevron at the row's end (its options open under the row, the row's width);
+   - a number its value and unit at the row's end, no steppers (the number keyboard); a slider's number there too, the slider
+     the row's width under it;
+   - a button group a segmented control (the dashboards' tabs' look) — at the row's end, or the row's width from three options;
+   - a checkbox, and a setting's heading switch, an iOS switch at the row's end.
+   Here, not in the controls: a settings form's look on a phone alone — the same controls elsewhere (a filter, a dialog) keep
+   theirs. */
+
+$phone-row-height: 48px;
+$phone-hairline: 0.5px solid light-dark(var(--c-border-neutral-light), var(--c-border-neutral-normal));
+$phone-text-size: 15px;
+// A switch's track: grey off, the brand accent on (UniFi's / iOS's).
+$phone-switch-off: light-dark(#e3e5ea, #4a4b51);
+
+@mixin phone-switch-track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 51px;
+  height: 31px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 999px;
+  background: $phone-switch-off;
+  transition: background 0.25s ease;
+}
+
+@mixin phone-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:host-context(.tb-phone) {
+  gap: 0;
+}
+
+/* The rows: a field, a checkbox, an object's switch or name, a section's heading — a hairline above each but the card's first. */
+:host-context(.tb-phone) ::ng-deep {
+  tb-setting-field,
+  tb-ext-checkbox,
+  .tbso-gate-row,
+  .tbso-label,
+  .tbss-head {
+    box-sizing: border-box;
+    min-height: $phone-row-height;
+    padding: 8px 0;
+    border-top: $phone-hairline;
+  }
+
+  // The bulk editor's "Disable" beside a heading switch: in its row, not one of its own.
+  .tbso-gate-row tb-ext-checkbox {
+    min-height: 0;
+    padding: 0;
+    border-top: 0;
+  }
+
+  // A row in a row (side-by-side fields, two-a-row checkboxes): one under another, full width.
+  tb-setting-checks,
+  tb-setting-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  tb-setting-row > * {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  // The hairlines part the settings: no rule of their own, no indent.
+  tb-setting-divider {
+    display: none;
+  }
+
+  .tbso-body-wrap.expanded {
+    margin-top: 0;
+  }
+
+  .tbso-body,
+  .tbso-body-wrap:not(.expanded) .tbso-body {
+    gap: 0;
+    margin-left: 0;
+    padding: 0;
+    border-left: 0;
+  }
+
+  // A section's heading and a setting's plain name: UniFi's section label — small, muted.
+  .tbss-head,
+  .tbso-label {
+    display: flex;
+    align-items: flex-end;
+    padding-bottom: 6px;
+  }
+
+  .tbss-heading,
+  .tbso-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--c-text-neutral-light);
+  }
+
+  /* A field: its label at the row's start, its control at the end; what needs the width under them. */
+  tb-setting-field {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 6px;
+  }
+
+  .tbsf-label {
+    grid-row: 1;
+    grid-column: 1;
+    margin: 0;
+    font-size: $phone-text-size;
+    color: var(--c-text-neutral-heavy);
+  }
+
+  // (`:where` keeps it the weakest rule here, so a control's own placement below — a note's, a wide group's — wins.)
+  tb-setting-field > :where(:not(.tbsf-label):not(.tbsf-hint)) {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+    min-width: 0;
+  }
+
+  // An info icon: a button opening its note on the info sheet (`tbTip`'s) — a finger's room around it.
+  .tbsf-info {
+    position: relative;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -12px;
+    }
+  }
+
+  .tbsf-hint {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  // A text field: borderless, its text at the row's end.
+  tb-setting-field > input {
+    justify-self: stretch;
+    width: 100%;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: $phone-text-size;
+    text-align: right;
+    caret-color: var(--c-brand-accent);
+  }
+
+  // A note: under its label, the row's width, borderless.
+  tb-setting-field > textarea {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: $phone-text-size;
+    resize: none;
+    caret-color: var(--c-brand-accent);
+  }
+
+  tb-setting-field > input::placeholder,
+  tb-setting-field > textarea::placeholder {
+    color: var(--c-text-neutral-light);
+    opacity: 0.7;
+  }
+
+  // Red where its value can't be saved: the text itself (there's no edge to colour).
+  tb-setting-field.tbsf-invalid > input,
+  tb-setting-field.tbsf-invalid > textarea {
+    color: var(--c-text-error-normal);
+  }
+
+  // A copy box (a read-only name): its text at the row's end, muted, in the rows' face; a tap copies it. No copy button — it shows
+  // on hover, which a finger hasn't, and its room only cut the name short.
+  tb-setting-field > tb-copy-box {
+    justify-self: stretch;
+  }
+
+  tb-setting-field .tb-copy-box {
+    justify-content: flex-end;
+    width: 100%;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    font-size: $phone-text-size;
+    color: var(--c-text-neutral-light);
+
+    .tb-copy-text {
+      padding: 0;
+    }
+
+    .tb-copy-btn {
+      display: none;
+    }
+  }
+
+  /* A select: its value and a chevron at the row's end; its options open under the row, the row's width. */
+  tb-setting-field > tb-select {
+    display: contents;
+  }
+
+  tb-setting-field > tb-select .tbs-trigger {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+    justify-content: flex-end;
+    width: auto;
+    max-width: 100%;
+    min-width: 0;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: $phone-text-size;
+    color: var(--c-text-neutral-light);
+  }
+
+  tb-setting-field > tb-select .tbs-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  tb-setting-field > tb-select .tbs-filter {
+    text-align: right;
+    font-size: $phone-text-size;
+  }
+
+  tb-setting-field > tb-select .tbs-chevron {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: var(--c-icon-neutral-light);
+  }
+
+  tb-setting-field > tb-select .tbs-panel-wrap {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  /* A number: its value and unit at the row's end, borderless, no steppers (the number keyboard). */
+  tb-setting-field tb-number-box {
+    width: auto;
+  }
+
+  tb-setting-field .nb-box {
+    justify-content: flex-end;
+    width: auto;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  tb-setting-field .nb-num {
+    width: 5ch;
+    padding: 0;
+    font-size: $phone-text-size;
+    text-align: right;
+    color: var(--c-text-neutral-heavy);
+    caret-color: var(--c-brand-accent);
+  }
+
+  tb-setting-field .nb-box:focus-within .nb-num {
+    color: var(--c-brand-accent);
+  }
+
+  tb-setting-field .nb-unit {
+    margin-left: 4px;
+    font-size: $phone-text-size;
+    color: var(--c-text-neutral-light);
+  }
+
+  tb-setting-field .nb-steppers {
+    display: none;
+  }
+
+  /* A slider: its number at the row's end, the slider the row's width under it. */
+  tb-setting-field > tb-slider-stepper,
+  tb-setting-field > tb-slider-stepper .ss-row {
+    display: contents;
+  }
+
+  tb-setting-field > tb-slider-stepper .ss-box {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+  }
+
+  tb-setting-field > tb-slider-stepper .ss-track {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    width: 100%;
+    margin: 0 0 2px;
+  }
+
+  tb-setting-field > tb-slider-stepper .ss-disabled > * {
+    opacity: 0.6;
+  }
+
+  /* A button group: its picked option and a chevron at the row's end, its options on their page (`tb-button-group` on a
+     phone). */
+  tb-setting-field > tb-button-group {
+    min-width: 0;
+  }
+
+  /* A checkbox: its label (and note) at the row's start, an iOS switch at its end. A bulk edit's "mixed" a dimmed track, its knob
+     in the middle. */
+  tb-ext-checkbox {
+    display: flex;
+    align-items: center;
+  }
+
+  .cb-wrap {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .cb {
+    display: contents;
+  }
+
+  .cb-label {
+    order: 1;
+    font-size: $phone-text-size;
+  }
+
+  .cb-wrap > tb-info-icon {
+    order: 2;
+  }
+
+  .cb-box {
+    order: 3;
+    margin-left: auto;
+    @include phone-switch-track;
+    cursor: pointer;
+
+    &::after {
+      content: "";
+      @include phone-switch-knob;
+    }
+
+    .cb-check {
+      display: none;
+    }
+  }
+
+  .cb.checked .cb-box {
+    background: var(--c-brand-accent);
+    border: 0;
+  }
+
+  .cb.checked .cb-box::after {
+    transform: translateX(20px);
+  }
+
+  .cb.indeterminate .cb-box {
+    background: color-mix(in srgb, var(--c-brand-accent) 40%, $phone-switch-off);
+  }
+
+  .cb.indeterminate .cb-box::after {
+    transform: translateX(10px);
+  }
+
+  // The bulk editor's "Disable" beside a heading switch: its label, then its switch.
+  .tbso-gate-row tb-ext-checkbox .cb-box {
+    margin-left: 8px;
+  }
+
+  /* A setting's heading switch: its name at the row's start, an iOS switch at its end. */
+  .tbso-gate-row {
+    display: flex;
+    align-items: center;
+  }
+
+  .tbso-gate tb-ext-switch .sw {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .tbso-gate tb-ext-switch .sw-label {
+    order: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: $phone-text-size;
+    text-align: left;
+  }
+
+  .tbso-gate tb-ext-switch .sw-track {
+    order: 1;
+    @include phone-switch-track;
+  }
+
+  .tbso-gate tb-ext-switch .sw-thumb {
+    @include phone-switch-knob;
+    transform: none;
+  }
+
+  .tbso-gate tb-ext-switch .sw.checked .sw-track {
+    background: var(--c-brand-accent);
+  }
+
+  .tbso-gate tb-ext-switch .sw.checked .sw-thumb {
+    background: #fff;
+    transform: translateX(20px);
+  }
+}
+
+/* The card's first row: no hairline above it (the card's top edge is its edge). */
+:host-context(.tb-phone) ::ng-deep > :is(tb-setting-field, tb-ext-checkbox):first-child,
+:host-context(.tb-phone) ::ng-deep > :is(tb-setting-checks, tb-setting-row):first-child > :first-child,
+:host-context(.tb-phone) ::ng-deep > tb-setting-object:first-child > :is(.tbso-gate-row, .tbso-label),
+:host-context(.tb-phone) ::ng-deep > tb-setting-section:first-child > .tbss-head,
+:host-context(.tb-phone) ::ng-deep > tb-setting-section:first-child > tb-setting-object:first-child > :is(.tbso-gate-row, .tbso-label),
+// A first setting with neither switch nor name (Alarm reporting's): its first field.
+:host-context(.tb-phone) ::ng-deep > tb-setting-object:first-child > .tbso-body-wrap:first-child > .tbso-body > :first-child,
+:host-context(.tb-phone) ::ng-deep > tb-setting-section:first-child > tb-setting-object:first-child > .tbso-body-wrap:first-child > .tbso-body > :first-child {
+  border-top: 0;
+}

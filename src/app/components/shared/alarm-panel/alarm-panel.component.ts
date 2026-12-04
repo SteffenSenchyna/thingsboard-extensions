@@ -28,6 +28,7 @@ import { EntityDetailPanelComponent } from "../entity-detail-panel/entity-detail
 import { SegmentOption } from "../segmented-control/segmented-control.component";
 import { BottomSheetComponent } from "../bottom-sheet/bottom-sheet.component";
 import { DashboardRootDirective } from "../dashboard/dashboard-root.directive";
+import { inMobileShell } from "../dashboard/mobile-app";
 
 /**
  * The alarms side panel every dashboard opens from its bell: the shared side
@@ -37,17 +38,19 @@ import { DashboardRootDirective } from "../dashboard/dashboard-root.directive";
  * backend keeps on every device (site-locations.ts), read once per originator,
  * named from the Site assets (read once, with the first originators' — a site
  * the viewer can't read shows by its code) (`ctx`). Placed in the dashboard
- * root, like the other side panels. On a phone (the dashboard root's `tb-phone`) it opens in `tb-bottom-sheet from="right"`:
- * from the right edge still, the window's height, its left corners rounded — swiped right, it closes.
+ * root, like the other side panels. On a phone (the dashboard root's `tb-phone`) it's a page pushed over the dashboard
+ * (`tb-bottom-sheet [page]`), as UniFi's System Logs: the whole screen, its own title bar — a back button and "Alarms" — and
+ * swiped right, it closes. Its list has a search on top, with a filter button over the severities as pills (the list's `searchBar`:
+ * the app picker's, UniFi's). Each dashboard hands it its own alarms (an app's, Home's every one).
  */
 @Component({
   selector: "tb-alarm-panel",
   standalone: true,
   imports: [NgIf, NgTemplateOutlet, EntityDetailPanelComponent, AlarmListComponent, BottomSheetComponent],
   template: `
-    <!-- A phone: a panel from the right edge (as on a wider screen), its corners rounded, swiped right to close. -->
-    <tb-bottom-sheet *ngIf="phone; else side" from="right" [open]="open" icon="notifications" title="Alarms" [subtitle]="subtitle"
-                     (closed)="closed.emit()">
+    <!-- A phone: a page pushed over the dashboard, its own title bar (a back button, "Alarms"), swiped right to close. -->
+    <tb-bottom-sheet *ngIf="phone; else side" from="right" [page]="true" [tab]="tab" [open]="open" icon="notifications" title="Alarms"
+                     [subtitle]="subtitle" (closed)="closed.emit()">
       <ng-container *ngTemplateOutlet="list"></ng-container>
     </tb-bottom-sheet>
     <ng-template #side>
@@ -65,7 +68,9 @@ import { DashboardRootDirective } from "../dashboard/dashboard-root.directive";
       </tb-entity-detail-panel>
     </ng-template>
     <ng-template #list>
-      <tb-alarm-list [alarms]="shown" [grouped]="true" [loading]="loading" (clear)="clear.emit($event)"></tb-alarm-list>
+      <tb-alarm-list [alarms]="shown" [grouped]="true" [loading]="loading" [searchBar]="phone && !tab" [titleSearch]="tab && open"
+                     (clear)="clear.emit($event)">
+      </tb-alarm-list>
     </ng-template>
   `,
   // No box of its own: the side panel positions itself against the dashboard root.
@@ -106,6 +111,11 @@ export class AlarmPanelComponent implements OnChanges {
   /** Laid out for a phone: `tb-bottom-sheet from="right"`, not the side panel. */
   get phone(): boolean {
     return !!this.root?.phone;
+  }
+
+  /** In the IoTA app on a phone: the app's Alarms tab's page (shown in place, the app's bars staying), not a pushed page. */
+  get tab(): boolean {
+    return this.phone && inMobileShell();
   }
 
   ngOnChanges(): void {

@@ -22,6 +22,7 @@ import { SummaryCardsComponent } from "../../../components/shared/summary-cards/
 import { StatGridComponent, StatItem } from "../../../components/shared/stat-grid/stat-grid.component";
 import { DataTableCellDirective, DataTableColumn, DataTableComponent, DataTablePhoneRole } from "../../../components/shared/data-table/data-table.component";
 import { StatusPillComponent } from "../../../components/shared/status-pill/status-pill.component";
+import { DashboardRootDirective } from "../../../components/shared/dashboard/dashboard-root.directive";
 import { Insight, InsightListComponent } from "../../../components/shared/insight-list/insight-list.component";
 import { LineChartComponent } from "../../../components/shared/line-chart/line-chart.component";
 import { AsphaltReport } from "./asphalt-reports.models";
@@ -79,12 +80,21 @@ export class AsphaltReportsComponent {
 
   /** The folded sections open — an insight's click opens its own. */
   open: Record<ReportSection, boolean> = { slots: false, tanks: false, movements: false };
+  /** A phone: the folded sections on a page of their own — an insight's click pushes its own. */
+  page: Record<ReportSection, boolean> = { slots: false, tanks: false, movements: false };
+  /** The dashboard's root: laid out for a phone or not. */
+  private readonly root = inject(DashboardRootDirective, { optional: true });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** An insight clicked: its section opened, then scrolled into view once it has (scrolled before, it stops at its heading). */
   openInsight(insight: Insight): void {
     const target = insight.target as ReportSection | undefined;
     if (!target || !(target in this.open)) {
+      return;
+    }
+    if (this.root?.phone) {
+      // A phone: its table on a page pushed over the dashboard (UniFi's), not unfolded down the page.
+      this.page = { ...this.page, [target]: true };
       return;
     }
     const wasOpen = this.open[target];

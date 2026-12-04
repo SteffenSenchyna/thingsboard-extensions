@@ -45,3 +45,8 @@
     color: var(--c-text-error-normal);
   }
 }
+
+// A phone: the links sit in the table's header, spaced by its gap — no dividers.
+:host-context(.tb-phone) .tl-divider {
+  display: none;
+}

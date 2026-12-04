@@ -18,7 +18,17 @@
        so the body smoothly grows/collapses (content stays mounted). -->
   <div class="cc-body-wrap" [class.expanded]="expanded || !collapsible" (transitionend)="onBodyTransitionEnd()">
     <div class="cc-body">
-      <ng-content></ng-content>
+      <ng-container *ngIf="!bodyInPage" [ngTemplateOutlet]="body"></ng-container>
     </div>
   </div>
 </section>
+
+<!-- Its body, shown in the card — or on its page (`pageOpen`), never both. -->
+<ng-template #body><ng-content></ng-content></ng-template>
+
+<!-- `pageOpen`: its body on a page pushed over the dashboard (a phone's — the alarms' page: a back button, its title in the
+     middle), slid in from the right and swiped away. The body stays there until the card is opened in place again. -->
+<tb-bottom-sheet *ngIf="bodyInPage" from="right" [page]="true" [open]="sheetOpen" [icon]="icon" [title]="title"
+                 (closed)="closePage()">
+  <ng-container [ngTemplateOutlet]="body"></ng-container>
+</tb-bottom-sheet>

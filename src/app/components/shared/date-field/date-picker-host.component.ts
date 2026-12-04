@@ -17,6 +17,8 @@
 import { ChangeDetectorRef, Component, ElementRef, OnDestroy } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { DateRangePickerComponent, TbDateRange } from "../date-range-picker/date-range-picker.component";
+import { DateRangeSheetComponent } from "../date-range-sheet/date-range-sheet.component";
+import { isPhoneLayout } from "../dashboard/dashboard-root.directive";
 
 /** What a field asks the dashboard's calendar for. */
 export interface DatePickRequest {
@@ -40,7 +42,8 @@ const HOSTS = new WeakMap<Element, DatePickerHostComponent>();
  * confirm dialog and the toasts — so it takes the dashboard's theme and no
  * side panel or scrolling card clips it. A field finds the nearest one above
  * it (an app nested in Home: the app's own, else Home's) and opens it under
- * itself. Every dashboard with a date field places one:
+ * itself — on a phone, UniFi's Time Range card from the screen's foot instead (`tb-date-range-sheet`). Every dashboard with a
+ * date field places one:
  *
  * ```html
  * <tb-date-picker-host></tb-date-picker-host>
@@ -49,8 +52,10 @@ const HOSTS = new WeakMap<Element, DatePickerHostComponent>();
 @Component({
   selector: "tb-date-picker-host",
   standalone: true,
-  imports: [CommonModule, DateRangePickerComponent],
-  template: `<tb-date-range-picker [open]="!!request" [anchor]="request?.anchor ?? null" [range]="request?.range ?? null" [mode]="request?.mode ?? 'range'"
+  imports: [CommonModule, DateRangePickerComponent, DateRangeSheetComponent],
+  template: `<tb-date-range-sheet [open]="!!request && phone" [range]="request?.range ?? null" [mode]="request?.mode ?? 'range'"
+                                  [future]="!!request?.future" [min]="request?.min ?? null" (applied)="onApplied($event)" (cancelled)="close()"></tb-date-range-sheet>
+             <tb-date-range-picker [open]="!!request && !phone" [anchor]="request?.anchor ?? null" [range]="request?.range ?? null" [mode]="request?.mode ?? 'range'"
                                    [future]="!!request?.future" [min]="request?.min ?? null" (applied)="onApplied($event)" (cancelled)="close()"></tb-date-range-picker>`,
   // Boxes nothing: the calendar positions against the dashboard root.
   styles: [":host { display: contents; }"],
@@ -58,6 +63,8 @@ const HOSTS = new WeakMap<Element, DatePickerHostComponent>();
 export class DatePickerHostComponent implements OnDestroy {
   /** The field's ask while its calendar is open; null — closed. */
   request: DatePickRequest | null = null;
+  /** The dashboard is laid out for a phone (read as a field opens it): the sheet, not the calendar under the field. */
+  phone = false;
   private owner: object | null = null;
 
   constructor(
@@ -86,6 +93,7 @@ export class DatePickerHostComponent implements OnDestroy {
     this.request = null;
     this.cd.detectChanges();
     this.owner = owner;
+    this.phone = isPhoneLayout(request.anchor);
     this.request = request;
     this.cd.detectChanges();
   }

@@ -48,6 +48,11 @@
   height: form.$compact-control-height;
 }
 
+// A phone's: a filled capsule (no ring while it has focus: its icon lights, the caret blinks — as the app's own search fields).
+:host(.tbsb-capsule) .tbsb {
+  @include form.tb-search-capsule;
+}
+
 .tbsb-icon {
   flex: 0 0 auto;
   margin-right: 2px;

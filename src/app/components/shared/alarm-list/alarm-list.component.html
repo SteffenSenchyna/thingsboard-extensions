@@ -7,8 +7,36 @@
                         [memberIds]="memberIds" [memberLabel]="memberLabel"></tb-alarm-subscriptions>
 
 <ng-container *ngIf="!forDevice || view === 'alarms'">
-<!-- Severity filter: four equal boxes, each a 1–4 segment bar with its name in a bubble (a click on the picked one clears it). -->
-<tb-severity-boxes [selected]="severityFilter" (selectedChange)="setSeverity($event)"></tb-severity-boxes>
+<!-- A phone's alarms page (`searchBar`): the app picker's search — a filled capsule, the round filter button beside it — the
+     severities as pills under them while the button's lit (UniFi's severity chips); it scrolls up under the page's title bar with
+     the list. -->
+<div *ngIf="searchBar || titleSearch; else boxes" class="al-search">
+  <div *ngIf="searchBar" class="al-search-row">
+    <tb-search-box class="al-search-box" [capsule]="true" [(terms)]="searchChips" [(text)]="searchText"
+                   (searchChange)="setSearch($event)"></tb-search-box>
+    <button type="button" class="al-filter" [class.on]="filtersShown || !!severityFilter.length" [attr.aria-pressed]="filtersShown"
+            aria-label="Filters" (click)="filtersShown = !filtersShown">
+      <mat-icon>filter_list</mat-icon>
+    </button>
+  </div>
+  <tb-severity-boxes *ngIf="filtersShown && searchBar" mode="many" [pills]="true" [picked]="severityFilter" (pickedChange)="setSeverities($event)">
+  </tb-severity-boxes>
+</div>
+<!-- The IoTA app's Alarms tab: the filters as every dashboard's — a sidebar layout's, whose Filters button (beside the search in the
+     title bar) opens its Filters page. Nothing beside it: the list stays the page. -->
+<tb-sidebar-layout *ngIf="titleSearch" class="al-filters-host">
+  <div sidebar>
+    <tb-filter-sections>
+      <tb-check-filter heading="Severity" [options]="severityOptions" [selected]="severityFilter" (selectedChange)="setSeverities($event)">
+      </tb-check-filter>
+    </tb-filter-sections>
+  </div>
+</tb-sidebar-layout>
+<!-- Severity filter: four equal boxes, each a 1–4 segment bar with its name in a bubble — any of them picked, each on or off by itself
+     (none picked: every severity). -->
+<ng-template #boxes>
+  <tb-severity-boxes mode="many" [picked]="severityFilter" (pickedChange)="setSeverities($event)"></tb-severity-boxes>
+</ng-template>
 
 <ng-container *ngIf="grouped; else flat">
   <tb-data-table *ngFor="let g of groups; trackBy: trackByGroupId" [title]="g.name" [subtitle]="g.sub" [compactHeader]="true"
@@ -21,14 +49,14 @@
   <!-- Empty / loading state — a single header-less card. -->
   <tb-data-table *ngIf="!groups.length" [showHeader]="false" [columns]="columns" [rows]="[]" [loading]="loading"
                  [showColumnHeaders]="false" [searchEnabled]="false" [paginated]="false" [insetRowDivider]="true"
-                 [rowHover]="false" emptyText="No alarms" emptyIcon="notifications_off"
+                 [rowHover]="false" [emptyText]="emptyText" emptyIcon="notifications_off"
                  loadingText="Loading alarms…"></tb-data-table>
 </ng-container>
 
 <ng-template #flat>
   <tb-data-table [showHeader]="false" [columns]="columns" [rows]="filtered" [loading]="loading"
                  [showColumnHeaders]="false" [searchEnabled]="false" [paginated]="false" trackByKey="id"
-                 [insetRowDivider]="true" [rowHover]="false" emptyText="No alarms" emptyIcon="notifications_off"
+                 [insetRowDivider]="true" [rowHover]="false" [emptyText]="emptyText" emptyIcon="notifications_off"
                  loadingText="Loading alarms…">
     <ng-template tbDataTableCell="alarm" let-row>
       <ng-container *ngTemplateOutlet="alarmCell; context: { $implicit: row }"></ng-container>

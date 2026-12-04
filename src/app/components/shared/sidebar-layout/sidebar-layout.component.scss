@@ -16,6 +16,8 @@
 
 
 @use "../styles/card";
+@use "../styles/form";
+@use "../styles/glass";
 @use "../styles/motion";
 @use "../styles/panel";
 @use "../styles/rail";
@@ -192,6 +194,97 @@ $divider-gap: 6px;
   box-sizing: border-box;
   height: 100%;
   min-height: 0;
+  // The floating "n Selected" / "Clear Filters" over its foot.
+  position: relative;
+}
+
+// "n Selected" took it out (once it has shrunk away).
+.sl-sheet ::ng-deep .sl-pick-hidden {
+  display: none !important;
+}
+
+// "n Selected" and "Clear Filters": two glass capsules floating over the drawer's foot, one at each end (UniFi's), while options are
+// picked — popping up on a spring as the first is, sinking away with the last.
+$pick-spring: "linear(0, 0.051, 0.184, 0.365, 0.566, 0.761, 0.933, 1.071, 1.169, 1.227, 1.249, 1.241, 1.211, 1.168, 1.118, 1.069, 1.025, 0.988, 0.962, 0.945, 0.938, 0.939, 0.945, 0.956, 0.968, 0.98, 0.992, 1.001, 1.008, 1.013, 1.015, 1.015, 1.014, 1.012, 1.009, 1.005, 1.003)";
+
+.sl-picks {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.sl-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 22px;
+  font: 500 16px/1 Roboto, "Helvetica Neue", sans-serif;
+  color: var(--c-brand-accent);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  @include glass.tb-glass-control;
+  background-color: light-dark(rgba(255, 255, 255, 0.82), color-mix(in srgb, var(--c-bg-neutral-min) 70%, rgba(255, 255, 255, 0.14)));
+  // Hidden: small and sunk a little, then up on the spring (the second a beat after the first).
+  opacity: 0;
+  transform: translateY(14px) scale(0.6);
+  transition:
+    opacity 0.18s ease,
+    transform 0.28s cubic-bezier(0.4, 0, 0.7, 0.2),
+    background-color 0.25s ease,
+    color 0.25s ease;
+
+  mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+
+  // A press dips it.
+  &:active {
+    scale: 0.94;
+  }
+
+  + .sl-pick-btn {
+    transition-delay: 0s, 0s, 0s, 0s;
+  }
+}
+
+.sl-picks--on .sl-pick-btn {
+  pointer-events: auto;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.6s #{$pick-spring},
+    background-color 0.25s ease,
+    color 0.25s ease,
+    scale 0.35s #{$pick-spring};
+
+  + .sl-pick-btn {
+    transition-delay: 0.05s, 0.05s, 0s, 0s, 0s;
+  }
+}
+
+// On: filled with the accent, its text white.
+.sl-pick-btn--active {
+  color: #fff;
+  background-color: var(--c-brand-accent);
+}
+
+// In the IoTA app, its end clear of the home indicator: the drawer is over the app's tab bar (the app hides it), and its body ends
+// with that room (`--tb-mobile-safe-bottom`, the app's) after this, then its own padding — the page's own safe area is nothing
+// there.
+:host-context(.tb-mobile-shell) .sl-sheet {
+  height: calc(100% - var(--tb-mobile-safe-bottom, 0px) - #{card.$card-stack-gap});
 }
 
 // What a sidebar holds, at the sheet's width (the pieces set their own widths for a sidebar's columns):
@@ -232,5 +325,267 @@ $divider-gap: 6px;
   // A section menu over its filters (it has one unless it's `tb-settings-filters-alone`) — a class, not `:has(> .tbss-menu)`.
   tb-settings-sidebar:not(.tb-settings-filters-alone) tb-settings-filters {
     height: auto;
+  }
+}
+
+/* ---- The filters' drawer: UniFi's (its filter drawer, docs/reference/unifi-network-ios §8) ------------------------------- */
+
+// What the filters are in the sheet: each filter's name a grey line with its chevron, its options a rounded inset card of tall rows
+// (a 22px box, the 17px "Name (n)", a press tinting the row), hairlines inset to the labels, the search a filled capsule, "Hide empty
+// filters" a card of one row, a long list's first rows and a blue "Show More" (`tb-filter-list`'s). Sized for a thumb; the pieces'
+// own styles stay a sidebar's (a doubled class: these win over theirs).
+$drawer-row: 52px;
+$drawer-text: 17px;
+$drawer-box: 22px;
+// A row's inset in its card, and where its label starts (the hairlines' inset).
+$drawer-pad: 16px;
+$drawer-label-x: $drawer-pad + $drawer-box + 14px;
+$drawer-radius: 14px;
+$drawer-fill: form.$phone-fill;
+$drawer-line: light-dark(var(--c-border-neutral-light), var(--c-border-neutral-normal));
+// A hairline over a row, from its label to its end (a background: a tree row's own ::before / ::after are its lines).
+$drawer-hairline: linear-gradient($drawer-line, $drawer-line) right top / calc(100% - #{$drawer-label-x}) 1px no-repeat;
+// A tree's lines at the rows' inset (`tb-filter-list`'s, moved with the bigger box): the line under a top-level box, each level
+// further in, a child's box past its elbow.
+$drawer-tree-x: $drawer-pad + 22px + 6px + $drawer-box * 0.5;
+$drawer-tree-child: $drawer-pad + 54px + 3px;
+$drawer-tree-level: $drawer-tree-child + $drawer-box * 0.5 - $drawer-tree-x;
+
+.sl-sheet.sl-sheet ::ng-deep {
+  // The search: a filled capsule, its text at a phone's size (the alarms page's too, `tb-search-box [capsule]`).
+  tb-search-box .tbsb {
+    @include form.tb-search-capsule;
+  }
+
+  // Every checkbox in the drawer at a thumb's size.
+  .cb-wrap .cb {
+    gap: 14px;
+
+    .cb-box {
+      width: $drawer-box;
+      height: $drawer-box;
+      border-width: 1.5px;
+      border-radius: 6px;
+    }
+
+    .cb-check {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+
+    .cb-label {
+      font-size: $drawer-text;
+      line-height: 22px;
+    }
+  }
+
+  // "Hide empty filters": a card of one row.
+  .tbfss-hide-empty {
+    display: flex;
+    align-items: center;
+    min-height: $drawer-row;
+    padding: 0 $drawer-pad;
+    border-radius: $drawer-radius;
+    background: $drawer-fill;
+  }
+
+  // A filter's name: grey, regular, its chevron at the end — no rule between the filters (the space between them is the drawer's).
+  tb-filter-section,
+  tb-filter-section.tbfs-divider {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .tbfs-header {
+    min-height: 40px;
+    padding: 0 6px 0 $drawer-pad;
+  }
+
+  .tbfs-heading,
+  .tbfl-heading {
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--c-text-neutral-light);
+  }
+
+  .tbfl-heading {
+    padding-left: $drawer-pad;
+  }
+
+  .tbfs-toggle {
+    width: 36px;
+    height: 36px;
+
+    mat-icon {
+      font-size: 24px;
+      width: 24px;
+      height: 24px;
+    }
+  }
+
+  // A short filter's options (`tb-check-filter`): one card.
+  .tbcf-list {
+    overflow: hidden;
+    border-radius: $drawer-radius;
+    background: $drawer-fill;
+  }
+
+  // A row of a card: tall, the box at its inset, a press tinting it (no hover fill left lit by a tap).
+  .tbcf-option,
+  .tbfl-option {
+    min-height: $drawer-row;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-radius: 0;
+
+    &:hover:not(.disabled) {
+      background-color: transparent;
+    }
+  }
+
+  .tbcf-option {
+    padding-left: $drawer-pad;
+    padding-right: $drawer-pad;
+  }
+
+  .tbcf-option + .tbcf-option {
+    background: $drawer-hairline;
+  }
+
+  // "Group by Market": a card of one row, the switch at its end.
+  .tbfl-tree-toggle {
+    display: flex;
+    align-items: center;
+    min-height: $drawer-row;
+    padding: 0 $drawer-pad;
+    border-radius: $drawer-radius;
+    background: $drawer-fill;
+
+    .sw-label {
+      font-size: $drawer-text;
+    }
+  }
+
+  // A long filter's card (`tb-filter-list`): its search a row, "Selected (n)" a row, the options, the links a row.
+  .tbfl-card {
+    border: 0;
+    border-radius: $drawer-radius;
+    background: $drawer-fill;
+  }
+
+  .tbfl-search {
+    height: 48px;
+    gap: 14px;
+    padding: 0 $drawer-pad;
+    border-bottom-color: $drawer-line;
+
+    > mat-icon {
+      font-size: 22px;
+      width: 22px;
+      height: 22px;
+    }
+
+    input {
+      margin: 0;
+      padding: 0;
+      font-size: $drawer-text;
+    }
+  }
+
+  .tbfl-selected {
+    border-bottom-color: $drawer-line;
+  }
+
+  .tbfl-selected-toggle {
+    min-height: 48px;
+    padding: 0 $drawer-pad;
+    font-size: 15px;
+  }
+
+  .tbfl-list {
+    padding: 0;
+  }
+
+  .tbfl-option {
+    padding-left: $drawer-pad;
+  }
+
+  // A hairline over every row but the list's first (a child's too: it follows its parent).
+  .tbfl-rows > .tbfl-option ~ .tbfl-option,
+  .tbfl-children-inner > .tbfl-option {
+    background: $drawer-hairline;
+  }
+
+  .tbfl-radio-label,
+  .tbfl-radio-row {
+    font-size: $drawer-text;
+  }
+
+  // The tree's lines, at the bigger box.
+  .tbfl-stem {
+    left: calc(#{$drawer-tree-x} + #{$drawer-tree-level} * var(--tbfl-depth, 0));
+    top: calc(50% + #{$drawer-box * 0.5} + 4px);
+  }
+
+  .tbfl-child {
+    padding-left: calc(#{$drawer-tree-child} + #{$drawer-tree-level} * (var(--tbfl-depth, 1) - 1));
+
+    &::before,
+    &::after {
+      left: calc(#{$drawer-tree-x} + #{$drawer-tree-level} * (var(--tbfl-depth, 1) - 1));
+    }
+
+    &::after {
+      width: $drawer-tree-child - $drawer-tree-x - 4px;
+    }
+  }
+
+  .tbfl-children.tbfl-continue::before {
+    left: calc(#{$drawer-tree-x} + #{$drawer-tree-level} * (var(--tbfl-depth, 1) - 1));
+  }
+
+  .tbfl-more {
+    padding: 0 $drawer-pad;
+    border-top-color: $drawer-line;
+  }
+
+  .tbfl-footer {
+    height: 48px;
+    gap: 24px;
+    padding: 0 $drawer-pad;
+    border-top-color: $drawer-line;
+  }
+
+  .tbfl-link {
+    font-size: $drawer-text;
+  }
+
+  .tbfl-empty {
+    padding: 14px $drawer-pad;
+    font-size: 15px;
+  }
+
+  // A phone's tree: a market's row as "Selected (n)", at the rows' inset; its options' hairlines from their labels (the first's too,
+  // under the market's row).
+  .tbfl-group {
+    min-height: 48px;
+    padding: 0 $drawer-pad;
+  }
+
+  .tbfl-group-rows + .tbfl-group {
+    border-top-color: $drawer-line;
+  }
+
+  .tbfl-group-inner > .tbfl-option {
+    background: $drawer-hairline;
+  }
+
+  // A press tints the row (after the hairlines: their background would wipe it).
+  .tbfl-group:active,
+  .tbcf-option:active:not(.disabled),
+  .tbfl-option:active:not(.disabled) {
+    background-color: var(--c-bg-hover-row);
   }
 }
