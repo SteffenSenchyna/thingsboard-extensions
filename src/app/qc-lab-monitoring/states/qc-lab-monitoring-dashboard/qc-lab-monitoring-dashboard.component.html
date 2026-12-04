@@ -6,7 +6,7 @@
   <tb-nav-rail [ctx]="ctx" *ngIf="!host" [items]="pages" [active]="page" (activeChange)="selectPage($event)"
                [bottomItems]="railBottomItems" (bottomClick)="onRailBottomClick($event)"></tb-nav-rail>
 
-  <div #main class="qc-main">
+  <div class="qc-main">
     <tb-sidebar-layout [(open)]="sidebarOpen" [width]="300" [collapseToggle]="true">
 
       <!-- Sidebar: the table's search, the Time Machine's window (while on) and the view switches, then the site each device is at as
@@ -51,8 +51,8 @@
           <ng-template #usersFiltersLoading><tb-skeleton-card kind="filters"></tb-skeleton-card></ng-template>
         </ng-container>
         <ng-container *ngIf="page === 'devices'">
-        <!-- In the IoTA app on a phone the title bar's search instead (titleSearch). -->
-        <tb-search-box *ngIf="!titleSearch" [(terms)]="deviceSearchTerms" [(text)]="deviceSearchText"
+        <!-- In the IoTA app on a phone the title bar's search instead (the box's titleSearch). -->
+        <tb-search-box titleSearch="Search Devices" [(terms)]="deviceSearchTerms" [(text)]="deviceSearchText"
                        (searchChange)="onSearchChange($event)"></tb-search-box>
         <!-- The cards' window, under the search while the Time Machine is on — the fuel Activity page's picker (1D | 3D | 1W | 2W | 1M, a
              range from its calendar: the dashboard's tb-date-picker-host); the timeline spans it (kept in the user's settings). -->

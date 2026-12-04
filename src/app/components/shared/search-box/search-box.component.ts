@@ -14,14 +14,35 @@
 /// limitations under the License.
 ///
 
-import { Component, ElementRef, EventEmitter, HostBinding, Input, Output, ViewChild } from "@angular/core";
+import {
+  AfterViewInit,
+  Component,
+  DestroyRef,
+  ElementRef,
+  EventEmitter,
+  HostBinding,
+  Input,
+  NgZone,
+  OnChanges,
+  OnDestroy,
+  Output,
+  SimpleChanges,
+  ViewChild,
+  inject,
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { CommonModule } from "@angular/common";
 import { SharedModule } from "@shared/public-api";
+import { DashboardRootDirective } from "../dashboard/dashboard-root.directive";
+import { inMobileShell } from "../dashboard/mobile-app";
+import { PHONE_TITLE_ACTIONS, PhoneTitleAction } from "../dashboard/phone-title-actions";
 
 /** Characters a crowded chip keeps before it cuts to "…". */
 const CHIP_MIN_CHARS = 6;
 /** A chip's padding, gap and × button (keep in step with `.tbsb-chip` in the SCSS). */
 const CHIP_CHROME_PX = 34;
+/** Each box's own title bar search: another page's is another search to the app (its field closes, its text gone). */
+let titleSearchCount = 0;
 
 /**
  * A page's search field for the sidebar (UniFi style): the shared text input
@@ -37,6 +58,9 @@ const CHIP_CHROME_PX = 34;
  *                (searchChange)="search = $event"></tb-search-box>
  * <tb-data-table [showHeader]="false" [search]="search" …></tb-data-table>
  * ```
+ *
+ * `titleSearch` (its name there: "Search Devices") makes a page's search the IoTA app's title bar's on a phone — see
+ * {@link titleSearch}.
  */
 @Component({
   selector: "tb-search-box",
@@ -45,7 +69,7 @@ const CHIP_CHROME_PX = 34;
   standalone: true,
   imports: [CommonModule, SharedModule],
 })
-export class SearchBoxComponent {
+export class SearchBoxComponent implements OnChanges, AfterViewInit, OnDestroy {
   /** The committed search terms (the chips). */
   @Input() terms: string[] = [];
   /** The text being typed (searched as you type, a chip on Enter). */
@@ -55,6 +79,14 @@ export class SearchBoxComponent {
   @Input() @HostBinding("class.tbsb-compact") compact = false;
   /** A phone's: a filled capsule at a thumb's height, its text at a phone's size (UniFi's, the IoTA app's app picker's). */
   @Input() @HostBinding("class.tbsb-capsule") capsule = false;
+  /**
+   * A page's search in a `tb-sidebar-layout`'s sidebar, named for the IoTA app's title bar ("Search Devices"): in the app on a
+   * phone it isn't in the Filters page — it's the title bar's search (`PHONE_TITLE_ACTIONS`: a tap opens its field over the title,
+   * as the Alarms tab's), left of the filters' button in one capsule. That field's text is searched as it's typed, one term (its
+   * words together, as this box's text), no chips; it starts empty (the field shows no search left from before). Elsewhere — a
+   * phone's browser, a wider screen — the box as ever. Left out: never the title bar's.
+   */
+  @Input() titleSearch = "";
   @Output() termsChange = new EventEmitter<string[]>();
   @Output() textChange = new EventEmitter<string>();
   /** The whole search — the chips plus the text being typed — on any change. */
@@ -62,6 +94,79 @@ export class SearchBoxComponent {
 
   @ViewChild("input") private input?: ElementRef<HTMLInputElement>;
   @ViewChild("strip") private strip?: ElementRef<HTMLElement>;
+
+  private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+  private readonly zone = inject(NgZone);
+  private readonly root = inject(DashboardRootDirective, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
+  private titleAction: PhoneTitleAction | null = null;
+  private removeTitleAction: (() => void) | null = null;
+  private viewReady = false;
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes["titleSearch"] && this.viewReady) {
+      requestAnimationFrame(() => this.syncLifted());
+    }
+    // The page's own change to the search (its "Clear filters"): the title bar's field is told. After this check — the title bar
+    // redraws at once.
+    const action = this.titleAction;
+    if (action && changes["text"] && action.query !== this.text) {
+      action.query = this.text;
+      Promise.resolve().then(() => PHONE_TITLE_ACTIONS.update());
+    }
+  }
+
+  ngAfterViewInit(): void {
+    this.viewReady = true;
+    // Projected into the filters page once laid out (and moved out of it, and back, as the dashboard goes wide and narrow).
+    const sync = () => requestAnimationFrame(() => this.syncLifted());
+    sync();
+    this.root?.changes.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(sync);
+  }
+
+  ngOnDestroy(): void {
+    this.removeTitleAction?.();
+  }
+
+  /** {@link titleSearch}, in the app's filters page: out of it, the title bar's search; elsewhere, itself. */
+  private syncLifted(): void {
+    const el = this.host;
+    const lift = !!this.titleSearch && inMobileShell() && !!el.closest(".sl-sheet");
+    // Set on the element, inline: it lands at once (not with a change detection), over a layout's own `display` for it.
+    el.classList.toggle("tbsb-lifted", lift);
+    el.style.display = lift ? "none" : "";
+    if (lift && !this.titleAction) {
+      // A search left from before (the page left and come back to, the box's own chips): the field opens empty, so none stays.
+      if (this.terms.length || this.text) {
+        this.zone.run(() => this.reset());
+      }
+      const action: PhoneTitleAction = {
+        id: `search-${++titleSearchCount}`,
+        icon: "search",
+        label: this.titleSearch,
+        el,
+        run: () => undefined,
+        // A search leads its capsule: before the filters' button (and the calendar's).
+        order: -2,
+        query: "",
+        search: (text) =>
+          this.zone.run(() => {
+            action.query = text;
+            if (this.terms.length) {
+              this.terms = [];
+              this.termsChange.emit(this.terms);
+            }
+            this.onInput(text);
+          }),
+      };
+      this.titleAction = action;
+      this.removeTitleAction = PHONE_TITLE_ACTIONS.add(action);
+    } else if (!lift && this.titleAction) {
+      this.removeTitleAction?.();
+      this.removeTitleAction = null;
+      this.titleAction = null;
+    }
+  }
 
   /**
    * A press on the box but not on its text field, a chip's × or "Reset" (on

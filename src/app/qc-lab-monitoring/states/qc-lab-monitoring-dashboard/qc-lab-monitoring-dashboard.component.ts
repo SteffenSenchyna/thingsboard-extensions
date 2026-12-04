@@ -17,7 +17,6 @@
 import {
   AfterViewInit,
   ChangeDetectorRef,
-  DoCheck,
   Component,
   DestroyRef,
   ElementRef,
@@ -108,8 +107,6 @@ import { DatePickerHostComponent, findDatePickerHost } from "../../../components
 import { formatDateTime, relativeTime } from "../../../components/shared/time-format";
 import { StatusPillComponent } from "../../../components/shared/status-pill/status-pill.component";
 import { AlarmListComponent } from "../../../components/shared/alarm-list/alarm-list.component";
-import { PHONE_TITLE_ACTIONS, PhoneTitleAction } from "../../../components/shared/dashboard/phone-title-actions";
-import { inMobileShell } from "../../../components/shared/dashboard/mobile-app";
 import { AlarmPanelComponent } from "../../../components/shared/alarm-panel/alarm-panel.component";
 import { WidgetContext } from "@home/models/widget-component.models";
 import { QUIET_REQUEST, apiMessage, parseDescription, parseNumber } from "../../../components/shared/value-utils";
@@ -286,7 +283,7 @@ interface DeviceRow {
     SkeletonCardComponent,
   ],
 })
-export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit, DoCheck, OnDestroy, NestedDashboard {
+export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit, OnDestroy, NestedDashboard {
   @Input() ctx: WidgetContext;
   /** Opened inside the Home dashboard (one of its apps): no rail of its own, Home's theme (nested-dashboard.ts). */
   @Input() host: DashboardHost | null = null;
@@ -402,10 +399,6 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   @ViewChild("content") private contentEl?: ElementRef<HTMLElement>;
   /** The root's phone layout (tbDashboardRoot): on a phone, the list alone (its search and filters in the sidebar's sheet) — no Time Machine. */
   @ViewChild(DashboardRootDirective, { static: true }) private root?: DashboardRootDirective;
-  @ViewChild("main", { static: true }) private mainEl?: ElementRef<HTMLElement>;
-  /** The Devices page's search in the IoTA app's title bar (with the filters' button, one capsule), while it's there. */
-  private titleSearchAction: PhoneTitleAction | null = null;
-  private removeTitleSearch: (() => void) | null = null;
   /** The dashboard's toasts (in its root): a request that fails says why there. */
   @ViewChild("toasts", { static: true }) private toasts?: ToastsComponent;
   private contentObserver?: ResizeObserver;
@@ -1097,61 +1090,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     this.host?.attach(this);
   }
 
-  ngDoCheck(): void {
-    this.syncTitleSearch();
-  }
-
-  /**
-   * In the IoTA app on a phone, the Devices page's search is the title bar's (a tap opens its field over the title, as the Alarms
-   * tab's), left of the filters' button in one capsule — not in the Filters page. Elsewhere (a phone's browser, a wider screen),
-   * the sidebar's search box as ever.
-   */
-  get titleSearch(): boolean {
-    return this.page === "devices" && this.phone && inMobileShell();
-  }
-
-  private syncTitleSearch(): void {
-    const want = this.titleSearch && !!this.mainEl;
-    if (want && !this.titleSearchAction) {
-      const action: PhoneTitleAction = {
-        id: "devices-search",
-        icon: "search",
-        label: "Search Devices",
-        el: this.mainEl!.nativeElement,
-        run: () => undefined,
-        // A search leads its capsule: before the filters' button.
-        order: -2,
-        query: this.deviceSearchText,
-        search: (text) => {
-          action.query = text;
-          this.deviceSearchText = text;
-          this.deviceSearchTerms = [];
-          // The text one term, as the sidebar's search box sends it (its words together, not any of them).
-          this.onSearchChange(text.trim() ? [text.trim()] : []);
-          this.cd.markForCheck();
-        },
-      };
-      this.titleSearchAction = action;
-      this.removeTitleSearch = PHONE_TITLE_ACTIONS.add(action);
-    } else if (!want && this.titleSearchAction) {
-      this.removeTitleSearch?.();
-      this.removeTitleSearch = null;
-      this.titleSearchAction = null;
-      // The app's field went with it (another page): its search too, nothing left showing it.
-      // After this check (a change to the list mid-check would be another).
-      if (this.deviceSearchText) {
-        Promise.resolve().then(() => {
-          this.deviceSearchText = "";
-          this.deviceSearchTerms = [];
-          this.onSearchChange([]);
-          this.cd.markForCheck();
-        });
-      }
-    }
-  }
-
   ngOnDestroy(): void {
-    this.removeTitleSearch?.();
     this.host?.attach(null);
     removeSubscriptions(this.ctx, this.alarmsSubscription, this.devicesSubscription);
     clearTimeout(this.devicesRefreshTimer);
@@ -1404,9 +1343,6 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     this.deviceSearchTerms = [];
     this.deviceSearchText = "";
     this.deviceSearch = [];
-    if (this.titleSearchAction) {
-      this.titleSearchAction.query = "";
-    }
     this.selectedSites = [];
     this.applyDeviceFilters();
   }

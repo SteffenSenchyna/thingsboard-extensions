@@ -308,10 +308,17 @@ title bar, picker and grid above. The bridge
   shrinks back into the capsule. It opens as the finger touches the
   button (not on the lift), and the field takes focus only once it's out:
   the first focus wakes iOS's text input, a third of a second's stall that
-  would freeze the grow. A search leads its capsule (`order: -2`). The
-  QC Lab Devices page's search is one too in the app (`devices-search`,
-  the text one term as its search box sends it; its Filters page then
-  has no search box; another page clears it), beside its filters' button. The alarms' filter is the shared Filters
+  would freeze the grow. A search leads its capsule (`order: -2`). A
+  page's search is one too in the app: its sidebar's `tb-search-box`
+  with `titleSearch="Search Devices"` (its name there) takes itself out
+  of the Filters page and into the title bar, beside the filters' button
+  — the box's own doing, as the timeframe picker's calendar, so a
+  dashboard sets the one attribute and writes no title action of its
+  own (first one: QC Lab's Devices page). The field's text is one term,
+  as the box sends its text, no chips; each box is its own search to the
+  app (`search-<n>`), so another page closes the field, and the page
+  come back to starts unsearched. In a phone's browser and on a wider
+  screen the box stays in the sidebar. The alarms' filter is the shared Filters
   page: the Alarms tab's list sits in its own `tb-sidebar-layout` (only
   its sheet shows, `.al-filters-host`, no height), a `tb-check-filter` of
   the severities in its sidebar — "Hide empty filters", the inset card,
