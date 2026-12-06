@@ -157,31 +157,11 @@ $text: var(--c-text-neutral-heavy); // #1c293f — headings / strong
   @include card.tb-card-stack;
 }
 
-// The Insights tab's one picker for both charts' window (the cards' own pickers hidden), floating under the panel's tabs — the
-// row's width (the Alarms | Notifications picker's size), pinned at the top of the panel's scroll, the cards scrolling on under it.
-// Every width: the side panel's as a phone's page.
+// The Insights tab's one picker for both charts' window (the cards' own pickers hidden): in the panel's bar under its tabs
+// (`insights-bar`), outside the scroll — the row's width. Every width: the side panel's as a phone's page.
 .qc-dashboard {
   .qc-insights-tf {
     display: flex;
-    position: sticky;
-    // At its place in the stack (the stack's own gap above and below it, as the Alarms tab's rows): an offset here would push it
-    // down onto the card under it.
-    top: 0;
-    z-index: 2;
-    border-radius: 0.5rem;
-
-    // A band of the page's own colour behind it, from the gap above (up to the tabs) to a little below: the cards scrolling
-    // under it never show in that gap or around its rounded corners.
-    &::before {
-      content: "";
-      position: absolute;
-      top: -10px;
-      right: 0;
-      bottom: -8px;
-      left: 0;
-      z-index: -1;
-      background: var(--c-bg-neutral-min);
-    }
   }
 
   .qc-insights ::ng-deep .mcc-tf {

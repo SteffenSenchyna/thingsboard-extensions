@@ -142,6 +142,22 @@
   pointer-events: none;
 }
 
+// Threshold lines off a plot fit to its readings (`fitReadings`): named in its top-right corner, over the top grid line, in their
+// colours — the same 10px type as a drawn line's caption.
+.lc-offscale {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  display: inline-flex;
+  gap: 8px;
+  padding: 0 0 2px 6px;
+  background: var(--c-bg-neutral-extralight);
+  font-size: 10px;
+  line-height: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 // A line's dot at the picked time: in its colour, no ring (as a hovered point's).
 // The state bar (`strip`): a thin rounded track right under the plot (placed by the component on the plot's box), its runs at their
 // places on the time axis in their states' colours. A stretch with nothing known (offline) is "no data", not a state, so it's the

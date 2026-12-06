@@ -109,8 +109,9 @@
 
 }
 
-// The selected option's box, UniFi's: one box under the options (the selected one's fill and border) that slides to the option
-// picked, easing in as UniFi's does — placed by the component (over the selected button: its size, its offset); shown once placed.
+// The selected option's box, UniFi's: one box under the options (the selected one's fill and border) that moves to the option
+// picked — placed by the component (over the selected button: its size, its offset); shown once placed. It slides there, easing
+// in as UniFi's does, on a phone only (`.tb-phone`: the mobile app, a narrow window); on the web it's put there at once.
 .seg-thumb {
   position: absolute;
   top: 0;
@@ -121,19 +122,16 @@
   background: light-dark(var(--c-text-neutral-min), var(--c-bg-neutral-min));
   opacity: 0;
   pointer-events: none;
-  transition: transform 0.32s cubic-bezier(0.3, 0.9, 0.3, 1), width 0.32s cubic-bezier(0.3, 0.9, 0.3, 1);
+
+  // Put in place (first shown, laid out again, `.seg-thumb-still`) or with reduced motion: no slide.
+  @media (prefers-reduced-motion: no-preference) {
+    :host-context(.tb-phone) &:not(.seg-thumb-still) {
+      transition: transform 0.32s cubic-bezier(0.3, 0.9, 0.3, 1), width 0.32s cubic-bezier(0.3, 0.9, 0.3, 1);
+    }
+  }
 
   .seg-slides > & {
     opacity: 1;
-  }
-
-  // Put in place (first shown, laid out again): no slide.
-  &.seg-thumb-still {
-    transition: none;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
   }
 }
 

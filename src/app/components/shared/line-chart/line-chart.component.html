@@ -21,6 +21,10 @@
             [style.left.px]="s.left" [style.width.px]="s.width" [style.background-color]="s.color" [tbTip]="s.tip"></span>
       <span *ngIf="stripPointer !== null" class="lc-strip-pointer" [style.left.px]="stripPointer"></span>
     </div>
+    <!-- Threshold lines left off a plot fit to its readings (fitReadings): each named in the top-right corner, an arrow its way. -->
+    <div *ngIf="offScale.length && !(!title && pointerReadings.length)" class="lc-offscale">
+      <span *ngFor="let o of offScale" class="lc-offscale-item" [style.color]="o.color" [tbTip]="o.tip">{{ o.text }}</span>
+    </div>
     <!-- No title: the readings in the plot's top-right corner. -->
     <div *ngIf="!title && pointerReadings.length" class="lc-readout-corner">
       <ng-container [ngTemplateOutlet]="readout"></ng-container>

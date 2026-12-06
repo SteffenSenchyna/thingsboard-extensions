@@ -281,9 +281,10 @@
       {{ settingsQueued ? "Queued (" + selectedDevice.downlinkQueue + ")" : "Synced" }}
     </tb-status-pill>
     <!-- Insights tab content (dashboard-specific). -->
+    <!-- One picker for both charts (theirs hidden), under the panel's tabs and outside its scroll: it stays put as the cards scroll. -->
+    <tb-timeframe-picker insights-bar *ngIf="selectedDevice" class="qc-insights-tf" [fullWidth]="true" [selected]="insightsTimeframe"
+                         (selectedChange)="insightsTimeframe = $event"></tb-timeframe-picker>
     <div insights *ngIf="selectedDevice" class="qc-insights">
-      <!-- One picker for both charts (theirs hidden), floating under the panel's tabs as the cards scroll on under it. -->
-      <tb-timeframe-picker class="qc-insights-tf" [fullWidth]="true" [selected]="insightsTimeframe" (selectedChange)="insightsTimeframe = $event"></tb-timeframe-picker>
       <!-- Its battery: the shared figure card — its level over a meter, green, red under 20%. -->
       <tb-figure-card title="Battery" [value]="selectedDevice.battery !== null ? selectedDevice.battery + '%' : '—'"
                       [tone]="selectedDevice.battery !== null && selectedDevice.battery < 20 ? 'error' : 'success'"

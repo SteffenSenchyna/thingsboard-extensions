@@ -14,6 +14,8 @@
 /// limitations under the License.
 ///
 
+@use "../styles/card";
+
 :host {
   display: contents;
 }
@@ -76,6 +78,16 @@
   ::ng-deep .seg-btn {
     flex: 1 1 0;
     justify-content: center;
+  }
+}
+
+// The Insights tab's bar under the switcher (`insights-bar`): the stack's gap above it; nothing when none is projected.
+.edp-tab-bar {
+  display: block;
+  margin-top: card.$card-stack-gap;
+
+  &:empty {
+    display: none;
   }
 }
 

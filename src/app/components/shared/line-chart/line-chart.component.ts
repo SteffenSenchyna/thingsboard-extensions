@@ -186,7 +186,7 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() smooth = false;
   /** Animate draws/updates. Disable for instant rendering. */
   @Input() animated = true;
-  /** Show the bottom legend (hide it for single-series charts). */
+  /** Show the bottom legend: only ever from two series up (a single series is named by the chart's title), as the bar chart's. */
   @Input() showLegend = true;
   /** Fill the area under each line with a vertical colour gradient. */
   @Input() area = false;
@@ -217,6 +217,16 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() yRanges?: [number, number][];
   /** Horizontal reference lines (e.g. alarm thresholds): the axis always reaches them, a baseline range ({@link yMin}) or not. */
   @Input() thresholds: LineChartThreshold[] = [];
+  /**
+   * Fit the y axis to the readings: a threshold line far from them (more than half the readings' own spread past them) no longer
+   * stretches the axis to reach it, so a small swing stays visible (an asphalt tank's 86 °C under its 170 °C limit). Such a line
+   * is left off the plot and named instead at the plot's top-right corner, an arrow saying which way it lies. A line near the
+   * readings is still drawn, the axis reaching it. Off: every line is reached (the default).
+   */
+  @Input() fitReadings = false;
+  /** The y axis spans at least this much (whole units, centred on the readings): a steady reading's tiny jitter not blown up to
+   *  fill the plot. 0: no minimum (the default). */
+  @Input() yMinSpan = 0;
   /** Text overlaid on the plot when there is nothing to draw and no load is in
    *  flight — i.e. the series are empty and {@link loading} is false. */
   @Input() emptyText = "No data";
@@ -259,6 +269,8 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
   pointerLabel = "";
   /** The state bar's place under the plot (px, in the plot's box) and its runs there; the picked time's line on it (px). */
   stripBox: { top: number; left: number; width: number } | null = null;
+  /** The threshold lines {@link fitReadings} left off the plot: each named at its top-right corner, an arrow pointing its way. */
+  offScale: { text: string; color: string; tip: string }[] = [];
   stripRuns: { left: number; width: number; color: string | null; hatched: boolean; tip: string }[] = [];
   stripPointer: number | null = null;
 
@@ -284,6 +296,8 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
   private pendingRender = false;
   /** The chart's width its lines were last bucketed for ({@link bucketByTime}): a resize past a fifth of it buckets them again. */
   private bucketedWidth = 0;
+  /** What the tooltip box last said (its time label, each series' nearest reading's time): its text rebuilt only when it changes. */
+  private lastTooltipKey = "";
   /** Tooltip content switched off while this chart only mirrors another chart's pointer. */
   private tooltipMuted = false;
   private readonly onPointerEnter = () => {
@@ -409,6 +423,8 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
         changes["yMax"] ||
         changes["yFloor"] ||
         changes["thresholds"] ||
+        changes["fitReadings"] ||
+        changes["yMinSpan"] ||
         changes["hoverable"])
     ) {
       this.render();
@@ -612,12 +628,21 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
         const ts = typeof value === "number" && isFinite(value) ? value : null;
         this.axisTime = ts;
         // ECharts redraws a tooltip's text only when its nearest reading changes (it keeps its last content, `_lastDataByCoordSys`):
-        // the pointer's time moves on between readings, so that is dropped and the title and rows follow the pointer.
+        // the pointer's time moves on between readings, so that is dropped and the title and rows follow the pointer — but only when
+        // what the box would say has changed (its time label or a series' nearest reading). Dropped on every move, each move
+        // rebuilt every synced chart's box and measured it again on the page (a layout of the whole page each time): the hover
+        // stuttered.
         if (ts != null) {
-          const tip = this.chart?._componentsViews?.find((v: any) => v?.type === "tooltip");
-          if (tip) {
-            tip._lastDataByCoordSys = null;
+          const key = this.tooltipKey(ts);
+          if (key !== this.lastTooltipKey) {
+            this.lastTooltipKey = key;
+            const tip = this.chart?._componentsViews?.find((v: any) => v?.type === "tooltip");
+            if (tip) {
+              tip._lastDataByCoordSys = null;
+            }
           }
+        } else {
+          this.lastTooltipKey = "";
         }
         if (this.applying) {
           return;
@@ -719,7 +744,34 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
     // Threshold lines ride on a series of their own — no data, not in the legend — so hiding a series from the legend (Channel 1) never
     // takes them with it. Always there (its lines may be none) so removing a threshold clears the line on a merged update, and the series
     // count stays the same.
-    const thresholds = (this.thresholds ?? []).filter((t) => isFinite(Number(t.value)));
+    const allThresholds = (this.thresholds ?? []).filter((t) => isFinite(Number(t.value)));
+    // Fitting the readings: the lines far from them are left off the plot (named in its corner instead), the axis fit to the rest.
+    let readLow = Infinity;
+    let readHigh = -Infinity;
+    for (const p of plotted) {
+      for (const pt of p.points) {
+        if (isFinite(pt[1])) {
+          readLow = Math.min(readLow, pt[1]);
+          readHigh = Math.max(readHigh, pt[1]);
+        }
+      }
+    }
+    const reach = (readHigh - readLow) / 2;
+    const near = (t: LineChartThreshold) =>
+      !this.fitReadings || !isFinite(readLow) || (Number(t.value) >= readLow - reach && Number(t.value) <= readHigh + reach);
+    const thresholds = allThresholds.filter(near);
+    this.offScale = allThresholds
+      .filter((t) => !near(t))
+      .sort((a, b) => Number(b.value) - Number(a.value))
+      .map((t) => {
+        const above = Number(t.value) > readHigh;
+        const text = t.label || `${t.value}${this.unit ? " " + this.unit : ""}`;
+        return {
+          text: `${above ? "↑" : "↓"} ${text}`,
+          color: this.thresholdColor(t, cssVar),
+          tip: `Threshold at ${text}, ${above ? "above" : "below"} the readings shown`,
+        };
+      });
     // Their values: the y axis reaches each (below).
     const limits = thresholds.map((t) => Number(t.value));
     // The axis' baseline: a steady range's (the first holding every reading and limit line), else yMin / yMax.
@@ -738,7 +790,7 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
     const baseMax = steady ? steady[1] : this.yMax;
     // A captioned line's label sits over it (its value, ~17px tall with its gap): a line at the plot's top — the axis stretched
     // to reach it — would have its label cut off by the chart's edge, so while one is drawn the plot starts lower, leaving it room.
-    const plotTop = thresholds.some((t) => !!t.label) ? PLOT_TOP_PX + THRESHOLD_LABEL_ROOM_PX : PLOT_TOP_PX;
+    const plotTop = thresholds.some((t) => !!t.label) || this.offScale.length ? PLOT_TOP_PX + THRESHOLD_LABEL_ROOM_PX : PLOT_TOP_PX;
     const lines: any[] = [...series];
     if (series.length) {
       lines.push({
@@ -754,9 +806,7 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
           data: thresholds.map((t) => {
             // Resolve "var(--x)" against the chart element so a themed token
             // follows light/dark (re-resolved on every render).
-            const raw = t.color || LINE_CHART_THRESHOLD_COLOR;
-            const varName = raw.match(/^var\(\s*(--[^),\s]+)/)?.[1];
-            const color = (varName ? cssVar(varName) : raw) || "#f59e0b";
+            const color = this.thresholdColor(t, cssVar);
             return {
               yAxis: Number(t.value),
               lineStyle: { color, width: 1.5, type: "dashed" },
@@ -777,6 +827,8 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
     const times = plotted.flatMap((p) => (p.points.length ? [p.points[0][0], p.points[p.points.length - 1][0]] : []));
     const spanFrom = this.xMin ?? (times.length ? Math.min(...times) : NaN);
     const spanTo = this.xMax ?? (times.length ? Math.max(...times) : NaN);
+    // The legend from two series up: a single one is named by the chart's title.
+    const legend = this.showLegend && (this.series?.length ?? 0) >= 2;
     const timeLabels = timeAxisLabels(spanTo - spanFrom, el.clientWidth - PLOT_INSET_PX);
 
     this.chart.setOption(
@@ -793,9 +845,9 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
         animationEasingUpdate: "cubicOut",
         animationDelayUpdate: 0,
         color: series.map((s) => s.itemStyle.color),
-        grid: { left: 8, right: 12, top: plotTop, bottom: this.showLegend ? 28 : 8, containLabel: true },
+        grid: { left: 8, right: 12, top: plotTop, bottom: legend ? 28 : 8, containLabel: true },
         legend: {
-          show: this.showLegend,
+          show: legend,
           bottom: 0,
           icon: "roundRect",
           itemWidth: 14,
@@ -864,6 +916,8 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
         yAxis: {
           type: "value",
           scale: true,
+          // Whole-number labels (yDecimals 0): ticks a whole unit apart at least, never two labels rounded to the same number.
+          minInterval: this.yDecimals === 0 ? 1 : undefined,
           // Baseline range (when given): the axis always shows [yMin, yMax], and
           // grows past it when data or a threshold line sits outside — never under
           // a floor (`yFloor`). With no baseline, ECharts' own ends, but a threshold
@@ -871,26 +925,33 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
           // extent: a tank's 170 °C limit over 148 °C readings would be off the plot).
           // A callback's null leaves the end to ECharts.
           min:
-            baseMin == null && this.yFloor == null && !limits.length
+            baseMin == null && this.yFloor == null && !limits.length && !this.yMinSpan
               ? undefined
-              : (v: { min: number }) => {
+              : (ext: { min: number; max: number }) => {
+                  const v = this.widenToMinSpan(ext);
                   const min =
                     baseMin != null
                       ? Math.min(baseMin, Math.floor(v.min), ...limits)
                       : limits.length && isFinite(v.min) && Math.min(...limits) < v.min
                         ? Math.min(...limits)
-                        : null;
+                        : v !== ext
+                          ? v.min
+                          : null;
                   return this.yFloor != null && (min ?? v.min) < this.yFloor ? this.yFloor : min;
                 },
           max:
-            baseMax == null && this.yFloor == null && !limits.length
+            baseMax == null && this.yFloor == null && !limits.length && !this.yMinSpan
               ? undefined
-              : (v: { max: number }) => {
+              : (ext: { min: number; max: number }) => {
+                  const v = this.widenToMinSpan(ext);
                   if (baseMax != null) {
                     return Math.max(baseMax, Math.ceil(v.max), ...limits);
                   }
                   if (limits.length && isFinite(v.max) && Math.max(...limits) > v.max) {
                     return Math.max(...limits);
+                  }
+                  if (v !== ext) {
+                    return v.max;
                   }
                   // Every reading under the floor: an empty strip just over it, not an axis ending under its start.
                   return this.yFloor != null && v.max <= this.yFloor ? this.yFloor + 1 : null;
@@ -916,12 +977,29 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
     );
     this.lastSeriesCount = lines.length;
     this.plotted = plotted;
+    this.lastTooltipKey = "";
     // A time picked elsewhere (or a synced hover) stays shown on the redrawn plot: its line, its dots and readings placed again
     // (inline, live: the latest readings).
     if (this.pointerTime != null || this.syncedTime != null || this.inlineReadout) {
       this.refreshPointer();
     }
     this.placeStrip();
+  }
+
+  /** The readings' extent widened to {@link yMinSpan} (whole units, centred on them) when narrower; else the same object. */
+  private widenToMinSpan(ext: { min: number; max: number }): { min: number; max: number } {
+    if (!this.yMinSpan || !isFinite(ext.min) || !isFinite(ext.max) || ext.max - ext.min >= this.yMinSpan) {
+      return ext;
+    }
+    const min = Math.floor((ext.min + ext.max) / 2 - this.yMinSpan / 2);
+    return { min, max: min + this.yMinSpan };
+  }
+
+  /** A threshold line's colour, a `var(--x)` resolved against the chart so a themed token follows light/dark. */
+  private thresholdColor(t: LineChartThreshold, cssVar: (name: string) => string): string {
+    const raw = t.color || LINE_CHART_THRESHOLD_COLOR;
+    const varName = raw.match(/^var\(\s*(--[^),\s]+)/)?.[1];
+    return (varName ? cssVar(varName) : raw) || "#f59e0b";
   }
 
   trackByStripRun(index: number): number {
@@ -1045,6 +1123,15 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   /** Format a timestamp as "May 23, 1:05 PM" (month day, then 12-hour time). */
+  /** What the tooltip box says at a time, in short: its time label and each series' nearest reading's time. */
+  private tooltipKey(ts: number): string {
+    let key = this.formatTooltipDate(ts);
+    for (const s of this.plotted) {
+      key += "|" + (nearestPoint(s.points, ts, s.reach)?.[0] ?? "");
+    }
+    return key;
+  }
+
   private formatTooltipDate(ts: number): string {
     return this.tooltipDateOnly ? formatShortDate(ts) : formatDateTime(ts);
   }

@@ -1260,14 +1260,17 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
     this.metricsBase = [
       // Each line filled under with a fading tint of its colour (`fill`), as QC Lab's signal and Aria's metrics charts. Each on a
       // steady scale, so a sensor's jitter looks as small as it is (auto-scaled, a tonne either way on a 668 t tank filled the plot):
-      // the level 0–100%, the tonnage from 0 t, the temperature over its working range, 100–200 °C (the axis grows past either end
-      // when a reading or a threshold line falls outside it — a cold tank's).
+      // the level 0–100%, the tonnage from 0 t. The temperature fit to its readings instead, so a tank's few degrees of drift show
+      // (on a steady 100–200 °C its line lay flat): a limit line far from them (170 °C over 86 °C readings) is named in the plot's
+      // corner rather than stretching the axis to reach it. At least 10 °C tall, in whole degrees: a steady tank's tenths of a
+      // degree of sensor jitter not blown up to fill the plot.
       { chartTitle: "Level", unit: "%", yMin: 0, yMax: 100, fill: true, keys: [{ name: s.levelPercentKey, label: "Level", color: "var(--c-chart-1)" }] },
       {
         chartTitle: "Temperature",
         unit: "°C",
-        yMin: 100,
-        yMax: 200,
+        fitReadings: true,
+        yMinSpan: 10,
+        yDecimals: 0,
         fill: true,
         keys: [{ name: s.temperatureKey, label: "Temperature", color: "var(--c-chart-2)" }],
       },

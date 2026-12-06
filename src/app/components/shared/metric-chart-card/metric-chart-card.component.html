@@ -15,8 +15,8 @@
     <tb-line-chart [title]="section.chartTitle || ''" [titleInfo]="section.info || ''"
                    [series]="sectionSeries[i] || noSeries" [loading]="loading" [dark]="dark" [unit]="section.unit || ''"
                    [height]="chartHeight" [smooth]="true" [animated]="animated" [showLegend]="section.showLegend !== false"
-                   [area]="!!section.fill" [syncGroup]="syncGroup" [syncTooltips]="syncTooltips" [inlineReadout]="inlineReadout" [hoverable]="hoverable" [yDecimals]="1" [tooltipDateOnly]="dailyBins"
+                   [area]="!!section.fill" [syncGroup]="syncGroup" [syncTooltips]="syncTooltips" [inlineReadout]="inlineReadout" [hoverable]="hoverable" [yDecimals]="section.yDecimals ?? 1" [tooltipDateOnly]="dailyBins"
                    [xMin]="windowStart" [xMax]="windowEnd" [yMin]="section.yMin" [yMax]="section.yMax" [yFloor]="section.yFloor" [yRanges]="section.yRanges" [strip]="sectionStrips[i] ?? null"
-                   [thresholds]="section.thresholds || []" (hoverTime)="onChartHover($event)" [pointerTime]="pointerTime"></tb-line-chart>
+                   [thresholds]="section.thresholds || []" [fitReadings]="!!section.fitReadings" [yMinSpan]="section.yMinSpan ?? 0" (hoverTime)="onChartHover($event)" [pointerTime]="pointerTime"></tb-line-chart>
   </ng-container>
 </ng-template>

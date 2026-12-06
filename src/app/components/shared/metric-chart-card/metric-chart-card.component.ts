@@ -145,6 +145,13 @@ export interface MetricChartSection {
   stateStrip?: ChartStateStrip;
   /** Horizontal reference lines (e.g. alarm thresholds). */
   thresholds?: LineChartThreshold[];
+  /** Fit the y axis to the readings: a threshold line far from them is named in the corner, not reached (`tb-line-chart`'s
+   *  `fitReadings`). */
+  fitReadings?: boolean;
+  /** The y axis' least span, centred on the readings (`tb-line-chart`'s `yMinSpan`). */
+  yMinSpan?: number;
+  /** Decimal places for the y-axis labels (default 1). */
+  yDecimals?: number;
 }
 
 /** The chart palette, in its fixed order: a card's series take its slots one after another. */
