@@ -393,7 +393,7 @@ export class EntityPanelComponent implements OnInit {
     };
     delete body.type; // the profile id names it
     this.saving = true;
-    const save$: Observable<any> = kind === "device" ? this.ctx.deviceService.saveDevice(body, QUIET_REQUEST) : this.ctx.assetService.saveAsset(body, QUIET_REQUEST);
+    const save$: Observable<any> = kind === "device" ? this.ctx.deviceService.saveDevice(body, undefined, QUIET_REQUEST) : this.ctx.assetService.saveAsset(body, undefined, QUIET_REQUEST);
     save$
       .pipe(
         switchMap((saved) => this.moveOwner(kind, saved.id.id, draft.ownerId, before).pipe(map(() => saved))),

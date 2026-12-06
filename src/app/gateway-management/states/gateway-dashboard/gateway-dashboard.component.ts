@@ -2302,7 +2302,7 @@ export class GatewayDashboardComponent implements OnInit, OnDestroy, NestedDashb
     this.saving = true;
     const device = { name: req.name, label: req.label, type: req.type, additionalInfo: { gateway: true } } as Device;
     this.ctx.deviceService
-      .saveDevice(device, QUIET_REQUEST)
+      .saveDevice(device, undefined, QUIET_REQUEST)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (saved) => {

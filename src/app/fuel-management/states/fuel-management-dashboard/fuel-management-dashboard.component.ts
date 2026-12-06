@@ -2192,7 +2192,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
         steps.push(
           this.ctx.deviceService
             .getDevice(pump.pumpId, QUIET_REQUEST)
-            .pipe(switchMap((device) => this.ctx.deviceService.saveDevice({ ...device, label }, QUIET_REQUEST)))
+            .pipe(switchMap((device) => this.ctx.deviceService.saveDevice({ ...device, label }, undefined, QUIET_REQUEST)))
         );
       }
       if (edit.fuelType !== edit.savedFuelType) {
@@ -2316,7 +2316,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
       if (customerId) {
         device.customerId = { entityType: EntityType.CUSTOMER, id: customerId } as Device["customerId"];
       }
-      return this.ctx.deviceService.saveDevice(device, QUIET_REQUEST).pipe(
+      return this.ctx.deviceService.saveDevice(device, undefined, QUIET_REQUEST).pipe(
         switchMap((saved) => {
           made.push(saved.id.id);
           const id: EntityId = { entityType: EntityType.DEVICE, id: saved.id.id };
@@ -2433,7 +2433,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
           if (customerId) {
             device.customerId = { entityType: EntityType.CUSTOMER, id: customerId } as Device["customerId"];
           }
-          return this.ctx.deviceService.saveDevice(device, QUIET_REQUEST).pipe(
+          return this.ctx.deviceService.saveDevice(device, undefined, QUIET_REQUEST).pipe(
             switchMap((saved) => {
               const id: EntityId = { entityType: EntityType.DEVICE, id: saved.id.id };
               const relation = (from: EntityId, type: string): Observable<unknown> =>
@@ -2854,7 +2854,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
     const steps: Observable<unknown>[] = [];
     if (renamed) {
       steps.push(
-        this.ctx.assetService.getAsset(c.assetId, cfg).pipe(switchMap((asset) => this.ctx.assetService.saveAsset({ ...asset, label: change.name }, cfg)))
+        this.ctx.assetService.getAsset(c.assetId, cfg).pipe(switchMap((asset) => this.ctx.assetService.saveAsset({ ...asset, label: change.name }, undefined, cfg)))
       );
     }
     // Its fuel limits: its limit alarms read them at once.
@@ -3809,7 +3809,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
     if (customerId) {
       asset.customerId = { entityType: EntityType.CUSTOMER, id: customerId };
     }
-    return this.ctx.assetService.saveAsset(asset, cfg).pipe(
+    return this.ctx.assetService.saveAsset(asset, undefined, cfg).pipe(
       switchMap((saved) => this.ensureCustomerOwner(saved, customerId).pipe(catchError((err) => this.deleteCreatedAsset(saved, err)))),
       switchMap((saved) =>
         forkJoin(

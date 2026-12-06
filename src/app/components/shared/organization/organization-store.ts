@@ -552,8 +552,8 @@ export class OrganizationStore {
     const write = editing
       ? this.ctx.assetService
           .getAsset(editing.id, QUIET_REQUEST)
-          .pipe(switchMap((asset) => this.ctx.assetService.saveAsset({ ...asset, name: draft.name, label: draft.label }, QUIET_REQUEST)))
-      : this.ctx.assetService.saveAsset({ name: draft.name, label: draft.label, type: this.settings[meta.settingKey] } as Asset, QUIET_REQUEST);
+          .pipe(switchMap((asset) => this.ctx.assetService.saveAsset({ ...asset, name: draft.name, label: draft.label }, undefined, QUIET_REQUEST)))
+      : this.ctx.assetService.saveAsset({ name: draft.name, label: draft.label, type: this.settings[meta.settingKey] } as Asset, undefined, QUIET_REQUEST);
     // A site: its product line and market links follow (relations to the saved asset); a product line: its parent's; then the dashboard's own follow-up.
     const followed = write.pipe(
       switchMap((saved) => {
