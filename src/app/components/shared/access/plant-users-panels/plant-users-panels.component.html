@@ -1,0 +1,40 @@
+<!-- A user (a row): their details and access at the plants managed (applied together), the account between, the Manage actions after. -->
+<tb-entity-detail-panel [open]="store.userPanelOpen" icon="person" [name]="user ? (user.name || user.email) : ''" [subtitle]="subtitle"
+                        [tabs]="tabs" [dismissible]="true" (closed)="store.closePanels()">
+  <tb-status-pill header-actions *ngIf="user" size="md" [tone]="status(user).tone" [icon]="status(user).icon">{{ status(user).label }}</tb-status-pill>
+  <tb-panel-tab tab-content>
+    <tb-access-user-form *ngIf="user" mode="edit" [value]="userValue" [groupsPicker]="false" [roles]="store.roles"
+                         [productLines]="store.productLineRows" [markets]="store.marketRows" [sites]="store.siteRows"
+                         [resetKey]="store.resetKey" [saving]="store.saving" (submitted)="onSubmit($event)">
+      <tb-detail-card before-access>
+        <tb-detail-row label="Last login">{{ when(user.lastLoginTs, "Never") }}</tb-detail-row>
+        <tb-detail-row label="Created">{{ when(user.createdTime, "—") }}</tb-detail-row>
+        <tb-detail-row label="Activation">{{ user.activated ? "Activated" : "Not activated" }}</tb-detail-row>
+      </tb-detail-card>
+
+      <!-- Manage: one action a row, the destructive one last in red — the access here taken away, never the account. -->
+      <tb-manage-card>
+        <tb-manage-action *ngIf="!user.activated" [disabled]="store.saving" [busy]="store.activatingUserId === user.id" busyLabel="Activating"
+                          info="For Google sign-in" (action)="store.activateUser(user)">Activate</tb-manage-action>
+        <tb-manage-action *ngIf="!user.activated" [disabled]="store.saving" (action)="store.resendActivation(user)">Resend activation email</tb-manage-action>
+        <tb-manage-action *ngIf="!user.activated" [disabled]="store.saving" (action)="store.showActivationLink(user)">Show activation link</tb-manage-action>
+        <tb-manage-action [danger]="true" [disabled]="store.saving" (action)="store.askRemove(user)">Remove access</tb-manage-action>
+      </tb-manage-card>
+    </tb-access-user-form>
+  </tb-panel-tab>
+</tb-entity-detail-panel>
+
+<!-- A new user ("Create new"): a user of the access owner, in the default groups of their role at the plants picked. -->
+<tb-entity-detail-panel [open]="store.addOpen" icon="person_add" name="New user" [tabs]="tabs" [dismissible]="true" (closed)="store.closePanels()">
+  <tb-panel-tab tab-content>
+    <tb-access-user-form mode="add" [roles]="store.roles" [productLines]="store.productLineRows" [markets]="store.marketRows" [sites]="store.siteRows"
+                         [resetKey]="store.addResetKey" [saving]="store.saving" (submitted)="store.addUser($event)"
+                         (cancelled)="store.closePanels()"></tb-access-user-form>
+  </tb-panel-tab>
+</tb-entity-detail-panel>
+
+<tb-ext-confirm-dialog [open]="!!store.removeConfirm" heading="Remove access?" [message]="store.removeMessage" confirmLabel="Remove"
+                       [danger]="true" (confirmed)="store.confirmRemove()" (cancelled)="store.removeConfirm = null"></tb-ext-confirm-dialog>
+
+<!-- The activation link (a new user without the email, or "Show activation link"), to copy and pass on. -->
+<tb-ext-activation-link-dialog [link]="store.activationDialog" (closed)="store.activationDialog = null"></tb-ext-activation-link-dialog>

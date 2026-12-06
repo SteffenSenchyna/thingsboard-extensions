@@ -1,0 +1,10 @@
+<tb-ext-confirm-dialog [open]="!!link" heading="Activation link" confirmLabel="Done" cancelLabel="" (confirmed)="closed.emit()" (cancelled)="closed.emit()">
+  <p class="ald-text">
+    To activate the account, use this
+    <a class="ald-link" [href]="link?.link || ''" target="_blank" rel="noopener">activation link</a
+    ><ng-container *ngIf="link?.ttl"> (expires in {{ link?.ttl }})</ng-container>:
+  </p>
+  <div class="ald-body">
+    <tb-copy-box [value]="link?.link || ''" [fullWidth]="true"></tb-copy-box>
+  </div>
+</tb-ext-confirm-dialog>

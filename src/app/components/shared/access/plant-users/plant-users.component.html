@@ -1,0 +1,16 @@
+<!-- An app's Users page (a Manager's): the users of the plants they manage, a row opening their panel; "Create new" at the foot. -->
+<div class="pus-content">
+  <tb-data-table title="Users" icon="person" [compactHeader]="true" [columns]="columns" [rows]="store.rows"
+                 [loading]="!store.loaded || store.usersLoading" loadingText="Loading users…" [searchEnabled]="false" [search]="store.searchTerms"
+                 [fillPage]="true" [sortable]="true" trackByKey="id" [sort]="store.sort.sort" (sortChange)="store.sort.pick($event)"
+                 [selectable]="true" [selectedKey]="store.editingUser?.id ?? null" (rowClick)="onRow($event)"
+                 [emptyText]="emptyText" emptyIcon="person">
+    <ng-template tbDataTableCell="level" let-row>
+      <span class="pus-icon-text"><mat-icon>{{ row.levelIcon }}</mat-icon>{{ row.level }}</span>
+    </ng-template>
+    <ng-template tbDataTableCell="status" let-row>
+      <tb-status-pill [tone]="row.status.tone" [icon]="row.status.icon">{{ row.status.label }}</tb-status-pill>
+    </ng-template>
+    <tb-table-links dt-footer [createDisabled]="!store.loaded || !store.plants.length" (create)="store.openAdd()"></tb-table-links>
+  </tb-data-table>
+</div>
