@@ -86,6 +86,8 @@ export interface SummaryRow {
   trendTip?: string;
   /** A ranked row's move since the period before: places up (> 0) or down (< 0), "new" when it wasn't ranked then. */
   rankChange?: number | "new";
+  /** Its value still read (the rest of the card in): a placeholder in the value's place, never "…" — Home's "In alarm" as its alarms come in. */
+  wireframe?: boolean;
 }
 
 /** A {@link SummaryRow.spread}: places along its bar, each 0–1. */

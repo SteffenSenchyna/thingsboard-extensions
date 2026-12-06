@@ -42,7 +42,7 @@ import { FeedbackDialogComponent } from "../../../components/shared/feedback/fee
 import { FEEDBACK_RAIL_ID, feedbackOf } from "../../../components/shared/feedback/feedback.models";
 import { CountMarkComponent } from "../../../components/shared/count-mark/count-mark.component";
 import { MapCardComponent, MapLocation, MapType } from "../../../components/shared/map-card/map-card.component";
-import { injectCss } from "../../../components/shared/cdn-loader";
+import { loadIconFont } from "../../../components/shared/cdn-loader";
 import { WidgetContext } from "@home/models/widget-component.models";
 import { NavRailComponent, NavRailItem } from "../../../components/shared/nav-rail/nav-rail.component";
 import { DashboardRootDirective } from "../../../components/shared/dashboard/dashboard-root.directive";
@@ -360,10 +360,7 @@ export class WaterMeteringDashboardComponent implements OnInit, AfterViewInit, O
     });
     // Load the Material Symbols Rounded variable font so all dashboard icons can
     // use the rounded variant (and so the map's "recenter" symbol resolves).
-    injectCss(
-      "tb-ext-material-symbols-rounded",
-      "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200",
-    );
+    loadIconFont();
     this.alarmService = this.ctx.$injector.get(this.ctx.servicesMap.get("alarmService")) as AlarmService;
     // The profiles' icons coming in: the Sites table's rows and the map's pins show them.
     this.icons = profileIconsOf(this.ctx);

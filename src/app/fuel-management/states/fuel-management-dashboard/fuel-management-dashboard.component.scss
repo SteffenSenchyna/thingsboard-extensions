@@ -67,6 +67,9 @@
 .fm-search-row {
   display: flex;
   align-items: center;
+  // The export alone (the search the IoTA app's title bar's, `tb-search-box`'s `titleSearch`): at the row's end, where it sits
+  // beside the search.
+  justify-content: flex-end;
   gap: 6px;
 }
 

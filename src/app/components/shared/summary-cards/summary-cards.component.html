@@ -54,7 +54,8 @@
               <rect *ngIf="b.h" class="sc-trend-bar" [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h"></rect>
             </ng-container>
           </svg>
-          <span *ngIf="r.meta" class="sc-meta">{{ r.meta }}</span><span class="sc-num">{{ r.value }}</span><span *ngIf="r.unit" class="sc-unit">{{ r.unit }}</span>
+          <span *ngIf="r.wireframe; else figure" class="sc-wf sc-wf-num" aria-hidden="true"></span>
+          <ng-template #figure><span *ngIf="r.meta" class="sc-meta">{{ r.meta }}</span><span class="sc-num">{{ r.value }}</span><span *ngIf="r.unit" class="sc-unit">{{ r.unit }}</span></ng-template>
         </span>
         <span *ngIf="r.share !== undefined" class="sc-share" aria-hidden="true"><span class="sc-share-fill" [class.sc-share-fill--parts]="!!r.shareParts?.length"
               [style.width.%]="shareWidth(r)"><span *ngFor="let p of r.shareParts" class="sc-share-part" [style.width.%]="partWidth(p)"

@@ -99,6 +99,8 @@ export class ProfileIcons {
   /** A tenant administrator's: the mirror checked (once a widget, again after a profile's icon changed here). */
   private mirrorChecked = false;
   private mirrorTimer?: ReturnType<typeof setTimeout>;
+  /** A tenant administrator's reads of every profile, a kind's — shared by its icons and the mirror's check (one query, not two). */
+  private all$: Partial<Record<ProfileKind, Observable<{ id: string; name: string; icon: string }[] | null>>> = {};
 
   constructor(private readonly ctx: WidgetContext) {}
 
@@ -185,7 +187,7 @@ export class ProfileIcons {
     }
     s.mode = "loading";
     // Outside the caller's change detection (a template asks): the read's answer repaints.
-    const bulk$ = this.admin ? this.readAll(kind) : this.readMirror().pipe(map((m) => (m ? m[kind] : null)));
+    const bulk$ = this.admin ? this.readAllShared(kind) : this.readMirror().pipe(map((m) => (m ? m[kind] : null)));
     if (this.admin) {
       this.syncMirror();
     }
@@ -214,6 +216,11 @@ export class ProfileIcons {
         this.changes.next();
       });
     });
+  }
+
+  /** {@link readAll}, read once for the icons and the mirror's check alike (until the mirror's checked again). */
+  private readAllShared(kind: ProfileKind): Observable<{ id: string; name: string; icon: string }[] | null> {
+    return (this.all$[kind] ??= this.readAll(kind).pipe(shareReplay(1)));
   }
 
   /** Every profile of the kind with its icon (one entity query); null when it can't be run. */
@@ -298,9 +305,10 @@ export class ProfileIcons {
       return;
     }
     this.mirrorChecked = true;
-    forkJoin({ device: this.readAll("device"), asset: this.readAll("asset"), rows: this.mirrorRows() }).subscribe(({ device, asset, rows }) => {
+    forkJoin({ device: this.readAllShared("device"), asset: this.readAllShared("asset"), rows: this.mirrorRows() }).subscribe(({ device, asset, rows }) => {
       if (!device || !asset) {
         this.mirrorChecked = false;
+        this.all$ = {};
         return;
       }
       const entries = (list: { id: string; name: string; icon: string }[]) =>
@@ -327,6 +335,7 @@ export class ProfileIcons {
     clearTimeout(this.mirrorTimer);
     this.mirrorTimer = setTimeout(() => {
       this.mirrorChecked = false;
+      this.all$ = {}; // read again: the icons as saved
       this.syncMirror();
     }, 1000);
   }

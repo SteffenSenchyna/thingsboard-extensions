@@ -96,7 +96,7 @@ $menu-text: light-dark(var(--c-text-neutral-light), var(--c-text-neutral-semilig
   font-size: $size;
   width: $size;
   height: $size;
-  font-variation-settings: "FILL" 1, "wght" 300, "GRAD" 0, "opsz" $opsz;
+  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" $opsz;
 }
 
 /// An item: a square with no fill, just its glyph. `$display: null` leaves the display to the element's own rules

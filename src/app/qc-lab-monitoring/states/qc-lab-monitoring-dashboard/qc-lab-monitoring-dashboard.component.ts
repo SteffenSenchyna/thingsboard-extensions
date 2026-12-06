@@ -98,7 +98,7 @@ import {
   DeviceSettingsCardComponent,
 } from "../../../components/shared/device-settings-card/device-settings-card.component";
 import { ThresholdAlarmRange, thresholdAlarmLines, thresholdAlarmObject } from "../../../components/shared/device-settings-card/threshold-alarm";
-import { injectCss } from "../../../components/shared/cdn-loader";
+import { loadIconFont } from "../../../components/shared/cdn-loader";
 import { CardComponent } from "../../../components/shared/card/card.component";
 import { ConfirmDialogComponent } from "../../../components/shared/confirm-dialog/confirm-dialog.component";
 import { TbDateRange } from "../../../components/shared/date-range-picker/date-range-picker.component";
@@ -1054,7 +1054,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     this.theme = this.host?.theme ?? new DashboardTheme(this.ctx, this.destroyRef, () => this.cd.detectChanges());
     // Load the Material Symbols Rounded variable font so all dashboard icons use
     // the rounded variant.
-    injectCss("tb-ext-material-symbols-rounded", "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200");
+    loadIconFont();
     this.alarmService = this.ctx.$injector.get(this.ctx.servicesMap.get("alarmService")) as AlarmService;
     // The profiles' icons coming in: the tables' rows and the device panel's header show them.
     this.icons = profileIconsOf(this.ctx);

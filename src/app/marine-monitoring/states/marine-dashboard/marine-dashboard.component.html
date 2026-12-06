@@ -13,7 +13,8 @@
       <div sidebar class="marine-sidebar">
         <!-- The table's search, then its filters ("Hide empty filters" on top), and the links at the foot. -->
         <div class="marine-filters">
-          <tb-search-box [(terms)]="vesselSearchTerms" [(text)]="vesselSearchText" (searchChange)="vesselSearch = $event"></tb-search-box>
+          <!-- In the IoTA app on a phone the title bar's search — over the Vessels table only (the map and a vessel's page have none). -->
+          <tb-search-box [titleSearch]="view === 'vessels' ? 'Search Vessels' : ''" [(terms)]="vesselSearchTerms" [(text)]="vesselSearchText" (searchChange)="vesselSearch = $event"></tb-search-box>
           <tb-filter-sections>
             <tb-check-filter heading="Statuses" [options]="statusOptions" [selected]="selectedStatuses" (selectedChange)="onStatusesChange($event)"></tb-check-filter>
             <tb-check-filter heading="Home ports" [options]="portOptions" [selected]="selectedPorts" (selectedChange)="onPortsChange($event)"></tb-check-filter>

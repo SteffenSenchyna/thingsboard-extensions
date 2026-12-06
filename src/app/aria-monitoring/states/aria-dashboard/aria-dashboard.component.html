@@ -12,7 +12,7 @@
         <!-- The table's search (and the Time Machine's window under it), the view switches, then its filters ("Hide empty filters"
              on top), the links at their foot. -->
         <div class="aria-filters">
-          <tb-search-box [(terms)]="scaleSearchTerms" [(text)]="scaleSearchText" (searchChange)="onSearchChange($event)"></tb-search-box>
+          <tb-search-box titleSearch="Search Scales" [(terms)]="scaleSearchTerms" [(text)]="scaleSearchText" (searchChange)="onSearchChange($event)"></tb-search-box>
           <!-- The cards' window, under the search while the Time Machine is on (1D | 3D | 1W | 2W | 1M, a range from its calendar —
                the dashboard's tb-date-picker-host); the timeline spans it. -->
           <tb-time-machine-picker *ngIf="!phone" [machine]="tm"></tb-time-machine-picker>

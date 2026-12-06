@@ -14,7 +14,7 @@
           <!-- Gateways: the table's search, then its filters (Status, Version, the applications, the site each gateway is assigned to — by
                product line and site, the sites grouped by market — and the device profiles) and the links at the foot. -->
           <ng-container *ngIf="view === 'gateways'">
-            <tb-search-box [(terms)]="gatewaySearchTerms" [(text)]="gatewaySearchText" (searchChange)="gatewaySearch = $event"></tb-search-box>
+            <tb-search-box titleSearch="Search Gateways" [(terms)]="gatewaySearchTerms" [(text)]="gatewaySearchText" (searchChange)="gatewaySearch = $event"></tb-search-box>
             <!-- "Hide empty filters" on top (tb-filter-sections), then the filters. -->
             <tb-filter-sections>
               <tb-check-filter heading="Statuses" [options]="statusOptions" [selected]="selectedStatuses"

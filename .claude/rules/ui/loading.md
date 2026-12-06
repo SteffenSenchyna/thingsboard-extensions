@@ -92,7 +92,11 @@ entity opened — wireframes in its cards' places, `tb-skeleton-card`
 (`components/shared/skeleton-card/`: the card's shell, shimmering bars in
 its shape — `figures`, `chart`, `list`), never a spinner over the tab;
 the cards made all at once when they're in (`*ngIf … else`, never filled
-in one by one — the fuel station's and code's). Read only what the page shown needs
+in one by one — the fuel station's and code's). One read is left out of a page's
+`pending(…)`: Home's active alarms. A customer's user reads them device by device
+(the alarm query the server refuses them), seconds with many devices, so Home shows
+once its devices and counts are in, the alarm cards wireframed (`tb-summary-cards`:
+a card's `wireframe`, a line's `SummaryRow.wireframe` — "In alarm") until they are. Read only what the page shown needs
 at start (the fuel Stations page: no events at all — its cards read the
 pumps' stored day totals — not the Activity page's week of every pump's).
 

@@ -314,7 +314,13 @@ title bar, picker and grid above. The bridge
   of the Filters page and into the title bar, beside the filters' button
   — the box's own doing, as the timeframe picker's calendar, so a
   dashboard sets the one attribute and writes no title action of its
-  own (first one: QC Lab's Devices page). The field's text is one term,
+  own (every dashboard's page search has it: QC Lab's devices, Aria's
+  scales, Asphalt's tanks, Marine's vessels — not its map —, Fuel's
+  stations, codes and activity, the gateways, Home's entities; one box
+  over two lists, the fuel codes' Users and Vehicles, binds the name and
+  the field's hint follows). A search inside a pushed page (a gateway's
+  Logs) stays where it is: that page's bar is a back button and a title,
+  no actions. The field's text is one term,
   as the box sends its text, no chips; each box is its own search to the
   app (`search-<n>`), so another page closes the field, and the page
   come back to starts unsearched. In a phone's browser and on a wider

@@ -4,7 +4,7 @@
 <tb-sidebar-layout [(open)]="sidebarOpen" [width]="300" [collapseToggle]="true">
   <div sidebar class="em-sidebar">
     <div class="em-filters">
-      <tb-search-box [(terms)]="searchTerms" [(text)]="searchText" (searchChange)="setSearch($event)"></tb-search-box>
+      <tb-search-box [titleSearch]="kind === 'asset' ? 'Search Assets' : 'Search Devices'" [(terms)]="searchTerms" [(text)]="searchText" (searchChange)="setSearch($event)"></tb-search-box>
       <!-- The page's first load: its filters' wireframe (the search stays). -->
       <tb-skeleton-card *ngIf="pageLoading" kind="filters" [rows]="2"></tb-skeleton-card>
       <tb-filter-sections *ngIf="!pageLoading">

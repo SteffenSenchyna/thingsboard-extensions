@@ -245,7 +245,9 @@ Marketplace".
   single dashboard sets). If a shared piece should look different, change it
   for everyone.
 - Material Symbols Rounded icons: add the dashboard root class to the selector
-  list in `src/app/scss/style.scss`.
+  list in `src/app/scss/style.scss`. A dashboard loads the font with `loadIconFont()`
+  (`cdn-loader.ts`): only size 24, weight 400, fill 0–1, grade 0 (~0.55 MB;
+  the whole font is 5.4 MB). Use no other weight or grade: it won't draw.
 
 ## Component conventions
 

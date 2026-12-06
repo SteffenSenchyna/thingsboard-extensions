@@ -161,6 +161,10 @@ export class SearchBoxComponent implements OnChanges, AfterViewInit, OnDestroy {
       };
       this.titleAction = action;
       this.removeTitleAction = PHONE_TITLE_ACTIONS.add(action);
+    } else if (lift && this.titleAction && this.titleAction.label !== this.titleSearch) {
+      // One box over two lists (the fuel codes' Users and Vehicles): its name there follows.
+      this.titleAction.label = this.titleSearch;
+      PHONE_TITLE_ACTIONS.update();
     } else if (!lift && this.titleAction) {
       this.removeTitleAction?.();
       this.removeTitleAction = null;

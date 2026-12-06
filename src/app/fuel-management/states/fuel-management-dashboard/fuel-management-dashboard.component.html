@@ -23,18 +23,19 @@
         <div class="fm-filters">
 
           <!-- Stations: the table's search lives here (the table has no header of its own). -->
-          <tb-search-box *ngIf="view === 'pumps'" [(terms)]="stationSearchTerms"
+          <tb-search-box *ngIf="view === 'pumps'" titleSearch="Search Stations" [(terms)]="stationSearchTerms"
                          [(text)]="stationSearchText" (searchChange)="stationSearch = $event"></tb-search-box>
 
           <!-- Users / Vehicles tabs: the table's search (the table has no header of its own). -->
-          <tb-search-box *ngIf="codesView" [(terms)]="codeSearchTerms" [(text)]="codeSearchText"
+          <tb-search-box *ngIf="codesView" [titleSearch]="codesView === 'users' ? 'Search Users' : 'Search Vehicles'"
+                         [(terms)]="codeSearchTerms" [(text)]="codeSearchText"
                          (searchChange)="codeSearch = $event"></tb-search-box>
 
           <!-- Activity, either list: its table's search and CSV export (the tables have no header of their own). -->
           <div *ngIf="isActivityView" class="fm-search-row">
-            <tb-search-box *ngIf="view === 'activity'" class="fm-search-row-box" [(terms)]="activitySearchTerms" [(text)]="activitySearchText"
+            <tb-search-box *ngIf="view === 'activity'" class="fm-search-row-box" titleSearch="Search Activity" [(terms)]="activitySearchTerms" [(text)]="activitySearchText"
                            (searchChange)="activitySearch = $event"></tb-search-box>
-            <tb-search-box *ngIf="view === 'codeActivity'" class="fm-search-row-box" [(terms)]="codeActivitySearchTerms" [(text)]="codeActivitySearchText"
+            <tb-search-box *ngIf="view === 'codeActivity'" class="fm-search-row-box" titleSearch="Search Activity" [(terms)]="codeActivitySearchTerms" [(text)]="codeActivitySearchText"
                            (searchChange)="codeActivitySearch = $event"></tb-search-box>
             <button type="button" class="fm-export" aria-label="Export CSV" tbTip="Export CSV" (click)="onActivityAction('export')">
               <mat-icon>download</mat-icon>

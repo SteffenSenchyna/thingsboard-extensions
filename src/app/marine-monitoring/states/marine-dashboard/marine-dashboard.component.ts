@@ -60,7 +60,7 @@ import { HeaderIconButtonComponent } from "../../../components/shared/header-ico
 import { StatusPillComponent, StatusPillTone } from "../../../components/shared/status-pill/status-pill.component";
 import { AlarmListComponent } from "../../../components/shared/alarm-list/alarm-list.component";
 import { AlarmPanelComponent } from "../../../components/shared/alarm-panel/alarm-panel.component";
-import { injectCss } from "../../../components/shared/cdn-loader";
+import { loadIconFont } from "../../../components/shared/cdn-loader";
 import { StateTimelineComponent, StateTimelineState } from "../../../components/shared/state-timeline/state-timeline.component";
 import { ProfileIcons, ProfileKind, profileIconsOf } from "../../../components/shared/profile-icons/profile-icons";
 import { formatDateTime, relativeTime } from "../../../components/shared/time-format";
@@ -858,7 +858,7 @@ export class MarineDashboardComponent implements OnInit, OnDestroy, NestedDashbo
         this.cd.detectChanges();
         this.mapCard?.invalidateSize();
       });
-    injectCss("tb-ext-material-symbols-rounded", "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200");
+    loadIconFont();
     this.applySettings();
     this.alarmService = this.ctx.$injector.get(this.ctx.servicesMap.get("alarmService")) as AlarmService;
     // The profiles' icons coming in: the table's rows, the panels' headers and the map's pins show them.

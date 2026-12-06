@@ -53,7 +53,7 @@ import {
 } from "../../../components/shared/dashboard/nested-dashboard";
 import { formatWhen, relativeTime } from "../../../components/shared/time-format";
 import { QUIET_REQUEST, apiMessage, fmtNumber, parseBool, parseDescription } from "../../../components/shared/value-utils";
-import { injectCss } from "../../../components/shared/cdn-loader";
+import { loadIconFont } from "../../../components/shared/cdn-loader";
 import { AlarmListComponent, AlarmListItem } from "../../../components/shared/alarm-list/alarm-list.component";
 import { AlarmPanelComponent } from "../../../components/shared/alarm-panel/alarm-panel.component";
 import { OWNER_ENTITY_FIELDS, ownerCustomer } from "../../../components/shared/entity-owner";
@@ -1373,7 +1373,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
     this.settingsSections = nestedSettingsSections(this.host, this.settingsSections);
     this.settingsSectionIds = this.settingsSections.flatMap((s) => (s.children?.length ? s.children.map((c) => c.id) : [s.id]));
     this.settingsSection = this.settingsSectionIds[0] ?? this.settingsSection;
-    injectCss("tb-ext-material-symbols-rounded", "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200");
+    loadIconFont();
     this.alarmService = this.ctx.$injector.get(this.ctx.servicesMap.get("alarmService")) as AlarmService;
     this.buildPanelConfig();
     this.applyCodes(); // table columns before the markets arrive

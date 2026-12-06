@@ -32,7 +32,7 @@ import {
   SharedModule,
 } from "@shared/public-api";
 import { WidgetContext } from "@home/models/widget-component.models";
-import { injectCss } from "../../../components/shared/cdn-loader";
+import { loadIconFont } from "../../../components/shared/cdn-loader";
 import { CountMarkComponent } from "../../../components/shared/count-mark/count-mark.component";
 import { DashboardAlarm, alarmsTab, clearDashboardAlarm, countAlarmsByOriginator, subscribeActiveAlarms } from "../../../components/shared/dashboard/dashboard-alarms";
 import { dashboardRailItems, isTenantAdmin, DashboardTheme, readUserSettings } from "../../../components/shared/dashboard/dashboard-preferences";
@@ -492,7 +492,7 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
     // A phone or not: Tanks | Burners atop the page or atop the sidebar.
     this.root?.changes.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.cd.detectChanges());
     this.settings = { ...asphaltDashboardDefaultSettings, ...dashboardWidgetSettings<AsphaltDashboardSettings>(this.ctx, this.host) };
-    injectCss("tb-ext-material-symbols-rounded", "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200");
+    loadIconFont();
     this.alarmService = this.ctx.$injector.get(this.ctx.servicesMap.get("alarmService")) as AlarmService;
     // The profiles' icons coming in: the tables' rows (the Settings page's too) and the panels' headers show them.
     this.icons = profileIconsOf(this.ctx);

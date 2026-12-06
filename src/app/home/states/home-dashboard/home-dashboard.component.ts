@@ -75,7 +75,7 @@ import { managesApp, plantManagementOf } from "../../../components/shared/access
 import { AccessSettingsComponent } from "../../../components/shared/access/access-settings/access-settings.component";
 import { AccessPanelsComponent } from "../../../components/shared/access/access-panels/access-panels.component";
 import { AlarmNotificationPanelComponent } from "../../../components/shared/alarm-subscriptions/alarm-notification-panel.component";
-import { injectCss } from "../../../components/shared/cdn-loader";
+import { loadIconFont } from "../../../components/shared/cdn-loader";
 import { DashboardHost, NestedDashboard } from "../../../components/shared/dashboard/nested-dashboard";
 import { HOME_APP_APPLICATIONS, HomeAppId } from "../../../components/shared/dashboard/home-apps";
 import { AppCardApp, AppStats } from "../../../components/shared/app-card/app-card.models";
@@ -174,6 +174,8 @@ const ALARM_PAGES = 20;
  * 17 Nov 2026) in one read took 2–4 s, growing as they pile up; six slices read together ~0.9 s.
  */
 const ALARM_SLICES = 6;
+/** Devices read side by side, a user's alarms device by device (the alarm query the server refuses them): over HTTP/2, one connection. */
+const DEVICE_READS_AT_ONCE = 12;
 
 /** The dashboards Home opens in place (nested-dashboard.ts): Gateways under Apps, then — after a divider — the apps. */
 type NestedAppId = HomeAppId;
@@ -482,7 +484,8 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
   private readonly firstLoad = new FirstLoad();
   private readonly launch = new FirstLoad();
   get pageLoading(): boolean {
-    const home = this.page === "home" && this.firstLoad.pending(this.devicesLoading, this.countsLoading, this.alarmsLoading);
+    // Not the alarms: a user's are read device by device (seconds, with many devices) — their cards wireframed meanwhile.
+    const home = this.page === "home" && this.firstLoad.pending(this.devicesLoading, this.countsLoading);
     const app = !!this.appPage && (!this.nested || this.nested.pageLoading);
     return this.launch.pending(home, app) || home;
   }
@@ -490,7 +493,7 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.ctx.$scope.homeDashboardComponent = this;
     this.theme = new DashboardTheme(this.ctx, this.destroyRef, () => this.cd.detectChanges());
-    injectCss("tb-ext-material-symbols-rounded", "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200");
+    loadIconFont();
     this.alarmService = this.ctx.$injector.get(this.ctx.servicesMap.get("alarmService")) as AlarmService;
     this.settings = this.readSettings();
     this.hosts = Object.fromEntries(NESTED_APPS.map((a) => [a.id, this.hostFor(a.id)])) as Record<NestedAppId, DashboardHost>;
@@ -1278,7 +1281,7 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
       { label, icon, value: this.devicesLoading ? "…" : String(fleet.length) },
       { label: "Online", mark: "success", value: this.share(online, fleet.length) },
       { label: "Offline", mark: "neutral", value: this.share(fleet.length - online, fleet.length) },
-      { label: "In alarm", mark: "error", value: this.share(inAlarm, fleet.length, this.devicesLoading || this.alarmsLoading) },
+      { label: "In alarm", mark: "error", value: this.share(inAlarm, fleet.length), wireframe: this.alarmsLoading },
     ];
   }
 
@@ -1323,8 +1326,11 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
   }
 
   private alarmsCard(): SummaryCard {
+    if (this.alarmsLoading) {
+      return { id: "alarms", title: "Active alarms", wireframe: true, rows: placeholderRows(SEVERITY_MARKS.length + 1) };
+    }
     const count = (severity: string) => this.alarms.filter((a) => a.severity === severity).length;
-    const v = (n: number) => (this.alarmsLoading ? "…" : String(n));
+    const v = (n: number) => String(n);
     return {
       id: "alarms",
       title: "Active alarms",
@@ -1486,12 +1492,12 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
 
   /**
    * The heatmap's counts, read once the Home page shows and its own data (the
-   * devices, the stored counts, the alarms — a user's, the Organization too:
-   * their scope's assets) is in: never ahead of a page's first load, nor for
+   * devices, the stored counts — a user's, the Organization too: their
+   * scope's assets) is in: never ahead of a page's first load, nor for
    * a page that doesn't show it (an app's, Settings).
    */
   private requestAlarmsPerDay(): void {
-    if (this.alarmsPerDayRequested || this.page !== "home" || this.devicesLoading || this.countsLoading || this.alarmsLoading) {
+    if (this.alarmsPerDayRequested || this.page !== "home" || this.devicesLoading || this.countsLoading) {
       return;
     }
     const org = this.org;
@@ -1582,7 +1588,7 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
               map((res) => (res?.data ?? []).map((a) => ({ id: String(a.id?.id ?? a.id), ts: Number(a.createdTime) }))),
               catchError(() => of([] as { id: string; ts: number }[]))
             ),
-        6
+        DEVICE_READS_AT_ONCE
       ),
       reduce((all, list) => [...all, ...list], [] as { id: string; ts: number }[]),
       // Each alarm once: a pump's (propagated to its station's PLC) is listed under both devices.
@@ -1750,7 +1756,7 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
               map((page) => (page?.data ?? []).map((a) => ({ ...a, originatorName: a.originatorName || d.name }))),
               catchError(() => of([] as any[]))
             ),
-          6
+          DEVICE_READS_AT_ONCE
         ),
         toArray(),
         takeUntilDestroyed(this.destroyRef)
