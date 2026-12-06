@@ -84,6 +84,7 @@ import { ApplicationSettingsComponent } from "../../../components/shared/applica
 import { ApplicationPanelsComponent } from "../../../components/shared/applications/application-panels/application-panels.component";
 import { ACCESS_SECTION, AccessPage, accessListSwitch, accessPageOf } from "../../../components/shared/access/access.models";
 import { AccessStore } from "../../../components/shared/access/access-store";
+import { siteCustomerTarget } from "../../../components/shared/access/org-placement";
 import { AccessSettingsComponent } from "../../../components/shared/access/access-settings/access-settings.component";
 import { AccessPanelsComponent } from "../../../components/shared/access/access-panels/access-panels.component";
 import { AlarmNotificationPanelComponent } from "../../../components/shared/alarm-subscriptions/alarm-notification-panel.component";
@@ -2325,7 +2326,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
       );
     };
     this.saving = true;
-    (plant.marketId ? this.marketCustomerId(plant.marketId).pipe(catchError(() => of(""))) : of(""))
+    this.placeCustomerId(req.siteId, plant.marketId)
       .pipe(
         switchMap((customerId) =>
           create(req.name, req.label, s.plcDeviceTypes[0], customerId, (plc) => [
@@ -2426,7 +2427,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
     }
     const s = this.settings;
     this.saving = true;
-    (st.marketId ? this.marketCustomerId(st.marketId).pipe(catchError(() => of(""))) : of(""))
+    this.placeCustomerId(st.plc.siteId, st.marketId)
       .pipe(
         switchMap((customerId) => {
           const device = { name: req.name, label: req.label, type: s.pumpDeviceTypes[0] } as Device;
@@ -4091,6 +4092,16 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
     this.importPlaces = placesOfPlants(this.importPlantIds, this.markets);
     this.importPlcs = atPlaces(this.importPlaces, this.plcs);
     this.importRoom = placesRoom(this.importPlaces, this.markets);
+  }
+
+  /**
+   * The customer a device made at a site belongs to: the site's own customer once the site has moved to the customer
+   * hierarchy, else its market's ("" when the tenant owns the market).
+   */
+  private placeCustomerId(siteId: string | null | undefined, marketId: string | null | undefined): Observable<string> {
+    return siteCustomerTarget(this.ctx.http, siteId).pipe(
+      switchMap((site) => (site ? of(site) : marketId ? this.marketCustomerId(marketId).pipe(catchError(() => of(""))) : of("")))
+    );
   }
 
   /** The customer that owns a market ("" when the tenant owns it). */
