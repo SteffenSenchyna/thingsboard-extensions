@@ -51,6 +51,8 @@ import type { AccessUserFormValue } from "./access-user-form/access-user-form.co
 // manage, made, edited and taken off there. A Manager group's sync grants it (`AccessStore.setPermissions`, "Access · User manager"):
 // on each of its plants' default groups of the roles that don't manage members (Viewers, Operators) — read, create, write, add to and
 // remove from, their attributes. A Manager sees nothing beyond them: not a user's other plants, nor a user only elsewhere.
+// A plant in the customer hierarchy: its role groups belong to the site's customer, as its Managers do (a new user is made
+// there); the Scope roles grant them, no sync. There a Manager may also make another Manager.
 
 /** A plant a Manager manages users at: its Site (code and label), its market and product line (ids, from its groups' scope) and the apps running there. */
 export interface ManagedPlant {
@@ -147,9 +149,10 @@ function loadPlantManagement(ctx: WidgetContext): Observable<PlantManagement> {
       const groups = (readable ?? [])
         .map((g): AccessGroup | null => {
           const def = parseAccess(g.additionalInfo);
-          return def ? { id: g.id.id, name: g.name, ...def, members: [], createdTime: null } : null;
+          return def ? { id: g.id.id, name: g.name, ...def, auto: def.auto || isOrgGroup(g.additionalInfo), members: [], createdTime: null } : null;
         })
         .filter((g): g is AccessGroup => !!g && g.auto);
+      const orgGroups = new Set((readable ?? []).filter((g) => isOrgGroup(g.additionalInfo)).map((g) => g.id.id));
       // A Manager: in a default group of a role that manages members.
       if (!groups.some((g) => own.has(g.id) && manages(g.level))) {
         return of(NO_PLANT_MANAGEMENT);
@@ -159,8 +162,8 @@ function loadPlantManagement(ctx: WidgetContext): Observable<PlantManagement> {
         (g) =>
           accessScopeType(g.scope) === "site" &&
           g.scope.siteIds.length === 1 &&
-          !manages(g.level) &&
-          !(own.has(g.id) && role(g.level)?.actions.includes("members.view"))
+          (orgGroups.has(g.id) || !manages(g.level)) &&
+          !(own.has(g.id) && role(g.level)?.actions.includes("members.view") && !orgGroups.has(g.id))
       );
       const siteIds = [...new Set(managed.map((g) => g.scope.siteIds[0]))];
       if (!siteIds.length) {
@@ -193,6 +196,12 @@ function loadPlantManagement(ctx: WidgetContext): Observable<PlantManagement> {
       );
     })
   );
+}
+
+/** A role group of the customer hierarchy (Users page: "Richmond Lab · Viewers" in the site's customer). */
+function isOrgGroup(info: unknown): boolean {
+  const a = info && typeof info === "object" ? (info as Record<string, any>)["access"] : null;
+  return !!a && a.org === true;
 }
 
 /** The Sites by id: their code, label and apps (one entity query). */

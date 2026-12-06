@@ -8,6 +8,9 @@
                         (selectedChange)="pageChange.emit($any($event))"></tb-segmented-control>
   <!-- Groups: "Matrix" — the same table as scope items × roles (the default groups); what it doesn't use — the grouping, the default groups' and the empty groups'
        boxes — hides while it's on (the divider then under it). -->
+  <!-- Groups (a tenant administrator's): "Customers" — the customer hierarchy instead, a row a customer (WCAN, its markets, their sites) and its role groups. -->
+  <tb-ext-switch *ngIf="page === 'groups' && store.hierarchy.loaded" class="agfl-switch" label="Customers" [labelFirst]="true" [ngModel]="store.groupCustomers.on"
+                 (ngModelChange)="store.groupCustomers.set($event)"></tb-ext-switch>
   <tb-ext-switch *ngIf="page === 'groups'" class="agfl-switch" [class.agfl-similar]="matrix" label="Matrix" [labelFirst]="true" [ngModel]="store.groupMatrix.on"
                  (ngModelChange)="store.groupMatrix.set($event)"></tb-ext-switch>
   <!-- Groups: "Similarity grouping" — a scope's groups folded into a row of its own, in the table (its label, the switch at the row's end) — a divider under it. -->

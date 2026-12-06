@@ -32,6 +32,7 @@ import {
 import { WidgetContext } from "@home/models/widget-component.models";
 import { QUIET_REQUEST, apiMessage, quietWriteOptions } from "../value-utils";
 import { ActivationLink, activateAccount, readActivationLink } from "./account-activation";
+import { OrgStore } from "./org-store";
 import { siteLocationLabel } from "../organization/site-locations";
 import { OWNER_ENTITY_FIELDS, ownerCustomer, ownerIsTenant } from "../entity-owner";
 import { DEVICE_PLACE_KEYS, DevicePlace, SITE_DEVICE_RELATION, devicePlaceOf, isTestName, loadMobileProfiles, placeDevice, relinkGateway } from "../organization/device-places";
@@ -325,6 +326,11 @@ export class AccessStore {
    * they share one, each open panel a stop on it.
    */
   readonly trail = new PanelTrail();
+  /**
+   * The customer hierarchy beside the access groups (org-store.ts): a user whose plants are all in a market moved to it
+   * (WCAN's `orgMigration`) lives in their place's customer, in its role group — the rest keep the groups and "Sync all".
+   */
+  readonly hierarchy: OrgStore;
   /** The Access table whose help is open (its "?" beside the title — Groups, Users, Roles), null: none — `tb-organization-help`, in `tb-access-panels`. */
   help: "accessGroup" | "user" | "role" | null = null;
   readonly groupSort: SavedTableSort;
@@ -336,6 +342,8 @@ export class AccessStore {
   readonly groupSimilar: SavedToggle;
   /** The Groups page's "Matrix" (the switch atop its filters): the default groups as scope items × roles, in the list's place — kept in the user's settings. */
   readonly groupMatrix: SavedToggle;
+  /** The Groups list as the customer tree (its "Customers" switch): the access owner, its markets and sites, their role groups. */
+  readonly groupCustomers: SavedToggle;
 
   saving = false;
   syncing = false;
@@ -404,6 +412,8 @@ export class AccessStore {
     this.roleSort = new SavedTableSort("accessRoleSort", () => ACCESS_ROLE_COLUMNS.map((c) => c.key), ctx, destroyRef, changed);
     this.groupSimilar = new SavedToggle("accessGroupSimilar", ctx, destroyRef, changed);
     this.groupMatrix = new SavedToggle("accessGroupMatrix", ctx, destroyRef, changed);
+    this.groupCustomers = new SavedToggle("accessGroupCustomers", ctx, destroyRef, changed);
+    this.hierarchy = new OrgStore(ctx, destroyRef, changed, org);
     // One trail for the panels that lead to each other.
     this.trail.join(this, () => this.closePanels());
     org.trail = this.trail;
@@ -424,6 +434,7 @@ export class AccessStore {
     this.loadViewerPermissions();
     if (this.ownerId) {
       this.loadGroups();
+      this.loadHierarchy();
       return;
     }
     this.groupsLoading = this.usersLoading = true;
@@ -434,6 +445,7 @@ export class AccessStore {
           this.ownerId = owner.id;
           this.ownerTitle = owner.title;
           this.loadGroups();
+          this.loadHierarchy();
           this.loadDashboards();
         },
         error: () => {
@@ -442,6 +454,20 @@ export class AccessStore {
           this.changed();
         },
       });
+  }
+
+  /** The customer hierarchy (a tenant administrator's: they read every customer), then the entities misplaced in it. */
+  loadHierarchy(): void {
+    if (this.ctx.currentUser?.authority !== "TENANT_ADMIN" || !this.ownerId) {
+      return;
+    }
+    this.hierarchy
+      .load(this.ownerId)
+      .pipe(
+        switchMap(() => this.hierarchy.loadMisplaced()),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(() => this.changed());
   }
 
   /** A customer user's own customer; for a tenant administrator, the customer the settings name. */
@@ -474,7 +500,8 @@ export class AccessStore {
     const withTenant = this.manageTenant && !!tenantId;
     forkJoin({
       groups: this.get<{ id: TbId; name: string; additionalInfo?: any }[]>(`/api/entityGroups/CUSTOMER/${this.ownerId}/USER`),
-      users: this.pages<any>(`/api/customer/${this.ownerId}/userInfos`, { sortProperty: "email", sortOrder: "ASC" }),
+      // (Its sub-customers' users too: those living in the customer hierarchy.)
+      users: this.pages<any>(`/api/customer/${this.ownerId}/userInfos`, { includeCustomers: "true", sortProperty: "email", sortOrder: "ASC" }),
       scopes: this.userScopes(),
       tenantUsers: withTenant
         ? this.pages<any>("/api/userInfos/all", { includeCustomers: "false", sortProperty: "email", sortOrder: "ASC" }).pipe(catchError(() => of([] as any[])))
@@ -716,6 +743,21 @@ export class AccessStore {
 
   /** The plants a user has access to — those their default groups give them (any role): what their form's tree ticks. */
   userPlants(u: AccessUser): string[] {
+    // A user of the customer hierarchy: their role group's place (its sites; a market's, the region's every plant).
+    const placed = this.hierarchy.groupOfUser(u.id);
+    if (placed) {
+      const sites = this.org.sites.rows;
+      if (placed.kind === "region") {
+        return sites.map((x) => x.id);
+      }
+      if (placed.kind === "market") {
+        return sites.filter((x) => x.marketId === placed.scope.marketId).map((x) => x.id);
+      }
+      if (placed.kind === "line" && placed.scope.productLineId) {
+        return this.hierarchy.lineSites(placed.scope.productLineId).map((x) => x.id);
+      }
+      return placed.scope.siteIds;
+    }
     const defaults = this.groups.filter((g) => g.auto && u.groupIds.includes(g.id));
     return plantsOfGroups(defaults, this.org.sites.rows, this.org.productLines.rows);
   }
@@ -783,6 +825,7 @@ export class AccessStore {
       level: scopes.get(id)?.level ?? null,
       tenant: false,
       tenantGroupIds: [],
+      customerId: u.customerId?.id ?? null,
     };
   }
 
@@ -1834,6 +1877,11 @@ export class AccessStore {
    * stored. `extra`: Organization rows not in the lists yet (one just made).
    */
   syncSteps(group: AccessGroup, extra: AssetRow[] = []): Observable<AccessSyncReport> {
+    // A group of plants in the customer hierarchy: their devices and assets belong to the sites' customers (no WCAN group can
+    // hold them), the Scope roles give the access — nothing to sync.
+    if (this.inHierarchy(group)) {
+      return of({ added: 0, removed: 0, skipped: [], failed: 0 });
+    }
     // A group synced: the membership indexes are due (written with the groups' next reload).
     this.indexDue = true;
     return forkJoin({ roles: this.ensureRoles(), target: this.target(group), blocks: this.ensureBlocks(group) }).pipe(
@@ -2963,6 +3011,11 @@ export class AccessStore {
    * chain's same move, for one it never saw.
    */
   private moveDeviceToOwner(deviceId: string, profile: string, siteId: string): Observable<unknown> {
+    // A site of a moved market: its own customer owns it (no access groups there).
+    const siteCustomer = this.hierarchy.siteEnabled(siteId) ? this.hierarchy.customerOfAsset(siteId) : undefined;
+    if (siteCustomer) {
+      return this.post(`/api/owner/CUSTOMER/${siteCustomer.id}/DEVICE/${deviceId}`, []);
+    }
     const owner$ = this.ownerId ? of({ id: this.ownerId, title: this.ownerTitle }) : this.resolveOwner();
     const index$ = this.get<{ key: string; value: unknown }[]>(`/api/plugins/telemetry/ASSET/${siteId}/values/attributes/SERVER_SCOPE`, { keys: "accessGroups" });
     return forkJoin({ owner: owner$, attrs: index$ }).pipe(
@@ -2978,6 +3031,48 @@ export class AccessStore {
         return this.post(`/api/owner/CUSTOMER/${owner.id}/DEVICE/${deviceId}`, groups);
       })
     );
+  }
+
+  /** A group whose every plant is in a market moved to the customer hierarchy (a market's group: that market moved). */
+  private inHierarchy(group: AccessGroup): boolean {
+    const sc = group.scope;
+    if (sc.siteIds.length) {
+      return this.hierarchy.usesHierarchy(sc.siteIds);
+    }
+    return !!sc.marketId && this.hierarchy.marketEnabled(sc.marketId);
+  }
+
+  /** The customer hierarchy's checks (org-store.ts), as Access › Health shows checks — each fix confirmed first, as the others are. */
+  private hierarchyChecks(): AccessHealthCheck[] {
+    return this.hierarchy.checks().map((c) => ({
+      id: c.id,
+      label: c.label,
+      severity: c.severity,
+      itemsTitle: c.id === "orgMisplaced" ? "Devices and assets" : c.id === "orgGrants" ? "Groups" : "Customers",
+      itemsIcon: c.id === "orgMisplaced" ? "sensors" : c.id === "orgGrants" ? "groups" : "corporate_fare",
+      items: c.items.map((i) => ({ id: i.id, name: i.name, details: i.details, group: i.group })),
+      ...(c.fix && c.items.length
+        ? {
+            fix: {
+              label: c.fixLabel ?? "Fix",
+              run: () => {
+                this.saving = true;
+                this.changed();
+                c.fix!()
+                  .pipe(takeUntilDestroyed(this.destroyRef))
+                  .subscribe({
+                    next: (n) => {
+                      this.saving = false;
+                      this.notices.success(`${c.fixLabel}: ${n} done`);
+                      this.loadHierarchy();
+                    },
+                    error: (err) => this.failed(err, `Couldn't ${(c.fixLabel ?? "fix").toLowerCase()}`),
+                  });
+              },
+            },
+          }
+        : {}),
+    }));
   }
 
   /** The check whose items show in the panel (its id; null: closed). */
@@ -3018,7 +3113,8 @@ export class AccessStore {
       return NO_HEALTH_CHECKS;
     }
     const o = this.org;
-    const key = [this.groups, this.users, this.roles, o.productLines.rows, o.markets.rows, o.sites.rows, this.apps.applications, this.apps.sites, this.healthDevices];
+    const h = this.hierarchy;
+    const key = [this.groups, this.users, this.roles, o.productLines.rows, o.markets.rows, o.sites.rows, this.apps.applications, this.apps.sites, this.healthDevices, h.customers, h.groups, h.misplaced, h.loaded];
     if (this.healthCache && key.every((k, i) => k === this.healthCache!.key[i])) {
       return this.healthCache.checks;
     }
@@ -3174,7 +3270,9 @@ export class AccessStore {
           ...(tenantOwned.length
             ? {
                 fix: {
-                  label: `Move to ${this.ownerTitle || "the access owner"}`,
+                  label: tenantOwned.every((d) => this.hierarchy.siteEnabled(siteByCode.get(d.site.toLowerCase())?.id ?? ""))
+                    ? "Move to site customer"
+                    : `Move to ${this.ownerTitle || "the access owner"}`,
                   run: () => {
                     const n = tenantOwned.length;
                     const owner = this.ownerTitle || "the access owner";
@@ -3315,6 +3413,7 @@ export class AccessStore {
         }
       );
     }
+    checks.push(...this.hierarchyChecks());
     this.healthCache = { key, checks };
     return checks;
   }
@@ -3693,6 +3792,10 @@ export class AccessStore {
       this.notices.error("Pick the plants the user has access to.");
       return;
     }
+    if (this.hierarchy.usesHierarchy(v.plantIds)) {
+      this.applyUserInHierarchy(user, v);
+      return;
+    }
     this.saving = true;
     this.changed();
     this.picksGroups(v.plantIds, v.level)
@@ -3735,6 +3838,90 @@ export class AccessStore {
         return { groups, scope: this.scopeOfGroups(groups, plantIds) };
       })
     );
+  }
+
+  /**
+   * A new user in the customer hierarchy: made in the customer their plants and role put them in, in its role group
+   * (made on first use, {@link OrgStore.ensureGroup}), opening on the default home; their scope and level saved; then
+   * signed in as {@link addUser} does.
+   */
+  private addUserInHierarchy(v: { email: string; firstName: string; lastName: string; signIn?: "google" | "password"; sendActivationMail: boolean; plantIds: string[]; level: AccessLevel }): void {
+    const target = this.hierarchy.targetFor(v.plantIds, v.level);
+    if (!target) {
+      this.notices.error("Those plants have no customer yet — see Access › Health.");
+      return;
+    }
+    this.saving = true;
+    this.changed();
+    const scope = target.kind === "custom" ? plantsScope(v.plantIds, this.org.sites.rows) : target.scope;
+    this.hierarchy
+      .ensureGroup(target)
+      .pipe(
+        switchMap((group) => this.defaultHome().pipe(map((home) => ({ group, home })))),
+        switchMap(({ group, home }) => {
+          const body = {
+            email: v.email,
+            firstName: v.firstName || undefined,
+            lastName: v.lastName || undefined,
+            authority: "CUSTOMER_USER",
+            tenantId: { entityType: "TENANT", id: this.ctx.currentUser?.tenantId },
+            customerId: { entityType: "CUSTOMER", id: group.ownerId },
+            additionalInfo: home ? homeInfo(null, home) : {},
+          };
+          const params: Record<string, string> = {
+            sendActivationMail: v.signIn !== "google" && v.sendActivationMail ? "true" : "false",
+            entityGroupIds: group.id,
+          };
+          return this.post<{ id: TbId; email: string }>("/api/user", body, params).pipe(
+            tap((user) => (group.members = [...group.members, user.id.id]))
+          );
+        }),
+        switchMap((user) => this.saveUserScope(user.id.id, scope, v.level).pipe(map(() => user))),
+        switchMap((user) => this.afterCreate(user, v)),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe({
+        next: (made) => this.created(made),
+        error: (err) => this.failed(err, "Couldn't add the user"),
+      });
+  }
+
+  /**
+   * A user's access applied in the customer hierarchy: their details, then their owner changed to the place's customer
+   * where it differs (which empties their groups — the old access groups too) and its role group joined, their other
+   * role groups of that customer left; their scope and level saved, their home written.
+   */
+  private applyUserInHierarchy(user: AccessUser, v: { email: string; firstName: string; lastName: string; plantIds: string[]; level: AccessLevel }): void {
+    const target = this.hierarchy.targetFor(v.plantIds, v.level);
+    if (!target) {
+      this.notices.error("Those plants have no customer yet — see Access › Health.");
+      return;
+    }
+    const scope = target.kind === "custom" ? plantsScope(v.plantIds, this.org.sites.rows) : target.scope;
+    const detailsChanged = v.email !== user.email || v.firstName !== user.firstName || v.lastName !== user.lastName;
+    const details$ = detailsChanged
+      ? this.get<any>(`/api/user/${user.id}`).pipe(
+          switchMap((full) => this.postUser({ ...full, email: v.email, firstName: v.firstName || null, lastName: v.lastName || null }))
+        )
+      : of(null);
+    this.saving = true;
+    this.changed();
+    details$
+      .pipe(
+        switchMap(() => this.hierarchy.ensureGroup(target)),
+        switchMap((group) => this.hierarchy.placeUser(user.id, user.customerId ?? this.ownerId, group)),
+        switchMap(() => this.saveUserScope(user.id, scope, v.level)),
+        switchMap(() => this.applyHomes([user.id])),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe({
+        next: () => {
+          this.saving = false;
+          this.notices.success("Changes applied");
+          this.loadGroups();
+        },
+        error: (err) => this.failed(err, "Couldn't apply the changes"),
+      });
   }
 
   /** Default groups in words, for a toast: the one's name, else how many. */
@@ -3826,6 +4013,10 @@ export class AccessStore {
     }
     if (!v.plantIds.length) {
       this.notices.error("Pick the plants the user has access to.");
+      return;
+    }
+    if (this.hierarchy.usesHierarchy(v.plantIds)) {
+      this.addUserInHierarchy(v);
       return;
     }
     this.saving = true;

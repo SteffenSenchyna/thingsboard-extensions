@@ -200,6 +200,7 @@ export class AccessSettingsComponent implements OnChanges, DoCheck {
       if (this.page === "groups") {
         this.store?.groupSimilar.load();
         this.store?.groupMatrix.load();
+        this.store?.groupCustomers.load();
         this.store?.groupMatrixSort.load();
       }
       if (this.page === "health") {
@@ -216,6 +217,9 @@ export class AccessSettingsComponent implements OnChanges, DoCheck {
     const s = this.store;
     if (!s) {
       return;
+    }
+    if (this.customersView) {
+      this.refreshCustomers();
     }
     // The matrix has nothing to manage (its rows are scope items).
     if (this.matrix && this.manage.managing) {
@@ -431,6 +435,33 @@ export class AccessSettingsComponent implements OnChanges, DoCheck {
       userFilter: s.userFilter,
     };
     this.manage.keep(new Set(s.groups.map((g) => g.id)));
+  }
+
+  /** The Groups page shows the customer hierarchy (the "Customers" switch atop its filters; a tenant administrator's). */
+  get customersView(): boolean {
+    return this.page === "groups" && this.store.groupCustomers.on && this.store.hierarchy.loaded;
+  }
+
+  /** The customer hierarchy's rows (made again when the hierarchy or the Organization is read again). */
+  customerRows: Record<string, any>[] = [];
+  readonly customerColumns: DataTableColumn[] = [
+    { key: "name", header: "Customer", emphasis: "strong" },
+    { key: "kind", header: "Level", nowrap: true },
+    { key: "moved", header: "Market moved" },
+    { key: "groups", header: "Role groups" },
+    { key: "members", header: "Members", count: { label: "members" } },
+  ];
+  private seenHierarchy: unknown[] = [];
+
+  private refreshCustomers(): void {
+    const h = this.store.hierarchy;
+    const now = [h.customers, h.groups, this.store.org.markets.rows, this.store.org.sites.rows];
+    if (now.length === this.seenHierarchy.length && now.every((x, i) => x === this.seenHierarchy[i])) {
+      return;
+    }
+    this.seenHierarchy = now;
+    const icons: Record<string, string> = { Region: "public", Market: "location_city", Site: "factory" };
+    this.customerRows = h.treeRows().map((r) => ({ ...r, icon: icons[r["kind"]] ?? "business", members: r["linked"] ? r["members"] : null }));
   }
 
   /** The Groups table shows as a matrix (the "Matrix" switch atop its filters). */

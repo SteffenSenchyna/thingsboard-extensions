@@ -384,6 +384,8 @@ export interface AccessUser {
   tenant: boolean;
   /** A tenant user's tenant user groups (ids; "All" left out): one of the two default ones their role, the others their access groups. */
   tenantGroupIds: string[];
+  /** The customer that owns them (the access owner, or one under it in the customer hierarchy); null where unknown. */
+  customerId?: string | null;
 }
 
 /** Where a dashboard keeps its access. */

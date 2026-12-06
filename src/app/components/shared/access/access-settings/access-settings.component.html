@@ -8,7 +8,26 @@
        (its name, its members summed, a dash where its groups differ), opened with its "+". With "Matrix" on, the same table the other way round: a row a scope
        item (regional, a product line, a market, a plant — the list's scope columns), a column a role — the item's default group of the role, its members
        (the count opens the group on its Members tab; the row, the item's panel on its Groups tab). -->
-  <ng-container *ngIf="page === 'groups' && !store.ownerError">
+  <!-- Access > Users, its Groups list with "Customers" on: the customer hierarchy — WCAN, its markets, their sites (indented), whether its market has moved
+       to it, and each customer's role groups with their members. -->
+  <ng-container *ngIf="customersView && !store.ownerError">
+    <tb-data-table title="Customers" icon="account_tree" [compactHeader]="true" [columns]="customerColumns" [rows]="customerRows"
+                   [loading]="store.groupsLoading" loadingText="Loading customers…" [searchEnabled]="false" [fillPage]="true" [sortable]="false"
+                   trackByKey="id" emptyText="No customers yet" emptyIcon="account_tree">
+      <ng-template tbDataTableCell="name" let-row>
+        <span class="axs-icon-text" [style.padding-left.px]="row.depth * 20"><mat-icon>{{ row.icon }}</mat-icon>{{ row.name }}</span>
+      </ng-template>
+      <ng-template tbDataTableCell="moved" let-row>
+        <tb-status-pill *ngIf="row.kind !== 'Region'; else dash" [tone]="row.moved ? 'success' : 'neutral'">{{ row.moved ? "Moved" : "Not yet" }}</tb-status-pill>
+        <ng-template #dash><span class="axs-muted">—</span></ng-template>
+      </ng-template>
+      <ng-template tbDataTableCell="groups" let-row>
+        <span [class.axs-muted]="!row.groups">{{ row.groups || "—" }}</span>
+      </ng-template>
+    </tb-data-table>
+  </ng-container>
+
+  <ng-container *ngIf="page === 'groups' && !customersView && !store.ownerError">
     <tb-data-table #groupsTable title="Access groups" icon="groups" [compactHeader]="true" [columns]="matrix ? matrixColumns : store.groupColumns.visible"
                    [rows]="matrix ? matrixRows : groupRows"
                    [loading]="store.groupsLoading" loadingText="Loading groups…" [searchEnabled]="false" [search]="store.groupFilter.search" [fillPage]="true" [sortable]="true" trackByKey="id"
