@@ -2,6 +2,7 @@
 /// Copyright © 2023 ThingsBoard, Inc.
 ///
 
+import "./ng-dev-mode";
 export * from "./components/shared/public-api";
 export * from "./services/public-api";
 export * from "./thingsboard-extension-widgets.module";
