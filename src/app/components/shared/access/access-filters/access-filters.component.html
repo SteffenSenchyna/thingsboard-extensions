@@ -15,9 +15,8 @@
                     (productLinesChange)="set({ productLines: $event })" (marketsChange)="set({ markets: $event })"
                     (sitesChange)="set({ sites: $event })"></tb-org-filters>
   </tb-filter-sections>
-  <!-- Roles: where a role applies (its kinds of scope item) and what it may do (the actions grid's rows it has an action in). -->
+  <!-- Roles: what a role may do (the actions grid's rows it has an action in). -->
   <tb-filter-sections *ngIf="page === 'roles'">
-    <tb-check-filter heading="Applies to" [options]="scopeOptions" [selected]="filter.scopes" (selectedChange)="set({ scopes: $event })"></tb-check-filter>
     <tb-check-filter heading="Permissions" [options]="actionOptions" [selected]="filter.actions" (selectedChange)="set({ actions: $event })"></tb-check-filter>
   </tb-filter-sections>
 </tb-settings-filters>

@@ -39,7 +39,6 @@ import {
   AccessUser,
   accessScopeType,
   completeScope,
-  roleScopeText,
   scopeLabel,
 } from "../access.models";
 import { AccessStore } from "../access-store";
@@ -271,12 +270,12 @@ export class AccessSettingsComponent implements OnChanges, DoCheck {
           ? { label: "Disabled", icon: "block", tone: "neutral" }
           : { label: "Activated", icon: "check_circle", tone: "success" },
     }));
-    // The roles: what each may do (its actions in words), where it applies, its role groups' members.
+    // The roles: what each may do (its actions in words), its role groups' members.
     const search = s.roleFilter.search.map((t) => t.toLowerCase());
     this.roleRows = s.roles
       .filter((r) => s.rolePasses(r))
       .map((r) => this.roleRow(r))
-      .filter((row) => !search.length || search.every((t) => `${row["name"]} ${row["description"]} ${row["permissions"]} ${row["appliesTo"]}`.toLowerCase().includes(t)));
+      .filter((row) => !search.length || search.every((t) => `${row["name"]} ${row["description"]} ${row["permissions"]}`.toLowerCase().includes(t)));
     this.seen = {
       roles: s.roles,
       roleFilter: s.roleFilter,
@@ -340,7 +339,6 @@ export class AccessSettingsComponent implements OnChanges, DoCheck {
       permissionList: permissions,
       permissions: permissions.join("; ") || "None",
       actionCount: r.actions.length,
-      appliesTo: roleScopeText(r),
       groups: `${groups.length}`,
       groupCount: groups.length,
       members,

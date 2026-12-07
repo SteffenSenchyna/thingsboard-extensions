@@ -331,7 +331,7 @@
   display: block;
   background-color: var(--c-bg-neutral-extralight, var(--dg-bg-neutral-extralight));
   border: 1px solid var(--c-border-neutral-light, var(--dg-border-neutral-light));
-  border-radius: 8px;
+  border-radius: var(--tb-card-radius, 8px);
   box-sizing: border-box;
   padding: 16px;
 }

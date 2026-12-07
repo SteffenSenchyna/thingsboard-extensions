@@ -59,7 +59,7 @@ the button group sits atop the page).
   (`ACCESS_CUSTOMER_COLUMNS`; "Customize columns" kept as
   `accessCustomerColumns`). Its filters column has the search alone. Only
   a tenant administrator reads every customer: anyone else sees it empty.
-- **Roles** — below; filters Applies to and Permissions (`rolePasses`). A
+- **Roles** — below; filter Permissions (`rolePasses`). A
   role's panel: Role | Groups (its role groups, `roleGroups`, by scope
   type) | Users.
 - **Health** — below.
@@ -72,13 +72,15 @@ Each list but Health has its filters column beside the Settings menu
 
 A **role** (Access › Roles, `tb-access-role-form`) is a template: its
 actions (the grid, `ACCESS_ACTION_ROWS`, `tb-access-level-actions`), name,
-plural, icon and description. The roles are a JSON list on the access
+icon and description — no place it applies to (its role groups are
+where), no plural: a role group's name is the place and `rolePlural`
+(`ROLE_PLURALS` — Viewers, Operators, Managers; any other role its name
+with an "s"). The roles are a JSON list on the access
 owner, server attribute `accessRoles` (none stored: Viewer, Operator,
 Manager, `BUILT_IN_ROLES`, their ids kept); saving one writes the list,
 nothing else. A role in use (a role group of it with members, a user's own
 level — `roleInUse`) can't be deleted; a `default` role (set in
-`accessRoles` only, never by the form) shows locked. Its "Applies to"
-still parses and filters the list, but places no group.
+`accessRoles` only, never by the form) shows locked.
 
 ## The user form
 

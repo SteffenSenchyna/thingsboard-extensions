@@ -720,22 +720,10 @@ export class AccessStore {
     return { ...scope, levels: [this.userLevel(u)], actions: [] };
   }
 
-  /**
-   * A role's facets: where it applies — its kinds of scope item, as a scope's
-   * type (regional, product lines, markets, plants: every one or some) — and
-   * the actions grid's rows it has an action in.
-   */
+  /** A role's facets: the actions grid's rows it has an action in. */
   roleFacets(r: AccessRole): Record<AccessFacet, string[]> {
-    const t = r.appliesTo;
-    const some = (x: { all: boolean; ids: string[] }) => x.all || x.ids.length > 0;
-    const scopes = [
-      ...(t.regional ? ["all"] : []),
-      ...(some(t.productLines) ? ["productLine"] : []),
-      ...(some(t.markets) ? ["market"] : []),
-      ...(some(t.sites) ? ["site"] : []),
-    ];
     const actions = ACCESS_ACTION_ROWS.filter((row) => [row.view, row.edit, row.control].some((a) => !!a && r.actions.includes(a))).map((row) => row.key);
-    return { scopes, productLines: [], markets: [], sites: [], levels: [], actions };
+    return { scopes: [], productLines: [], markets: [], sites: [], levels: [], actions };
   }
 
   /** A role passes the filters: each facet's picks (none: any) — `skip` one to count its options under the others. */
@@ -1574,9 +1562,9 @@ export class AccessStore {
     this.rolePanelOpen = true;
   }
 
-  /** The other roles' names and group names (each is unique). */
+  /** The other roles' names (each is unique). */
   get otherRoleNames(): string[] {
-    return this.roles.filter((r) => r.id !== this.editingRole?.id).flatMap((r) => [r.label, r.plural]);
+    return this.roles.filter((r) => r.id !== this.editingRole?.id).map((r) => r.label);
   }
 
   /** A role's role groups (the customer hierarchy's). */

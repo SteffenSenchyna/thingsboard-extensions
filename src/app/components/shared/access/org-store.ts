@@ -22,7 +22,7 @@ import { WidgetContext } from "@home/models/widget-component.models";
 import { QUIET_REQUEST } from "../value-utils";
 import type { OrganizationStore } from "../organization/organization-store";
 import { AssetRow, subProductLines } from "../organization/organization.models";
-import { AccessLevel, AccessScope } from "./access.models";
+import { AccessLevel, AccessScope, ROLE_PLURALS } from "./access.models";
 import { ORG_CUSTOMER_KEY } from "./org-placement";
 
 /**
@@ -52,7 +52,6 @@ export const ORG_APPS_GROUP = "Apps";
 export const ORG_HOME_GROUP = "Access · Home";
 /** The access owner's own name, in its role groups' names ("Western Canada · Viewers"). */
 export const ORG_REGION_LABEL = "Western Canada";
-const PLURAL: Record<string, string> = { viewer: "Viewers", operator: "Operators", manager: "Managers" };
 
 export type OrgCustomerKind = "region" | "market" | "site" | "other";
 export type OrgGroupKind = "region" | "market" | "site" | "line" | "custom";
@@ -216,7 +215,7 @@ export class OrgStore {
     if (!picked.length) {
       return null;
     }
-    const plural = PLURAL[level] ?? `${level}s`;
+    const plural = ROLE_PLURALS[level] ?? `${level}s`;
     const scope = (marketId: string | null, siteIds: string[], productLineId: string | null = null): AccessScope => ({ productLineId, marketId, siteIds });
     if (picked.length === sites.length) {
       return { kind: "region", ownerId: this.ownerId, name: `${ORG_REGION_LABEL} · ${plural}`, level, scope: scope(null, []), siteIds: [] };
@@ -257,7 +256,7 @@ export class OrgStore {
     return {
       kind: "custom",
       ownerId,
-      name: `${shown} · ${PLURAL[level] ?? level}`,
+      name: `${shown} · ${ROLE_PLURALS[level] ?? level}`,
       level,
       scope: { productLineId: null, marketId: null, siteIds: picked.map((s) => s.id) },
       siteIds: picked.map((s) => s.id),
@@ -273,7 +272,7 @@ export class OrgStore {
     return {
       kind: "line",
       ownerId: this.ownerId,
-      name: `${line.name} · ${PLURAL[level] ?? level}`,
+      name: `${line.name} · ${ROLE_PLURALS[level] ?? level}`,
       level,
       scope: { productLineId, marketId: null, siteIds: [] },
       siteIds: this.lineSites(productLineId).map((s) => s.id),

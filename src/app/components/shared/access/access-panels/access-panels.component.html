@@ -57,8 +57,7 @@
     <tb-status-pill header-actions *ngIf="store.editingRole?.default" size="md" tone="neutral" icon="lock">Default</tb-status-pill>
     <!-- Role: its form. The tabs stay in the DOM (hidden), so edits survive a look at the others. -->
     <tb-panel-tab tab-content [shown]="roleTab === 'role'">
-      <tb-access-role-form [value]="store.editingRole" [existingNames]="store.otherRoleNames" [productLines]="store.org.productLines.rows"
-                           [markets]="store.org.markets.rows" [sites]="store.org.sites.rows"
+      <tb-access-role-form [value]="store.editingRole" [existingNames]="store.otherRoleNames"
                            [resetKey]="store.roleResetKey" [saving]="store.saving"
                            (submitted)="store.submitRole($event)" (cancelled)="store.closeRolePanel()">
         <!-- Delete (not a default role's): a role in use says why (a toast) instead of deleting. -->

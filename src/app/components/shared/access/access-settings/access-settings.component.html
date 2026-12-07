@@ -86,9 +86,6 @@
           <span *ngFor="let p of row.permissionList" class="axs-nowrap">{{ p }}</span>
         </div>
       </ng-template>
-      <ng-template tbDataTableCell="appliesTo" let-row>
-        <span [class.axs-muted]="row.appliesTo === 'Nowhere'">{{ row.appliesTo }}</span>
-      </ng-template>
       <!-- Its members: those of its role groups, counted — it opens the role. -->
       <ng-template tbDataTableCell="members" let-row>
         <tb-table-count [value]="row.members" label="members" (open)="onRoleRow(row)"></tb-table-count>

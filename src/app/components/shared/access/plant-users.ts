@@ -41,6 +41,7 @@ import {
   parseAccess,
   parseRoles,
   plantsScope,
+  rolePlural,
   scopeAttributes,
   scopeFromAttributes,
 } from "./access.models";
@@ -521,7 +522,7 @@ export class PlantUsersStore {
   /** The filters' options (each counted under the others) and the table's rows. */
   applyFilters(): void {
     const forRoles = this.users.filter((u) => this.bySite(u));
-    this.roleOptions = this.roles.map((r) => ({ id: r.id, label: r.plural, count: forRoles.filter((u) => u.level === r.id).length }));
+    this.roleOptions = this.roles.map((r) => ({ id: r.id, label: rolePlural(r), count: forRoles.filter((u) => u.level === r.id).length }));
     const forSites = this.users.filter((u) => this.byRole(u));
     const markets = this.marketRows.map((m) => ({ id: m.id, name: m.name }));
     // A user at several plants counts once a branch (a market, the root).

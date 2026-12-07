@@ -72,30 +72,14 @@ export const ACCESS_ACTION_ROWS: AccessActionRow[] = [
 export const ACCESS_ACTIONS: AccessAction[] = ACCESS_ACTION_ROWS.flatMap((r) => [r.view, r.edit, r.control].filter((a): a is string => !!a));
 
 /** Where a role applies, for one kind of scope item: every one (new ones too), else the ones picked (none: no item). */
-export interface AccessRoleTargets {
-  all: boolean;
-  ids: string[];
-}
-
-/** The scope items a role applies to. */
-export interface AccessRoleScope {
-  regional: boolean;
-  productLines: AccessRoleTargets;
-  markets: AccessRoleTargets;
-  sites: AccessRoleTargets;
-}
-
 /** A role: a template of access (Access › Roles), kept with the others on the access owner (`accessRoles`). */
 export interface AccessRole {
   id: string;
   /** One member's name: "Viewer". */
   label: string;
-  /** Several members': "Viewers" ("Richmond Lab · Viewers"). */
-  plural: string;
   icon: string;
   description: string;
   actions: AccessAction[];
-  appliesTo: AccessRoleScope;
   /**
    * A default role: kept as it is — the dashboards neither edit nor delete it
    * (set on the stored list, `accessRoles`, never by the form). The three to
@@ -108,38 +92,37 @@ export interface AccessRole {
 /** A role being made or saved (the role form's) — its default flag isn't the form's to set. */
 export type AccessRoleDraft = Omit<AccessRole, "id" | "createdTime" | "default">;
 
-const EVERY: AccessRoleTargets = { all: true, ids: [] };
-const EVERYWHERE: AccessRoleScope = { regional: true, productLines: EVERY, markets: EVERY, sites: EVERY };
-export const NOWHERE: AccessRoleScope = { regional: false, productLines: { all: false, ids: [] }, markets: { all: false, ids: [] }, sites: { all: false, ids: [] } };
+/** The built-in roles' members, several ("Richmond Lab (4R20) · Viewers" — a role group's name). */
+export const ROLE_PLURALS: Record<string, string> = { viewer: "Viewers", operator: "Operators", manager: "Managers" };
+
+/** A role's members, several: the built-in roles' own word, any other role's name with an "s". */
+export function rolePlural(role: Pick<AccessRole, "id" | "label">): string {
+  return ROLE_PLURALS[role.id] ?? `${role.label}s`;
+}
 
 /** The roles to start (their ids kept: the groups and users name them). */
 export const BUILT_IN_ROLES: AccessRole[] = [
   {
     id: "viewer",
     label: "Viewer",
-    plural: "Viewers",
     icon: "visibility",
     description: "Views devices, data and alarms.",
     actions: ["devices.view", "assets.view", "dashboards.view", "alarms.view"],
-    appliesTo: EVERYWHERE,
     default: true,
     createdTime: null,
   },
   {
     id: "operator",
     label: "Operator",
-    plural: "Operators",
     icon: "tune",
     description: "Also controls devices and handles alarms.",
     actions: ["devices.view", "devices.edit", "devices.control", "assets.view", "assets.edit", "dashboards.view", "alarms.view", "alarms.edit"],
-    appliesTo: EVERYWHERE,
     default: true,
     createdTime: null,
   },
   {
     id: "manager",
     label: "Manager",
-    plural: "Managers",
     icon: "manage_accounts",
     description: "Also manages the group's members.",
     actions: [
@@ -154,7 +137,6 @@ export const BUILT_IN_ROLES: AccessRole[] = [
       "members.view",
       "members.edit",
     ],
-    appliesTo: EVERYWHERE,
     default: true,
     createdTime: null,
   },
@@ -197,7 +179,6 @@ export function parseRoles(value: unknown): AccessRole[] {
   }
   const str = (x: unknown, fallback = "") => (typeof x === "string" ? x : fallback);
   const ids = (x: unknown) => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string" && !!v) : []);
-  const targets = (x: any): AccessRoleTargets => ({ all: x?.all === true, ids: ids(x?.ids) });
   const roles = list
     .filter((r: any) => r && typeof r === "object" && typeof r.id === "string" && r.id)
     .map((r: any): AccessRole => {
@@ -205,16 +186,9 @@ export function parseRoles(value: unknown): AccessRole[] {
       return {
         id: r.id,
         label,
-        plural: str(r.plural) || `${label}s`,
         icon: str(r.icon) || "badge",
         description: str(r.description),
         actions: ids(r.actions).filter((a) => ACCESS_ACTIONS.includes(a)),
-        appliesTo: {
-          regional: r.appliesTo?.regional === true,
-          productLines: targets(r.appliesTo?.productLines),
-          markets: targets(r.appliesTo?.markets),
-          sites: targets(r.appliesTo?.sites),
-        },
         // As stored; not stored — one of the three to start is, any other isn't.
         default: typeof r.default === "boolean" ? r.default : BUILT_IN_ROLES.some((b) => b.id === r.id),
         createdTime: Number(r.createdTime) || null,
@@ -230,21 +204,6 @@ export function parseRoles(value: unknown): AccessRole[] {
  */
 export function roleBreadth(role: AccessRole | undefined): number {
   return role?.actions.length ?? 0;
-}
-
-/** Where a role applies, in words: "Regional, every product line, 3 markets, every plant" ("Nowhere" for none). */
-export function roleScopeText(role: AccessRole): string {
-  const t = role.appliesTo;
-  const part = (x: AccessRoleTargets, one: string, many: string) =>
-    x.all ? `every ${one}` : x.ids.length ? `${x.ids.length} ${x.ids.length === 1 ? one : many}` : "";
-  const parts = [
-    t.regional ? "Regional" : "",
-    part(t.productLines, "product line", "product lines"),
-    part(t.markets, "market", "markets"),
-    part(t.sites, "plant", "plants"),
-  ].filter(Boolean);
-  const text = parts.join(", ");
-  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "Nowhere";
 }
 
 /**
@@ -618,7 +577,6 @@ export const ACCESS_ROLE_COLUMNS: DataTableColumn[] = [
   { key: "name", phone: "title", header: "Name" },
   { key: "description", phone: "note", header: "Description", emphasis: "muted", maxWidth: "260px" },
   { key: "permissions", phone: "hide", header: "Permissions", sortValue: (row) => row["actionCount"] ?? 0 },
-  { key: "appliesTo", phone: "sub", header: "Applies to" },
   { key: "members", phone: "trail", header: "Members" },
   CREATED_ON_COLUMN,
 ];
@@ -644,8 +602,8 @@ export type AccessFacet = "scopes" | "productLines" | "markets" | "sites" | "lev
 
 /** The Users page's facets — the Sites tree in the Market filter's place (the plants a scope covers). The Groups list has none: its search alone. */
 export const ACCESS_USER_FACETS: AccessFacet[] = ["scopes", "productLines", "sites", "levels"];
-/** The Roles page's: where a role applies (its kinds of scope item, as a scope's type) and its permissions (the actions grid's rows). */
-export const ACCESS_ROLE_FACETS: AccessFacet[] = ["scopes", "actions"];
+/** The Roles page's: its permissions (the actions grid's rows). */
+export const ACCESS_ROLE_FACETS: AccessFacet[] = ["actions"];
 
 /** A user's scope facet when they have none set. */
 export const NO_SCOPE = "none";
