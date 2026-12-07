@@ -79,6 +79,30 @@ const ACCESS_BOTH: TbSelectOption[] = [
 ];
 const ACCESS_TENANT_ONLY: TbSelectOption[] = [{ value: ACCESS_TENANT, label: TENANT_SCOPE_TYPE.label }];
 
+/** "anne-marie" → "Anne-Marie". */
+function capitalizeName(part: string): string {
+  return part
+    .split("-")
+    .map((p) => (p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : p))
+    .join("-");
+}
+
+/**
+ * The name an email spells (first.last@domain): "syed.rizvi@amrize.com" → Syed / Rizvi. A "+tag" and trailing
+ * digits are dropped; more than one period, the rest is the last name ("mary.ann.lee" → Mary / Ann Lee); none, a first name alone.
+ */
+export function nameFromEmail(email: string): { firstName: string; lastName: string } {
+  const local = String(email ?? "").trim().split("@")[0].split("+")[0];
+  const parts = local
+    .split(/[._]/)
+    .map((p) => p.replace(/\d+$/, ""))
+    .filter((p) => /[a-z]/i.test(p));
+  return {
+    firstName: parts.length ? capitalizeName(parts[0]) : "",
+    lastName: parts.slice(1).map(capitalizeName).join(" "),
+  };
+}
+
 /**
  * A user's form (the Users page's panels): `add` — email, name, their role
  * and the plants they have access to (a tree, market › plant, in
@@ -148,6 +172,8 @@ export class AccessUserFormComponent implements OnChanges, DoCheck {
   /** The plants as a tree: "All plants" › each market (by its name) › its plants ("Richmond Lab (4R20) · RMX"); "No market" last. */
   plantOptions: FilterListOption[] = [];
   private baseline = "";
+  /** Add: the names last filled from the email — a name field still holding its own is filled again; one typed over, kept. */
+  private autoName = { firstName: "", lastName: "" };
   /** The plants, the role and the side as last reset (edit: whether they changed). */
   private accessBaseline = "";
   private seen: {
@@ -174,6 +200,8 @@ export class AccessUserFormComponent implements OnChanges, DoCheck {
     });
     // The plants picked: the tenant's groups drop out.
     this.form.controls["access"].valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.keepGroupsWithin());
+    // Add: the first and last name follow the email (first.last@domain) until typed over.
+    this.form.controls["email"].valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((email) => this.fillNameFromEmail(email));
   }
 
   /** Add: Google or a password ({@link SignInMethod}), and the Sign-in field's note (its label's info bubble). */
@@ -279,6 +307,25 @@ export class AccessUserFormComponent implements OnChanges, DoCheck {
     const c = this.form.controls["plants"];
     c.setValue(ids);
     c.markAsDirty();
+  }
+
+  /** Add: each name field empty or still the email's last fill takes the email's name now. */
+  private fillNameFromEmail(email: string): void {
+    if (this.mode !== "add") {
+      return;
+    }
+    const next = nameFromEmail(email);
+    for (const key of ["firstName", "lastName"] as const) {
+      const c = this.form.controls[key];
+      const current = String(c.value ?? "");
+      if (current.trim() === "" || current === this.autoName[key]) {
+        if (current !== next[key]) {
+          c.setValue(next[key]);
+          c.markAsDirty();
+        }
+        this.autoName[key] = next[key];
+      }
+    }
   }
 
   /** The picked groups that still fit: on the tenant, the tenant's; on the plants, none (a role group places them). */
@@ -388,6 +435,7 @@ export class AccessUserFormComponent implements OnChanges, DoCheck {
       { emitEvent: false }
     );
     this.form.markAsPristine();
+    this.autoName = { firstName: "", lastName: "" };
     this.baseline = JSON.stringify(this.form.getRawValue());
     this.accessBaseline = this.accessKey();
   }
