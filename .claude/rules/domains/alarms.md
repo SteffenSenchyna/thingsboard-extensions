@@ -62,7 +62,7 @@ device alarms again by the devices' stored location and merges them in.
 
 A user keeps, on
 their own profile (its additional info — the one record every user may
-edit, with `PROFILE` on the access groups' generic role), `googleChatUrl`
+edit, with `PROFILE` on the role groups' generic Scope roles), `googleChatUrl`
 (their space's webhook: Settings › Account, masked) and `alarmChat` —
 `{ <device id>: { <alarm type>: { severities, chat, email } } }`: the
 severities that tell them — any of them; none named: every severity — and
@@ -138,11 +138,10 @@ injection and refuses the request that carries it, a bare nginx 403.)
     relations);
   - it emails an alarm whose start (`startTs`) is more than the site's days ago, and again every further so many
     days while it stays active and critical.
-- **Who gets it:** the site's managers only, the members of the access groups with the Manager role (`level`
-  "manager") whose plant scope (`additionalInfo.access.scope.siteIds`) holds the site. That's its default
-  "<plant> · Managers" group, and a hand-made plant group of that role too. Never a regional, market or
-  product-line group's members. Scopes are read from the group's own definition (an unsynced group has no scope
-  attributes).
+- **Who gets it:** the site's managers only, the members of the role groups with the Manager role (`level`
+  "manager") whose plant scope (`additionalInfo.access.scope.siteIds`) holds the site — the site customer's
+  "<plant> · Managers" group (`OrgStore.ensureGroup` writes that definition on a site's role groups). Never a
+  regional, market or product-line group's members. Scopes are read from the group's own definition.
 - **One email an alarm per address:** each group's members are read apart and gathered by a Deduplication node
   (strategy ALL, 15 s — a chain can't loop), so every address gets one email an alarm (letter case aside). The
   window stays far shorter than the sweep, or the next sweep reads the alarms before the last one recorded its

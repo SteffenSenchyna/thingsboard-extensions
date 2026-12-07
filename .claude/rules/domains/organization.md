@@ -103,7 +103,7 @@ entity query a kind. ThingsBoard refuses a customer's user a profile's
 attributes (and its list) whatever their role, so a tenant administrator's
 dashboard mirrors every icon — `profileIcons` (`PROFILE_ICONS_MIRROR_KEY`:
 each kind's profiles with an icon, id, name, icon) on every Application
-asset, shared with each access group whose plants run the app — written
+asset, which every role group can read — written
 where it differs, as the dashboard starts and after a profile's icon is
 saved or deleted (`syncMirror`); anyone else reads the icons there (none
 there yet: the kind's default shows).
@@ -194,7 +194,7 @@ name): a profile saved under another name is put in its place in every
 Application's `deviceProfiles` / `assetProfiles` (the asset saved, so
 Application Sites runs again) and the tenant's `mobileProfiles` — never a
 profile id stored there instead, nor a rename handled in the page. A new plant is one form: name,
-product line, market — its default groups and their sync follow.
+product line, market — its customer follows (the Organization Lifecycle chain).
 
 ## An Organization item's panel
 

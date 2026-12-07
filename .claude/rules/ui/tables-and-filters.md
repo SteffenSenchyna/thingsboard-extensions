@@ -136,11 +136,7 @@ the rows right under it "(n)", folded to start (the rows opened kept as
 the rows refresh; a search shows what it finds opened), its rows on tree
 lines a step in a level — the toggle folds, the row's click is the row's
 (it's an entity of its own: Settings › Fuel limits' markets and sites);
-never a tree of a table's own. Access › Users' Groups list: the switch atop its
-filters groups by scope (the store's `groupSimilar`, a `SavedToggle` kept
-in the user's settings): a summary row is named after the scope
-(`scopeShortName` — its default groups' name before the level), its
-members summed, its scope's type shown, "Created on" a dash.
+never a tree of a table's own.
 
 ## A list too long to hold
 
@@ -208,7 +204,7 @@ under "No market" first.
 per page:
 - a table's footer is `tb-table-links` in `dt-footer`: "Create new |
   Manage" (a phone: no Manage — checking rows for a bulk edit or delete is
-  a wider screen's), then the table's own links (`tb-table-link`: "Sync all",
+  a wider screen's), then the table's own links (`tb-table-link`:
   "Import"); **a table action while it runs** is `tb-table-link [busy]
   busyLabel="Installing"` — its running wording and three dots fading in
   after it (the Manage card's), its `progress` after them ("Deleting... 2 /

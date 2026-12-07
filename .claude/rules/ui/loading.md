@@ -71,8 +71,7 @@ many as it has checks — `[wireframeRowCount]` — the card at its size).
 **No page shows until everything it shows is in:** its loader's
 `pending(…)` takes every read the page's first view needs — its list and
 what's read for its rows after it (a user's last login from their own
-record, an item's Users count, the access groups behind a site's Groups
-count) — never a value shown and then replaced ("Never" turning into a
+record, an item's Users count) — never a value shown and then replaced ("Never" turning into a
 date, "…" into a count). A read that can fail ends as empty (`catchError`),
 so the loader isn't left waiting; after the first view, a reload keeps
 what it already had and the rows follow — a card read again for another

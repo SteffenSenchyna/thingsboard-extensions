@@ -16,7 +16,7 @@ user's form picks plants with (`plantTreeOptions`, `organization.models.ts`
 [treeToggle] [field]`; the create, import and Settings forms alike): a
 market whose every Fuel plant is ticked is a place — its own list, its
 sites to come too (every plant ticked: every market's) — any other plant
-ticked is one (`placesOfPlants`, as a user's plants make default groups;
+ticked is one (`placesOfPlants`;
 `CodePlace`). Each place links it (`FuelUser` / `FuelVehicle`) and holds its
 slot in its `userCodes` / `vehicleCodes` server list; a market's code entry
 a place (`MarketNode.codes`, `siteId` "" for the market's own). The backend carries them
@@ -28,12 +28,8 @@ dashboard writes only its places' lists. A dispense reaches the code's
 asset by its name (the FuelPump Transactions chain: `USR-<code>`), wherever
 it's placed; a report names a code by its number. Room for a pick is the
 fullest station's of its places (`placesRoom` — a moved code's own slots
-not counted). Access groups take a code where it
-works (`SITE_WIDE_RELATIONS`, `access.models.ts`: its market's sites the Fuel
-app runs at — a plant's group too): at their sync, as it's assigned
-(`AccessStore.joinCoveringGroups`) and as it moves (joining its new
-plants' groups, leaving those covering none of them —
-`leaveCoveringGroups`). Only an **active** code holds a slot: a
+not counted). A code asset belongs to the customer owning its market
+(`marketCustomerId`); who sees it follows the customer hierarchy. Only an **active** code holds a slot: a
 code's server attribute `codeStatus` (active — none — / disabled; an
 older "suspended" or "expired" reads as disabled); Disable takes it out of
 its lists (its slots freed, its asset and keypad code kept) and Enable

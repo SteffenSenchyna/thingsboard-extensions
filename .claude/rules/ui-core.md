@@ -132,7 +132,7 @@ Users; else plain, a summary row's sum),
 `tb-entity-detail-panel`, `tb-manage-card` (a Settings detail panel's
 "Manage" card, under its form's last card: a `tb-manage-action` row an
 action, the delete last in red — an Organization item's, an application's,
-an access group's a plain "Delete"; a user's, their account's actions),
+a role's a plain "Delete"; a user's, their account's actions),
 `tb-icon-badge` (an icon on the panel header's
 rounded tile — a panel's header, "sm" beside a detail's value: a group's
 scope type, its level), `tb-segmented-control`, `tb-split-toggle`,
