@@ -2,66 +2,149 @@
   "reproduces": "sites",
   "title": "Sites",
   "panel": "Hierarchy",
-  "alt": "The organization's hierarchy: product lines and markets group sites, applications run at sites, a site holds its assets, gateways and devices; an asset has several devices",
-  "text": [
-    "`product lines` and `markets` group the `sites`. Every site belongs to one product line and one market.",
-    "A `product line` can have sub `product lines` under it, to any depth. A site in a sub product line also counts under every product line above it.",
-    "An `application` runs at the sites that have a device of one of its device profiles. A site doesn't show up in an application's dashboard unless the application runs there.",
-    "A `site` holds its `assets`, `gateways` and `devices`. An asset can have several devices associated with it, and a gateway keeps track of the devices that connect through it."
-  ],
+  "alt": "Product lines and markets group sites; a site has its customer under its market's, which owns the site's assets, gateways and devices; applications run at sites",
   "rows": [
     {
       "align": "top",
       "items": [
         {
-          "group": "product-lines", "name": "Product lines", "color": "c5", "col": 0, "layout": "column",
+          "group": "product-lines",
+          "name": "Product lines",
+          "color": "c5",
+          "col": 0,
+          "layout": "column",
           "cards": [
-            { "id": "product-line", "label": "Product line", "icon": "category" },
-            { "id": "sub-product-line", "label": "Sub product line", "icon": "account_tree" }
+            {
+              "id": "product-line",
+              "label": "Product line",
+              "icon": "category"
+            },
+            {
+              "id": "sub-product-line",
+              "label": "Sub product line",
+              "icon": "account_tree"
+            }
           ]
         },
-        { "group": "markets", "name": "Markets", "color": "c2", "col": 1, "cards": [{ "id": "market", "label": "Market", "icon": "storefront" }] }
-      ]
-    },
-    {
-      "items": [
-        { "card": "site", "label": "Site", "icon": "factory", "color": "c1", "filled": true, "col": 1 },
         {
-          "group": "applications", "name": "Applications", "color": "c3", "col": 2, "layout": "column",
+          "group": "markets",
+          "name": "Markets",
+          "color": "c2",
+          "col": 1,
           "cards": [
-            { "id": "application-a", "label": "Application A", "icon": "apps" },
-            { "id": "application-b", "label": "Application B", "icon": "apps" }
+            {
+              "id": "market",
+              "label": "Market",
+              "icon": "storefront",
+              "chip": "Its customer"
+            }
           ]
         }
       ]
     },
     {
       "items": [
-        { "group": "assets", "name": "Assets", "color": "c4", "col": 0.5, "cards": [{ "id": "asset", "label": "Asset", "icon": "inventory_2" }] },
-        { "group": "gateways", "name": "Gateways", "color": "neutral", "col": 1.5, "cards": [{ "id": "gateway", "label": "Gateway", "icon": "router" }] }
+        {
+          "card": "site",
+          "label": "Site",
+          "icon": "factory",
+          "color": "c1",
+          "filled": true,
+          "col": 1
+        },
+        {
+          "group": "applications",
+          "name": "Applications",
+          "color": "c3",
+          "col": 2,
+          "layout": "column",
+          "cards": [
+            {
+              "id": "application-a",
+              "label": "Application A",
+              "icon": "apps"
+            },
+            {
+              "id": "application-b",
+              "label": "Application B",
+              "icon": "apps"
+            }
+          ]
+        }
       ]
     },
     {
       "items": [
         {
-          "group": "devices", "name": "Devices", "color": "neutral", "col": 1,
+          "card": "site-customer",
+          "label": "Site customer",
+          "icon": "corporate_fare",
+          "color": "c4",
+          "col": 1
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "group": "owned",
+          "name": "Owned by the site's customer",
+          "color": "neutral",
+          "col": 1,
           "cards": [
-            { "id": "device-1", "label": "Device", "icon": "sensors" },
-            { "id": "device-2", "label": "Device", "icon": "sensors" }
+            {
+              "id": "asset",
+              "label": "Assets",
+              "icon": "inventory_2"
+            },
+            {
+              "id": "gateway",
+              "label": "Gateways",
+              "icon": "router"
+            },
+            {
+              "id": "device",
+              "label": "Devices",
+              "icon": "sensors"
+            }
           ]
         }
       ]
     }
   ],
   "links": [
-    { "from": "product-line", "to": "sub-product-line" },
-    { "from": "product-lines", "to": "site" },
-    { "from": "markets", "to": "site" },
-    { "from": "applications", "to": "site", "label": "Runs at" },
-    { "from": "site", "to": "assets" },
-    { "from": "site", "to": "gateways" },
-    { "from": "site", "to": "devices" },
-    { "from": "assets", "to": "devices" },
-    { "from": "gateways", "to": "devices" }
+    {
+      "from": "product-line",
+      "to": "sub-product-line"
+    },
+    {
+      "from": "product-lines",
+      "to": "site"
+    },
+    {
+      "from": "markets",
+      "to": "site"
+    },
+    {
+      "from": "applications",
+      "to": "site",
+      "label": "Runs at"
+    },
+    {
+      "from": "site",
+      "to": "site-customer",
+      "label": "Has"
+    },
+    {
+      "from": "site-customer",
+      "to": "owned",
+      "label": "Owns"
+    }
+  ],
+  "text": [
+    "`product lines` and `markets` group the `sites`. Every site belongs to one product line and one market.",
+    "A `product line` can have sub `product lines` under it, to any depth. A site in a sub product line also counts under every product line above it.",
+    "Each `site` has a `customer` of its own, under its market's customer, made and renamed along with it. The site's customer owns its `assets`, `gateways` and `devices`: one placed at the site moves into it.",
+    "An `application` runs at the sites that have a device of one of its device profiles. A site doesn't show up in an application's dashboard unless the application runs there."
   ]
 }

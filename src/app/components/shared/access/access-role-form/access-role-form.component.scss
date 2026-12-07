@@ -32,12 +32,7 @@
   @include form.tb-icon-detail;
 }
 
-// The items picked ("Some"): under the radios, apart from them.
-.arf-picks {
-  margin-top: 10px;
-}
-
-// A card's heading ("Permissions", "Access", "Applies").
+// A card's heading ("Permissions").
 .arf-section {
   @include form.tb-section-heading;
 }

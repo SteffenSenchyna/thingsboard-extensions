@@ -9,7 +9,7 @@
     <button dt-title-actions type="button" class="org-help" tbTip="Help" aria-label="Help" (click)="store.help = 'productLine'">
       <mat-icon>help</mat-icon>
     </button>
-    <!-- Its users (those whose own scope is it — its default groups' members), as the access groups' Members: a count that opens its panel on
+    <!-- Its users (those whose own scope is it): a count that opens its panel on
          the Users tab (blue while it has any). -->
     <ng-template tbDataTableCell="users" let-row>
       <tb-table-count [value]="row.users" label="users" [disabled]="manage.managing" (open)="openUsers('productLine', row)"></tb-table-count>
@@ -29,7 +29,7 @@
     <button dt-title-actions type="button" class="org-help" tbTip="Help" aria-label="Help" (click)="store.help = 'market'">
       <mat-icon>help</mat-icon>
     </button>
-    <!-- Its users (those whose own scope is it — its default groups' members), as the access groups' Members: a count that opens its panel on
+    <!-- Its users (those whose own scope is it): a count that opens its panel on
          the Users tab (blue while it has any). -->
     <ng-template tbDataTableCell="users" let-row>
       <tb-table-count [value]="row.users" label="users" [disabled]="manage.managing" (open)="openUsers('market', row)"></tb-table-count>
@@ -49,7 +49,7 @@
     <button dt-title-actions type="button" class="org-help" tbTip="Help" aria-label="Help" (click)="store.help = 'site'">
       <mat-icon>help</mat-icon>
     </button>
-    <!-- Its users (those whose own scope is it — its default groups' members), as the access groups' Members: a count that opens its panel on
+    <!-- Its users (those whose own scope is it): a count that opens its panel on
          the Users tab (blue while it has any). -->
     <ng-template tbDataTableCell="users" let-row>
       <tb-table-count [value]="row.users" label="users" [disabled]="manage.managing" (open)="openUsers('site', row)"></tb-table-count>

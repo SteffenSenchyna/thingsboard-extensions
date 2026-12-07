@@ -474,8 +474,7 @@ export function samePlace(a: CodePlace, b: CodePlace): boolean {
 }
 
 /**
- * The places a plant pick puts a code in — as a user's plants make their
- * default groups (`plantPickScopes`): a market whose every plant is ticked,
+ * The places a plant pick puts a code in: a market whose every plant is ticked,
  * its own list (its sites to come too; every plant ticked: every market's);
  * any other plant ticked, its own list.
  */
@@ -499,12 +498,6 @@ export function plantsOfPlaces(places: CodePlace[], markets: MarketNode[]): stri
     }
   }
   return markets.flatMap((m) => m.sites.map((x) => x.id)).filter((id) => ids.has(id));
-}
-
-/** A code's places' sites (each with its market): a market's, all of its sites; a site's, itself. */
-export function sitesOfPlaces(places: CodePlace[], markets: MarketNode[]): { market: MarketNode; site: MarketNode["sites"][number] }[] {
-  const picked = new Set(plantsOfPlaces(places, markets));
-  return markets.flatMap((m) => m.sites.filter((x) => picked.has(x.id)).map((site) => ({ market: m, site })));
 }
 
 /** What is at a code's places (its PLCs, its pumps): a market's, every one in it; a site's, those at it. */

@@ -14,30 +14,15 @@
 /// limitations under the License.
 ///
 
-@use "../../styles/form";
 
-// A form's fields, as the forms around it (styles/_form.scss).
-.asp {
-  display: flex;
-  flex-direction: column;
-  gap: form.$field-gap;
-}
+@use "../../styles/dashboard";
+@use "../../styles/table";
 
-// The type: its icon, then its options.
-.asp-type {
-  @include form.tb-icon-detail;
-}
+// A page of the app's, as a Settings page: its table the full height left (`fillPage`), a phone's flowing with the page.
+@include dashboard.tb-settings-page("pus");
 
-.asp-field {
-  display: flex;
-  flex-direction: column;
-}
-
-.asp-label {
-  @include form.tb-field-label;
-}
-
-.asp-hint {
-  @include form.tb-field-hint;
-  margin-top: 0;
+// The role: its icon (the forms') and its name.
+.pus-icon-text {
+  @include table.tb-cell-icon-text;
+  white-space: nowrap;
 }

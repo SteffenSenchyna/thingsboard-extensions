@@ -110,7 +110,7 @@ checkbox says "a value of this form"; its note the `info` input, or — a
 `tbTip` bubble — an info icon right after it (`form.tb-check-field`
 around both: the ESF forms'). A `tb-ext-switch` says "this happens now",
 so it's only for a flip that acts at once (a connector's Enabled in the
-Connectors card, a filter column's view switches — Matrix, Tree
+Connectors card, a filter column's view switches — Tree
 grouping) or one heading the section it folds open (`[heading]`: a
 connector's Remote logging, the gateway's report strategy; a true / false
 whose true shows more fields is always this switch, never a checkbox —

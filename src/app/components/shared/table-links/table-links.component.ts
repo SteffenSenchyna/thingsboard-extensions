@@ -23,11 +23,11 @@ import { DashboardRootDirective } from "../dashboard/dashboard-root.directive";
 
 /**
  * One link of a table's footer ({@link TableLinksComponent}): a text link
- * after the divider from the link before it — "Sync all", "Import" — placed
+ * after the divider from the link before it — "Import" — placed
  * inside `tb-table-links` for a table's own actions.
  *
  * ```html
- * <tb-table-link [disabled]="store.syncing" (action)="store.syncAll()">Sync all</tb-table-link>
+ * <tb-table-link [disabled]="store.saving" (action)="store.openImport()">Import</tb-table-link>
  * ```
  */
 @Component({
@@ -74,7 +74,7 @@ export class TableLinkComponent {
  * ```html
  * <tb-table-links dt-footer [manage]="manage" [busy]="store.saving" [canEdit]="true" [manageDisabled]="!rows.length"
  *                 (create)="store.openAdd()" (edit)="editSelected()" (delete)="askDeleteSelected()">
- *   <tb-table-link (action)="store.syncAll()">Sync all</tb-table-link>
+ *   <tb-table-link (action)="store.openImport()">Import</tb-table-link>
  * </tb-table-links>
  * ```
  */

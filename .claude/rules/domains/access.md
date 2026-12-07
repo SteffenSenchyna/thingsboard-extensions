@@ -5,278 +5,189 @@ paths:
   - "src/app/components/shared/own-profile/**"
 ---
 
-# Access (users, groups, roles, health)
+# Access (users, customers, roles, health)
 
-The access model: by sites alone, roles, default groups, the user form, syncs, the Groups matrix, Access › Health.
+The access model: the customer hierarchy, role groups, roles, the user form, an app's Users page, Access › Health.
+
+## The customer hierarchy
+
+Access is the **customer hierarchy** (`OrgStore`, `access/org-store.ts`):
+the tenant's WCAN customer (the access owner, `ownerTitle`), a customer
+per market under it, a customer per site under its market's. Each Market
+and Site asset names its customer in the server attribute `customerId`
+(`ORG_CUSTOMER_KEY`); the "Organization Lifecycle" rule chain makes and
+renames them as the Organization changes (the store reads the hierarchy
+again a moment after an edit, `RULE_CHAIN_SETTLE_MS`, `afterItemChange`).
+A site's devices and assets belong to the site's customer — the "Place
+owner" step of the Device Site Attributes chain keeps them there; an
+entity made at a site goes to its customer (`siteCustomerTarget`). A
+customer's users see what it and the customers under it own. Nothing is
+synced: no access entity groups, no `accessGroups` / `accessBlocks` index,
+no "Access · … · Devices" groups.
+
+Each customer has **role groups** — ThingsBoard user groups named for the
+place and the role's members ("Western Canada · Viewers", "GVA ·
+Operators", "Richmond Lab · Managers"), their `additionalInfo.org` naming
+kind, level, scope and owner (`OrgGroup`). `OrgStore.ensureGroup` makes
+one on first use with its grants: the generic `Scope · <Role>` role
+(`ORG_SCOPE_ROLES`) — or, for a product-line group (`lineTarget`, at
+WCAN) and a pick of plants across sites (`customTarget`: at the market's
+customer within one market, else WCAN), `Scope · Grant base` and the
+group roles `Access · Viewer` / `Access · Operator` (`ORG_GRANT_ROLES`) on
+each of its sites' customers' "All" groups — plus Viewer on the tenant's
+"Apps" dashboard group and the owner's "Access · Home". A site's role
+group also carries `additionalInfo.access` (scope, level, `org: true`) —
+what Critical Alarm Email and an app's Users page read.
 
 ## Shared Access pieces
 
-The Access (`AccessStore` +
-`tb-access-settings` (Users — its Users and Groups lists — Roles, Health) + `tb-access-panels` —
-`components/shared/access/`: **access is by sites alone** — a group's
-scope takes every device and asset at its sites, no profile left out;
-applications grant nothing, nobody picks apps for a group or a role (older
-`appIds` / a role's `appIds` / `runningApps` still parse, ignored); a
-group's apps are those running at one of its scope's sites (`groupApps`,
-`appsRunningIn`): their Application assets and `dashboardIds` are shared
-with it at its sync;
-an access group is a
-user group of the access owner ("WCAN") with a scope (product line and / or
-market, or one plant — named with its product line and market), a
-role (its `level`: the role's id) and its other dashboards in its additional
-info; a **role** (Access › Roles, `tb-access-role-form`; the roles a JSON
-list on the access owner, server attribute `accessRoles` — none stored:
-Viewer, Operator, Manager, `BUILT_IN_ROLES`, their ids kept) is a template:
-its actions (the grid, `ACCESS_ACTION_ROWS` — `setPermissions` grants them)
-and where it applies — regional, every / some / no
-product line, market, plant (`roleAppliesTo`); saving one applies it
-(`applyRole`: its missing default groups made, the empty ones where it no
-longer applies deleted after a confirm — those with members stay — renamed
-and synced when its name or access changed); a role in use (a group with
-members, a hand-made group, a user's own) can't be deleted; a `default`
-role (set in `accessRoles` only, never by the form — the three to start
-are unless it says otherwise) shows locked: neither edited nor deleted; every item a
-role applies to has a default group of it (`auto`, a role
-each — named without their scope's type, a market / product line by its
-name (its code), a plant by its label: "GVA (RMX) · Viewers", "RMX ·
-Operators", "Richmond Lab · Managers" — `defaultGroupName` with the role's
-group name, `plural`; the chain's "Default groups" / "Groups to rename" the
-same, reading `accessRoles` with a customer-attributes node — a new item
-gets a group of each role applying to every item of its kind; the chain's delete
-and rename branches take WCAN's groups one at a time (a split array: the
-whole list overflows a script's 100k input); deleting, a group's user
-group goes first and its entity groups only once it's gone — both at
-once raced, ThingsBoard refusing the user group, "Unable to delete
-non-existent group permission"; the chain doesn't prune the owner's
-`accessBlocks` index of them — harmless, the next index write does), made when the item is created (which moves it
-to the owner), renamed with it and deleted with it by the **"Access
-Lifecycle" rule chain** (from the Root chain's Entity Created / Updated /
-Deleted; REST calls with the `tbApi` secret) — wherever the item changed, so
-a dashboard never makes or deletes them itself, and no one deletes one by
-hand (no Delete on its panel; Manage's "Delete (n)" leaves them out, the
-toast says why — `askDeleteGroups`; only a role's own cleanup of the empty
-ones it no longer applies to, confirmed, removes them); a default group syncs when
-first joined or with "Sync all" ("Add default groups (n)" makes any missing; the Groups table's Manage has no
-"Edit (n)" — a group's access is edited on its own form);
-Access is three pages, Users, Roles and Health — the Users page holding
-the users and the access groups, two lists switched by "Users | Groups"
-atop its filters (`tb-access-filters (pageChange)`; the sections
-`accessUsers` / `accessGroups`, the groups' shown on the Users page — a
-switch reloads nothing, `accessListSwitch`); each list but Health has a
-filters column beside the Settings menu, the list shown's
-(`tb-access-filters [page]`, the store's `groupFilter` / `userFilter` /
-`roleFilter` — Roles: Applies to, Permissions (`actions`, the actions grid's
-rows), `rolePasses`; the
-sidebar `tb-settings-sidebar`; Organization › Sites has its own,
-`tb-site-filters` — product line tree, market — on the `OrganizationStore`'s
-`siteFilter`; both columns are `tb-settings-filters` around their own filters): search, "View default groups (n)"
-(Groups — the default groups hidden until checked), scope, product line,
-market, level — level first, the product lines as their tree
-(`tb-filter-list` nests to any depth; a `selectable` parent picks itself
-too) — and both tables show the scope a column per level (scope, product
-line, market, plant) and the level; a sync marks the default groups and its own entity groups
-`autoGenerated` (server attribute; the entity groups also
-`additionalInfo.autoGenerated`, so lists of a device's groups drop them —
-`isAutoGeneratedGroup`); saving / "Sync all" turns it into entity groups and group
-permissions, and writes the scope onto the user group as server attributes
-(`scopeType`, `productLine`, `market`, `plants`, `level`, `applications` —
-the apps running in its scope, …
-— for filters); a user is given **one role and the plants they have
-access to** — the user form (`tb-access-user-form`, add and edit): "Role"
-(the roles' select, its `tb-icon-badge`, `tb-access-level-actions` under
-it), then "Plants", a `tb-filter-list` tree in the form's card (`plantTreeOptions`, the fuel code forms' too) ("Search",
-`[treeToggle]="true"`, no counts): "All plants" › each market by its name
-› its plants (`siteOptionLabel` · their product line's code: "Richmond Lab
-(4R20) · RMX"; plants with no market under "No market" — no market known
-at all (a plant's Manager may read none): the plants right under "All
-plants") — plant ids only,
-a parent's box ticking or clearing its plants — and under it, in the
-hint's style, how many are ticked ("9 of 32 plants selected"); editing,
-its "Access groups" (the hand-made groups whose scope's plants are all
-ticked); adding, its "Sign-in" (`tb-button-group`: Google — the default:
-the account activated as it's made, `AccessStore.activateAccount` (its
-activation token, a random password no one is given, as ThingsBoard
-activates the users its Google sign-in makes — Google sign-in never
-activates an account, and ThingsBoard renews a session only for an
-activated one) — or Password: the activation email, else its link). A
-never-activated user's panel offers Activate (the same), and "Log in as
-user" for any user the viewer may impersonate, activated or not — a
-Tenant scope user too (PE lets a tenant administrator log in as another
-tenant administrator or tenant user), never themself — (as ThingsBoard's
-own Users page); the tables show such a user "Not
-activated", never "Disabled" (ThingsBoard keeps a new account off until
-it's activated). The picks become default groups of the role
-(`plantPickScopes` — each the broadest the role applies to: every plant
-ticked, the regional one; all of a market's plants, the market's (no
-product line); each other plant, its own — so a plant or market added
-later comes with a regional or market group; `AccessStore.picksGroups`
-finds or makes and syncs each, `groupFor`): a new user is made in all of
-them at once (`POST /api/user`'s `entityGroupIds`, comma-separated), an
-edit diffs them against the default groups the user is in now (any role)
-— the new ones joined, the rest left; their hand-made groups stay the
-picker's — and the edit form reads the picks back from those default
-groups (`userPlants` — each group's scope's sites, `plantsOfGroups`:
-regional every plant, a market its plants (of its product line, if it
-names one), a product line its plants and its sub lines', a plant itself;
-the role their level, the broadest when mixed — `userLevel`). **A user can
-be in several default groups**: nothing moves them out of one when they
-join another (the Access Lifecycle chain's one-default-group "Added to
-Group" branch is disconnected since 2026-11-12; the store's `setMembers`
-just adds, the members' scope attributes following). The user's scope attributes (the same keys as a group's,
-`scopeAttributes` / `saveUserScope`, and `level`) are their one default
-group's scope, else a plant scope listing every plant ticked
-(`plantsScope`, "3 plants" — the Users table and its filters show its
-plants' product lines and markets). Or, the Users list's Tenant scope (a
-tenant administrator's view: the user form's "Access" select above the
-rest, Plants | Tenant — `TENANT_SCOPE_TYPE`, users only), a tenant-level
-user of ThingsBoard, their role one of the two default tenant user groups
-(Tenant Administrators / Tenant Users — `TENANT_ROLE_GROUP_NAMES`), the
-tenant's other user groups their access groups (added after, as the owner's
-users'), kept out of the owner's groups, checks and syncs — an existing
-user picking it (or leaving it) moves between the owner and the tenant
-(`AccessStore.moveUser`: ThingsBoard's change of owner, the new side's
-groups — the plants' default groups, back to the owner — their scope
-attributes saved or removed; never the viewer's own); a user's last
-login, activation and sign-in read from their own record (the listings
-can carry older ones — an account activated still listed "not activated");
-a group's Members tab only shows its users — a view-only
-`tb-detail-table`, by role; the group form picks a scope with the shared
-`tb-access-scope-picker` and shows under the level what it may do,
-`tb-access-level-actions` (a role's actions; `[editable]` in the role
-form); **every user lands on the default home (Home), full screen, its
-toolbar shown, written at creation and sync, with no "Opens on"** (a user
-whose record still hides the toolbar is rewritten at "Sync all") — no user, group or role picks
-where anyone opens (`AccessStore.applyHomes`: a new user's record, a user
-edited, joining a group or moved to the owner, every user at "Sync all" — written
-only where it differs, `homeInfo`; Home opens on its Home page, an app
-from the rail — but a user (not a tenant administrator) whose plants run
-one app of Home's (Gateways aside) opens straight on it when the URL names
-no place (`applyRailApps`, once the apps are known; the URL replaced, Home
-still in the rail); older `startApp` / `homeDashboardId` on groups and
-roles and a user's `homeStartApp` / `homeOverride` still parse, ignored,
-dropped on the next save — `OLD_HOME_KEYS`; Settings › Account has no home
-dashboard field); the default home — WCAN's customer home dashboard, else the tenant's:
-Home — is shared once, not per group: "Sync all" puts it in the
-"Access · Home" dashboard group (its owner's) with Viewer for the owner's
-"All" users, so no one lands on a home they can't open; a sync names each
-step that failed — the toast the first, the console every one)
+`AccessStore` + `tb-access-settings` (the Users page — its Users and Groups
+lists — Roles, Health) + `tb-access-panels` (the user, new-user, role and
+Health panels, the confirmations, the activation link) +
+`tb-access-filters`, in `components/shared/access/`. The Users page holds
+two lists switched by "Users | Groups" atop its filters
+(`tb-access-filters (pageChange)`; the sections `accessUsers` /
+`accessGroups` — a switch reloads nothing, `accessListSwitch`; on a phone
+the button group sits atop the page).
+
+- **Users** — the access owner's users (its sub-customers' too) and, for a
+  tenant administrator, the tenant-level ones: the scope a column per
+  level (scope, product line, market, plant), role, status, last login.
+  Filters: search, Roles, Scopes, the product line tree, the Sites tree
+  (`userPasses`, `facetOptions`).
+- **Groups** — the customer tree (`OrgStore.treeRows`): WCAN, its markets,
+  their sites indented, each customer's role groups and members
+  (`ACCESS_CUSTOMER_COLUMNS`; "Customize columns" kept as
+  `accessCustomerColumns`). Its filters column has the search alone. Only
+  a tenant administrator reads every customer: anyone else sees it empty.
+- **Roles** — below; filter Permissions (`rolePasses`). A
+  role's panel: Role | Groups (its role groups, `roleGroups`, by scope
+  type) | Users.
+- **Health** — below.
+
+Each list but Health has its filters column beside the Settings menu
+(`tb-settings-sidebar` → `tb-settings-filters`); the store keeps
+`groupFilter` / `userFilter` / `roleFilter`.
+
+## Roles
+
+A **role** (Access › Roles, `tb-access-role-form`) is a template: its
+actions (the grid, `ACCESS_ACTION_ROWS`, `tb-access-level-actions`), name,
+icon and description — no place it applies to (its role groups are
+where), no plural: a role group's name is the place and `rolePlural`
+(`ROLE_PLURALS` — Viewers, Operators, Managers; any other role its name
+with an "s"). The roles are a JSON list on the access
+owner, server attribute `accessRoles` (none stored: Viewer, Operator,
+Manager, `BUILT_IN_ROLES`, their ids kept); saving one writes the list,
+nothing else. A role in use (a role group of it with members, a user's own
+level — `roleInUse`) can't be deleted; a `default` role (set in
+`accessRoles` only, never by the form) shows locked.
+
+## The user form
+
+`tb-access-user-form` (add and edit): "Role" (the roles' select, its
+`tb-icon-badge`, `tb-access-level-actions` under it), then "Plants", a
+`tb-filter-list` tree in the form's card (`plantTreeOptions`, the fuel
+code forms' too; "Search", `[treeToggle]="true"`, no counts): "All plants"
+› each market by its name › its plants ("Richmond Lab (4R20) · RMX";
+plants with no market under "No market"), under it in the hint's style
+how many are ticked ("9 of 32 plants selected"). Adding, "Sign-in"
+(`tb-button-group`: Google — the default: the account activated as it's
+made, `activateAccount` (its activation token, a random password no one
+is given; ThingsBoard renews a session only for an activated account) —
+or Password: the activation email, else its link).
+
+The picks place the user (`OrgStore.targetFor`): every plant → WCAN; all
+of one market's plants → the market's customer; one plant → the site's
+customer; any other pick → a cross-site group (`customTarget`). The user
+is made in (or moved to) that customer and its role group of their role
+(`ensureGroup`, then `POST /api/user` with `entityGroupIds`, or
+`OrgStore.placeUser`: ThingsBoard's change of owner where it differs, the
+group joined, their other role groups of that customer left). Plants
+without a customer yet refuse, pointing at Health
+(`placementProblem`). Their scope attributes (`scopeAttributes` /
+`saveUserScope`, and `level`) are the target's scope, or a plant scope of
+the plants ticked (`userScopeOf`, `plantsScope`); the edit form reads the
+plants back from their role group's scope, else their scope attributes
+(`userPlants`, `userLevel`). A change of name or email alone writes the
+record alone (`applyDetails`).
+
+A never-activated user's panel offers Activate, "Resend activation email"
+and "Show activation link"; "Log in as user" for any user the viewer may
+impersonate, never themself; the tables show a new account "Not
+activated", never "Disabled".
+
+**The Tenant scope** (a tenant administrator's view: the form's "Access"
+select above the rest, Plants | Tenant — `TENANT_SCOPE_TYPE`): a
+tenant-level user, their role one of the two default tenant user groups
+(`TENANT_ROLE_GROUP_NAMES`), the tenant's other user groups their "Access
+groups" picker (edit only). Picking it (or leaving it) moves an existing
+user (`AccessStore.moveUser`: to the tenant, their tenant groups, scope
+attributes removed; back, into the customer and role group their plants
+and role make), never the viewer's own.
+
+**Every user lands on the default home (Home)**, full screen, its toolbar
+shown, written at creation and on each edit (`applyHomes`, `homeInfo` —
+only where it differs); no user, group or role picks where anyone opens.
+A user (not a tenant administrator) whose plants run one app of Home's
+(Gateways aside) opens straight on it when the URL names no place
+(`applyRailApps`). Older `homeStartApp` / `homeOverride` still parse,
+ignored, dropped on the next write (`OLD_HOME_KEYS`).
 
 ## An app's Users page (a Manager's)
 
-An app's own Users page (QC Lab's — the user's pick, 30 November 2026:
-add, edit, remove; Viewer and Operator only; Google or Password) is for
-its **Managers** alone — a user in a default group whose role manages
-members (`members.edit`), at a plant running the app: the page is a
-`managersOnly` rail page (`NavRailItem.managersOnly`, `railPagesFor`;
-Home's rail and the app's own both leave it out for anyone else,
-`managesApp`); never a tenant administrator's (Settings › Access is
-theirs). What a Manager may do is the **"Access · User manager"** role,
-granted at their Manager group's sync (`setPermissions`,
-`managedPlantGroups`): READ, CREATE, WRITE, ADD_TO_GROUP,
-REMOVE_FROM_GROUP, READ_ATTRIBUTES, WRITE_ATTRIBUTES on each plant default
-group of their scope's plants (a plant's own, never a market's or the
-region's) of the roles that don't manage members — so a Manager never
-makes a Manager, never deletes an account, never reaches another plant; a
-new plant or role's groups need the Manager group synced again ("Sync
-all"). The page reads only what that grant lets it (`plantManagementOf` —
-once a widget, never at once: `asapScheduler`): the viewer's groups
-(`/api/entityGroups/USER/{me}`, anyone may list their own), the groups
-they may read (`/api/entityGroups/USER` — their definitions), the roles
-(`accessRoles`, else the three to start), the plants' Sites (code, label,
-`applications`); its users each managed group's
-(`/api/entityGroup/{id}/users`) and each one's own record. It's the
-shared pieces (`PlantUsersStore`, `tb-plant-users` — the table, Access ›
-Users' columns less the scope's — `tb-plant-users-panels` in the
-dashboard root, the sidebar's search, Roles and Sites the dashboard's
-own): the user form (`tb-access-user-form`, `[groupsPicker]="false"` — a
-role and plants alone) whose picks are each plant's default group of the
-role (never a market's or the region's: a Manager may read neither); a
-new user made in them at once, activated for Google (or the activation
-email / link — `account-activation.ts` and `tb-ext-activation-link-dialog`,
-shared with `AccessStore`; ThingsBoard keeps a new user's home as it is
-for a Manager (no white-labeling write), so they open on the access
-owner's home — Home — until "Sync all" writes theirs); an
-edit joins the new groups first, then leaves the old; "Remove access"
-(confirmed) takes them out of every group the page manages — their
-account and other plants stay. Their scope attributes are written only
-while all their access is at the page's plants (removed first on "Remove
-access": after it the Manager can't reach them); else left, and "Sync
-all" saves every user's from their default groups where it differs
-(`completeUserScopes`, `scopeFromGroupsIfDiffers` — Access › Health's
-"Users whose scope isn't their groups'"). A Manager can't add someone with an account
-already (another plant's): ThingsBoard refuses the email, its reason the
-toast's; an administrator adds them.
-
-## Access without a sync
-
-A device or asset that appears or moves with
-nobody at a screen joins and leaves its access entity groups by the
-**"Access Membership" rule chain** — hooked after the Device Site
-Attributes chain's "Save its location", and for a device, after it, for
-each device it created (a gateway's: they follow it) — for entities at a
-site (a truck asset's, a ticket's: still the sync's). It reads two indexes the sync
-writes (`AccessStore.writeAccessIndex`, after any group syncs or is
-deleted): each site's `accessGroups` (the groups covering it, their device
-/ asset entity groups under "*" — a group takes every profile) and
-the access owner's `accessBlocks` (every access entity group — what an
-entity may be taken out of). No index: it does nothing. A device the tenant owns (provisioned, made on ThingsBoard's
-own pages, or created by such a gateway) is first moved to its site's owner
-(`POST /api/owner/CUSTOMER/{site's owner}/DEVICE/{id}`, the site's device
-groups — "*" and its profile's — as the body) — the user's pick, 1 December
-2026: placing a gateway is all its plant's people need. Which groups cover
-what stays the sync's rule — change it there, never in the chain.
-
-## Access syncs by itself after an edit
-
-(`AccessStore.settle` →
-`syncPending`): a new site, a site whose market or product line
-changed — the groups
-covering those sites sync once the rule chain has had a moment (edits in a
-row gather into one sync); a new market's or product line's own groups
-too. "Sync all" is the repair button, not a step. The Organization tells
-it (`org.follow` — `changed`); never sync from a dashboard.
-
-## Access › Users' Groups list as a matrix
-
-(the "Matrix" switch atop its filters,
-`store.groupMatrix`) is the Groups table itself, never a table of its own:
-the same `tb-data-table`, its rows the scope items (named as the
-similarity grouping's rows, with the list's scope columns and cells), a
-count column a role (`accessMatrixColumns` — the item's default group of
-the role, its members; none there: a dash), the list's footer without
-Manage, its own saved sort (`groupMatrixSort`). A count opens the group on
-its Members tab, a row the item's panel. The page's
-search and its Scope / Product line / Sites filters narrow the rows, Role
-the columns; the filters it doesn't use hide while it's on. A second view
-of a table is a mode of that table — its columns and rows swapped — not
-another component.
+An app's own Users page (QC Lab's: add, edit, remove; Google or Password)
+is for its **Managers** alone — a user in a site role group whose role
+manages members (`members.edit`), at a plant running the app: a
+`managersOnly` rail page (`NavRailItem.managersOnly`, `railPagesFor`,
+`managesApp`); never a tenant administrator's. The Scope roles let a
+Manager reach the site customer's users and groups. The page reads what
+they may (`plantManagementOf` — once a widget, never at once,
+`asapScheduler`): the viewer's groups, the site role groups they may read
+(`parseAccess` + `isOrgGroup`), the roles (`accessRoles`, else the three
+to start), the plants' Sites (code, label, `applications`); its users each
+managed group's members. The shared pieces: `PlantUsersStore`,
+`tb-plant-users` (Access › Users' columns less the scope's),
+`tb-plant-users-panels` in the dashboard root, the form with
+`[groupsPicker]="false"` — a role and plants alone, each plant's role
+group of the role. A new user is made in them at once; an edit joins the
+new groups first, then leaves the old; "Remove access" (confirmed) takes
+them out of every group the page manages — the account and other plants
+stay. Their scope attributes are written only while all their access is
+at the page's plants. A Manager can't add someone with an account already:
+ThingsBoard refuses the email, its reason the toast's.
 
 ## Access › Health
 
-(`store.health`, the third Access page — no filters
-column): a row a check over what's loaded — orphaned groups, groups of a
-removed role, users with more than one role (their default groups of
-different levels), users without a scope or in no group, users whose
-scope isn't their groups' (fix: "Sync all"),
-default groups to add / not synced / no role applies to, sites without
-links, applications that run nowhere, the devices' names and gateways
-(another site than the name says, a place that isn't one, a gateway named
-for a vehicle it doesn't serve, a device following another gateway than
-the one serving it — "Link to their gateway" — a device linked to both a
-site and a gateway (a gateway's that a Site links to too: "Unlink from
-their site" — the Sites'
-devices one multi-root entity query, never a walk a device), vehicles
-without their own gateway, names off the convention, no site or market,
-devices at a site that the tenant owns — "Move to WCAN", the chain's move;
-a fix that changes relations confirmed first, `healthFixConfirm`) — its failing
-items in its panel (`tb-detail-table`, titled with what its items are —
-"Devices", "Groups", `itemsTitle` / `itemsIcon` — as a side panel's tab
-names its list: an item's name, what's wrong with it muted after it,
-`AccessHealthItem.details` — "named 3D64" — grouped by what the items
-share, `AccessHealthItem.group`; a row opens the item — a device, the dashboard's device panel,
-`tb-access-panels (deviceOpen)`, Home's `tb-entity-panel` on the trail), a
-`fix` where one action settles it. A new rule the access model must keep
-gets a check there.
+(`store.health`, the third Access page — no filters column): a row a check
+over what's loaded, its failing items in its panel (`tb-detail-table`,
+titled with what its items are — `itemsTitle` / `itemsIcon`; an item's
+name, what's wrong muted after it, `AccessHealthItem.details`; grouped by
+`AccessHealthItem.group`; a device row opens the dashboard's device panel,
+`tb-access-panels (deviceOpen)`), a `fix` where one action settles it — a
+fix that changes relations confirmed first (`healthFixConfirm`). The
+checks:
+
+- Users without a scope; role groups of a removed role; users in no role
+  group; users in more than one; users outside their role group's
+  customer.
+- Sites without a market or product line; applications that run nowhere.
+- `OrgStore.checks`: markets and sites without their customer (fix: make
+  them); site customers under the wrong market (fix: move them); devices
+  and assets not owned by their site's customer (fix: move them);
+  product-line groups missing or carrying extra grants (fix: rewrite their
+  grants).
+- Devices at a site that the tenant owns (fix: "Move to site customer" —
+  `POST /api/owner/CUSTOMER/{site's customer}/DEVICE/{id}`; never WCAN);
+  the devices' names and gateways: another site than the name says, a
+  place that isn't one, a gateway named for a vehicle it doesn't serve, a
+  device following another gateway ("Link to their gateway"), a device
+  linked to both a site and a gateway ("Unlink from their site" — the
+  Sites' devices one multi-root entity query, never a walk a device),
+  vehicles without their own gateway, names off the convention, no site
+  or market.
+
+A new rule the access model must keep gets a check there.
 
 ## The signed-in user's own record
 
@@ -286,4 +197,4 @@ one copy a widget, its saves one at a time through `SerialQueue`, a 409 read
 again and tried once more. A user's record is saved with `saveUserRecord`,
 never ThingsBoard's `userService.saveUser` (on PE its third argument is the
 user's groups: quiet options land in the URL and the save is refused). It
-needs `PROFILE` on the access groups' generic role.
+needs `PROFILE` on the role groups' generic Scope roles.

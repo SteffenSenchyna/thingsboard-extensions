@@ -26,7 +26,7 @@ export type OrganizationHelpKind = AssetKind | "application" | "accessGroup" | "
 
 /** Each table's help: its dialog's heading — no subtitle (a kind not here has no help). */
 const HELP: Partial<Record<OrganizationHelpKind, string>> = {
-  accessGroup: "Access groups",
+  accessGroup: "Groups",
   role: "Roles",
   user: "Users",
   application: "Applications",
@@ -37,24 +37,23 @@ const HELP: Partial<Record<OrganizationHelpKind, string>> = {
 
 /**
  * An Organization table's help (the "?" beside its title): how its items fit
- * in the organization, at an administrator's level — Access › Groups' (an
- * access group's users, role, scope and the applications running in it), Users' (a user's own
- * scope and role, their groups) and Roles' (where a
- * role applies, its actions, the groups that take it; both
- * placed by `tb-access-panels`, the `AccessStore`'s `help`), the Applications
- * table's (the profiles associated with an application, the sites it runs
- * at, the access groups it opens for, the dashboard it
- * represents in Home's menu; placed by `tb-application-panels`, opened
- * by the `ApplicationStore`'s `helpOpen`), the Product lines
- * table's (the sites and sub product lines a product line holds, its sites in
- * any market, and who is scoped to it), the Sites table's (the
- * product lines and markets that group sites, the applications running at
- * them, the assets, gateways and devices they hold) and the Markets table's
- * (the sites a market holds, from any product line, and who is scoped to
- * it): one of the app's cards, its text beside its drawing in the ThingsBoard
- * docs' look (`diagram.tb-docs-diagram`). A themed dialog over the dashboard
- * root: placed there by `tb-organization-panels`, the table it's for the
- * store's `help`.
+ * in the organization, at an administrator's level — Access › Users' Groups
+ * list's (the customers — the region's, a market's, a site's — their role
+ * groups and what they reach), Users' (a user's role and sites, the role
+ * group they place them in) and Roles' (a role's actions, the role groups
+ * that take it; both placed by `tb-access-panels`, the `AccessStore`'s
+ * `help`), the Applications table's (the profiles associated with an
+ * application, the sites it runs at, the dashboard it represents in Home's
+ * menu; placed by `tb-application-panels`, opened by the
+ * `ApplicationStore`'s `helpOpen`), the Product lines table's (the sites and
+ * sub product lines a product line holds, its sites in any market, its role
+ * groups), the Sites table's (the product lines and markets that group sites,
+ * the applications running at them, the site's customer and what it owns)
+ * and the Markets table's (the sites a market holds, from any product line,
+ * and its customer): one of the app's cards, its text beside its drawing in
+ * the ThingsBoard docs' look (`diagram.tb-docs-diagram`). A themed dialog
+ * over the dashboard root: placed there by `tb-organization-panels`, the
+ * table it's for the store's `help`.
  *
  * ```html
  * <tb-organization-help [kind]="store.help" (closed)="store.help = null"></tb-organization-help>

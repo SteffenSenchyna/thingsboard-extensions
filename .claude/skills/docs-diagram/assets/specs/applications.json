@@ -2,52 +2,122 @@
   "reproduces": "applications",
   "title": "Applications",
   "panel": "Hierarchy",
-  "alt": "An application is associated with device and asset profiles, runs at the sites with its devices, opens for the access groups whose scope it runs in and represents a dashboard, its entry in Home's menu",
-  "text": [
-    "Each application represents a `dashboard`: users with a site it runs at in their scope see it in Home's menu, and picking it there opens that dashboard.",
-    "An application runs at the `sites` that have a device of one of its device profiles, and only those sites show up in its dashboard.",
-    "An application is associated with `device profiles` and `asset profiles`: the kinds of devices and assets it works with.",
-    "`access groups` whose scope holds a site it runs at open its dashboard. What their users reach is their scope's: every device and asset at its sites, whatever the application."
-  ],
+  "alt": "An application works with device and asset profiles, runs at the sites with a device of them, and opens its dashboard from Home's menu for users with one of those sites",
   "rows": [
     {
       "items": [
         {
-          "group": "profiles", "name": "Profiles", "color": "neutral", "col": 0, "layout": "column",
+          "group": "profiles",
+          "name": "Profiles",
+          "color": "neutral",
+          "col": 0,
+          "layout": "column",
           "cards": [
-            { "id": "device-profiles", "label": "Device profiles", "icon": "memory" },
-            { "id": "asset-profiles", "label": "Asset profiles", "icon": "inventory_2" }
+            {
+              "id": "device-profiles",
+              "label": "Device profiles",
+              "icon": "memory"
+            },
+            {
+              "id": "asset-profiles",
+              "label": "Asset profiles",
+              "icon": "inventory_2"
+            }
           ]
         },
-        { "card": "application", "label": "Application", "icon": "apps", "color": "c3", "filled": true, "col": 1 },
-        { "group": "access", "name": "Access", "color": "c4", "col": 2, "cards": [{ "id": "access-group", "label": "Access group", "icon": "groups" }] }
+        {
+          "card": "application",
+          "label": "Application",
+          "icon": "apps",
+          "color": "c3",
+          "filled": true,
+          "col": 1
+        },
+        {
+          "card": "dashboard",
+          "label": "Dashboard",
+          "icon": "dashboard",
+          "color": "c3",
+          "col": 2
+        }
       ]
     },
     {
-      "align": "top",
       "items": [
         {
-          "group": "sites", "name": "Sites", "color": "c1", "col": 0.9,
+          "group": "sites",
+          "name": "Sites",
+          "color": "c1",
+          "col": 1,
           "cards": [
-            { "id": "site-1", "label": "Site", "icon": "factory" },
-            { "id": "site-2", "label": "Site", "icon": "factory" }
+            {
+              "id": "site-1",
+              "label": "Site",
+              "icon": "factory"
+            },
+            {
+              "id": "site-2",
+              "label": "Site",
+              "icon": "factory"
+            }
           ]
         },
         {
-          "group": "home-menu", "name": "Home menu", "color": "c2", "col": 2, "layout": "column",
+          "card": "home",
+          "label": "Home's menu",
+          "icon": "menu",
+          "color": "neutral",
+          "col": 2
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "group": "users",
+          "name": "Users at those sites",
+          "color": "neutral",
+          "col": 1.5,
           "cards": [
-            { "id": "menu-entry", "label": "Menu entry", "icon": "menu" },
-            { "id": "dashboard", "label": "Dashboard", "icon": "dashboard" }
+            {
+              "id": "u1",
+              "label": "User",
+              "icon": "person"
+            }
           ]
         }
       ]
     }
   ],
   "links": [
-    { "from": "profiles", "to": "application", "label": "Associated" },
-    { "from": "application", "to": "access", "label": "Opens for" },
-    { "from": "application", "to": "sites", "label": "Runs at" },
-    { "from": "application", "to": "home-menu", "label": "Represents" },
-    { "from": "menu-entry", "to": "dashboard" }
+    {
+      "from": "application",
+      "to": "profiles",
+      "label": "Works with"
+    },
+    {
+      "from": "application",
+      "to": "dashboard",
+      "label": "Opens"
+    },
+    {
+      "from": "application",
+      "to": "sites",
+      "label": "Runs at"
+    },
+    {
+      "from": "home",
+      "to": "dashboard"
+    },
+    {
+      "from": "users",
+      "to": "home"
+    }
+  ],
+  "text": [
+    "Each application represents a `dashboard`: users who work at a site it runs at see it in Home's menu, and picking it there opens that dashboard.",
+    "An application runs at the `sites` that have a device of one of its device profiles, and only those sites show up in its dashboard.",
+    "An application is associated with `device profiles` and `asset profiles`: the kinds of devices and assets it works with.",
+    "Every role group may open the applications' dashboards. What their users see in one is what their group reaches: the devices and assets at its sites, whatever the application."
   ]
 }

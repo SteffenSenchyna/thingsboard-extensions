@@ -14,50 +14,27 @@
 /// limitations under the License.
 ///
 
-import { ChangeDetectorRef, Component, DoCheck, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges } from "@angular/core";
+import { ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges } from "@angular/core";
 import { CommonModule } from "@angular/common";
-import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from "@angular/forms";
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule } from "@angular/forms";
 import { CardComponent } from "../../card/card.component";
 import { FormActionsComponent } from "../../form-actions/form-actions.component";
-import { NO_LEAD_TRAIL_SPACES, nameErrorOf, nameValidators, uniqueNameValidator } from "../../form-utils";
-import { CheckboxComponent } from "../../checkbox/checkbox.component";
+import { nameErrorOf, nameValidators } from "../../form-utils";
 import { IconBadgeComponent } from "../../icon-badge/icon-badge.component";
-import { RadioGroupComponent, RadioOption } from "../../radio-group/radio-group.component";
 import { SelectComponent, TbSelectOption } from "../../select/select.component";
-import { TagPickerComponent, TagPickerOption } from "../../tag-picker/tag-picker.component";
-import { AssetRow, siteOptionLabel } from "../../organization/organization.models";
-import { ACCESS_ROLE_ICONS, AccessAction, AccessRole, AccessRoleDraft, AccessRoleTargets, BUILT_IN_ROLES } from "../access.models";
+import { ACCESS_ROLE_ICONS, AccessAction, AccessRole, AccessRoleDraft, BUILT_IN_ROLES } from "../access.models";
 import { AccessLevelActionsComponent } from "../access-level-actions/access-level-actions.component";
-
-/** Where a role applies, for one kind of item: every one (new ones too), the ones picked, or none. */
-type TargetMode = "all" | "some" | "none";
-
-/** Where a role applies, for one kind of item: all (new ones too), some (picked) or none — its radios. */
-const MODE_OPTIONS: RadioOption[] = [
-  { id: "all", label: "All" },
-  { id: "some", label: "Some" },
-  { id: "none", label: "None" },
-];
-
-/** The kinds of scope items a role applies to (its form's "Applies"). */
-interface TargetKind {
-  key: "productLines" | "markets" | "sites";
-  label: string;
-  options: TagPickerOption[];
-}
 
 const ICON_OPTIONS: TbSelectOption[] = ACCESS_ROLE_ICONS.map((i) => ({ value: i.id, label: i.label }));
 
 /**
- * A role's form (Access › Roles, its panel): its name, its default groups'
- * name ("Viewers"), its icon and description; what its members may do (the
- * actions grid, editable); and where it applies —
- * regional, and every product line, market and plant, some of them or none:
- * each has a default group of it. Create / Cancel always show for a new
+ * A role's form (Access › Roles, its panel): its name, its icon and
+ * description, and what its members may do (the actions grid, editable).
+ * Where it applies is its role groups' (a customer's, or a group's grants).
+ * Create / Cancel always show for a new
  * role; editing one, Cancel / Apply show once it differs. A default role
  * ({@link AccessRole.default}) shows as it is: every field disabled, no
- * buttons. Save emits the draft; the access store saves the roles and
- * applies this one.
+ * buttons. Save emits the draft; the access store saves the roles.
  */
 @Component({
   selector: "tb-access-role-form",
@@ -69,38 +46,25 @@ const ICON_OPTIONS: TbSelectOption[] = ACCESS_ROLE_ICONS.map((i) => ({ value: i.
     FormsModule,
     ReactiveFormsModule,
     CardComponent,
-    CheckboxComponent,
     IconBadgeComponent,
-    RadioGroupComponent,
     SelectComponent,
-    TagPickerComponent,
     AccessLevelActionsComponent,
     FormActionsComponent,
   ],
 })
-export class AccessRoleFormComponent implements OnInit, OnChanges, DoCheck {
+export class AccessRoleFormComponent implements OnInit, OnChanges {
   /** The role being edited (null: a new one). */
   @Input() value: AccessRole | null = null;
-  /** The other roles' names and group names — each is unique. */
+  /** The other roles' names — each is unique. */
   @Input() existingNames: string[] = [];
-  /** The Organization's lists (where it applies). */
-  @Input() productLines: AssetRow[] = [];
-  @Input() markets: AssetRow[] = [];
-  @Input() sites: AssetRow[] = [];
   @Input() resetKey = 0;
   @Input() saving = false;
-  /** Its apply under way ("Applying… 3 / 12"). */
-  @Input() progress: { done: number; total: number } | null = null;
   @Output() submitted = new EventEmitter<AccessRoleDraft>();
   @Output() cancelled = new EventEmitter<void>();
 
   form!: FormGroup;
   readonly iconOptions = ICON_OPTIONS;
-  readonly modeOptions = MODE_OPTIONS;
-  /** Each kind of item, with its choices (rebuilt when the lists change). */
-  kinds: TargetKind[] = [];
   private baseline = "";
-  private seen: unknown[] = [];
 
   constructor(
     private fb: FormBuilder,
@@ -110,17 +74,9 @@ export class AccessRoleFormComponent implements OnInit, OnChanges, DoCheck {
   ngOnInit(): void {
     this.form = this.fb.group({
       label: ["", nameValidators(() => this.existingNames)],
-      plural: ["", [Validators.pattern(NO_LEAD_TRAIL_SPACES), uniqueNameValidator(() => this.existingNames)]],
       icon: ["badge"],
       description: [""],
       actions: [[] as AccessAction[]],
-      regional: [false],
-      productLinesMode: ["none" as TargetMode],
-      productLines: [[] as string[]],
-      marketsMode: ["none" as TargetMode],
-      markets: [[] as string[]],
-      sitesMode: ["none" as TargetMode],
-      sites: [[] as string[]],
     });
     this.reset();
   }
@@ -129,25 +85,6 @@ export class AccessRoleFormComponent implements OnInit, OnChanges, DoCheck {
     if (this.form && (changes["resetKey"] || changes["value"])) {
       this.reset();
     }
-  }
-
-  ngDoCheck(): void {
-    const inputs = [this.productLines, this.markets, this.sites];
-    if (inputs.every((x, i) => x === this.seen[i])) {
-      return;
-    }
-    this.seen = inputs;
-    const byName = (a: TagPickerOption, b: TagPickerOption) => a.label.localeCompare(b.label, undefined, { numeric: true });
-    this.kinds = [
-      {
-        key: "productLines",
-        label: "Product lines",
-        // A product line by its own name ("AAT"), never the lines above it.
-        options: this.productLines.map((l) => ({ id: l.id, label: l.name })).sort(byName),
-      },
-      { key: "markets", label: "Markets", options: this.markets.map((m) => ({ id: m.id, label: m.name })).sort(byName) },
-      { key: "sites", label: "Plants", options: this.sites.map((x) => ({ id: x.id, label: siteOptionLabel(x) })).sort(byName) },
-    ];
   }
 
   get creating(): boolean {
@@ -169,14 +106,9 @@ export class AccessRoleFormComponent implements OnInit, OnChanges, DoCheck {
 
   get submitLabel(): string {
     if (this.saving) {
-      return this.progress?.total ? `Applying… ${this.progress.done} / ${this.progress.total}` : "Saving…";
+      return "Saving…";
     }
     return this.creating ? "Create role" : "Apply changes";
-  }
-
-  /** Its default groups' name: the one typed, else the role's name with an "s". */
-  get pluralText(): string {
-    return String(this.form.controls["plural"].value ?? "").trim() || this.pluralOf(String(this.form.controls["label"].value ?? "").trim());
   }
 
   get actions(): AccessAction[] {
@@ -187,29 +119,12 @@ export class AccessRoleFormComponent implements OnInit, OnChanges, DoCheck {
     return String(this.form.controls["icon"].value || "badge");
   }
 
-  mode(key: TargetKind["key"]): TargetMode {
-    return this.form.controls[`${key}Mode`].value as TargetMode;
-  }
-
-  picked(key: TargetKind["key"]): string[] {
-    return this.form.controls[key].value as string[];
-  }
-
-  error(control: "label" | "plural"): string | null {
+  error(control: "label"): string | null {
     return nameErrorOf(this.form.controls[control], "Another role has this name.");
   }
 
   setActions(actions: AccessAction[]): void {
     this.setValue("actions", actions);
-  }
-
-  /** A list picker's picks (the tag picker isn't a form control). */
-  setList(control: TargetKind["key"], ids: string[]): void {
-    this.setValue(control, ids);
-  }
-
-  setRegional(on: boolean): void {
-    this.setValue("regional", on);
   }
 
   cancel(): void {
@@ -227,17 +142,11 @@ export class AccessRoleFormComponent implements OnInit, OnChanges, DoCheck {
     }
     const v = this.form.getRawValue();
     const label = String(v.label).trim();
-    const targets = (key: TargetKind["key"]): AccessRoleTargets => {
-      const m = this.mode(key);
-      return { all: m === "all", ids: m === "some" ? [...this.picked(key)] : [] };
-    };
     this.submitted.emit({
       label,
-      plural: this.pluralText,
       icon: this.icon,
       description: String(v.description ?? "").trim(),
       actions: [...this.actions],
-      appliesTo: { regional: !!v.regional, productLines: targets("productLines"), markets: targets("markets"), sites: targets("sites") },
     });
   }
 
@@ -248,25 +157,15 @@ export class AccessRoleFormComponent implements OnInit, OnChanges, DoCheck {
   }
 
   private reset(): void {
-    // A new role starts as a viewer does, applying nowhere until picked.
+    // A new role starts with a viewer's actions.
     const r = this.value;
-    const base = r ?? { ...BUILT_IN_ROLES[0], label: "", plural: "", icon: "badge", description: "" };
-    const mode = (t: AccessRoleTargets | undefined): TargetMode => (!r || !t ? "none" : t.all ? "all" : t.ids.length ? "some" : "none");
+    const base = r ?? { ...BUILT_IN_ROLES[0], label: "", icon: "badge", description: "" };
     this.form.reset(
       {
         label: base.label,
-        // Its default groups' name: kept empty while it's the name with an "s" (it follows the name).
-        plural: r && r.plural !== this.pluralOf(r.label) ? r.plural : "",
         icon: base.icon,
         description: base.description,
         actions: [...base.actions],
-        regional: !!r?.appliesTo.regional,
-        productLinesMode: mode(r?.appliesTo.productLines),
-        productLines: [...(r?.appliesTo.productLines.ids ?? [])],
-        marketsMode: mode(r?.appliesTo.markets),
-        markets: [...(r?.appliesTo.markets.ids ?? [])],
-        sitesMode: mode(r?.appliesTo.sites),
-        sites: [...(r?.appliesTo.sites.ids ?? [])],
       },
       { emitEvent: false }
     );
@@ -281,7 +180,4 @@ export class AccessRoleFormComponent implements OnInit, OnChanges, DoCheck {
     this.cd.markForCheck();
   }
 
-  private pluralOf(label: string): string {
-    return label ? `${label}s` : "";
-  }
 }

@@ -26,7 +26,7 @@ import { IconBadgeComponent } from "../../icon-badge/icon-badge.component";
 import { TagPickerComponent, TagPickerOption } from "../../tag-picker/tag-picker.component";
 import { FilterListComponent, FilterListOption } from "../../filter-list/filter-list.component";
 import { AssetRow, plantsPickedText, plantTreeOptions } from "../../organization/organization.models";
-import { AccessGroup, AccessLevel, AccessRole, BUILT_IN_ROLES, TENANT_SCOPE_TYPE, scopeSites, tenantRoleIcon } from "../access.models";
+import { AccessLevel, AccessRole, BUILT_IN_ROLES, TENANT_SCOPE_TYPE, tenantRoleIcon } from "../access.models";
 import { AccessLevelActionsComponent } from "../access-level-actions/access-level-actions.component";
 import { ButtonGroupComponent, ButtonGroupOption } from "../../button-group/button-group.component";
 import { InfoIconComponent } from "../../info-icon/info-icon.component";
@@ -49,17 +49,17 @@ export interface AccessUserFormValue {
   email: string;
   firstName: string;
   lastName: string;
-  /** The access groups picked (ids) — on submit, with the default groups they're in now. */
+  /** A tenant-level user's other tenant user groups picked (ids). */
   groupIds: string[];
   /** Add only: how they sign in ({@link SignInMethod}; none: a password). */
   signIn?: SignInMethod;
   /** Add only, a password's: email the activation (else its link is shown to pass on). */
   sendActivationMail: boolean;
-  /** The plants they have access to (ids): with the role, the default groups they're in. Editing: those their default groups give them. */
+  /** The plants they have access to (ids): with the role, the customer and role group they're placed in. */
   plantIds: string[];
-  /** Their role (the default groups' level). */
+  /** Their role (their role group's level). */
   level: AccessLevel;
-  /** Edit: the plants or the role were changed (their default groups follow); add: always. */
+  /** Edit: the plants or the role were changed (their role group follows); add: always. */
   accessChanged?: boolean;
   /**
    * The tenant: a tenant-level user of ThingsBoard (no plants, role or access groups of the owner's). Edit: picked for one
@@ -83,13 +83,11 @@ const ACCESS_TENANT_ONLY: TbSelectOption[] = [{ value: ACCESS_TENANT, label: TEN
  * A user's form (the Users page's panels): `add` — email, name, their role
  * and the plants they have access to (a tree, market › plant, in
  * `tb-filter-list`), and whether to email the activation, its buttons always
- * shown; `edit` — the same for an existing user, their plants those their
- * default groups give them, and their access groups — hand-made ones within
- * the plants — Cancel / Apply showing once something changed, Cancel
- * resetting it. The role and the plants become default groups
- * (`plantPickScopes`: every plant, the region's; all of a market's, the
- * market's; each other plant, its own); the store makes the missing ones and
- * moves the user into exactly those. With
+ * shown; `edit` — the same for an existing user — Cancel / Apply showing
+ * once something changed, Cancel resetting it. The role and the plants place
+ * the user in a customer of the hierarchy and its role group (every plant,
+ * WCAN's; all of a market's, the market's; one plant, the site's); the store
+ * makes the group where missing and moves the user into it. With
  * {@link allowTenant}, "Access" sits above: Plants | Tenant — the tenant's
  * role a tenant user group, its access groups the tenant's others; picked
  * for an existing user (or left by a tenant-level user), they move between
@@ -121,8 +119,6 @@ const ACCESS_TENANT_ONLY: TbSelectOption[] = [{ value: ACCESS_TENANT, label: TEN
 export class AccessUserFormComponent implements OnChanges, DoCheck {
   @Input() mode: "add" | "edit" = "add";
   @Input() value: AccessUserFormValue | null = null;
-  /** The access groups (the picker offers the hand-made ones within the plants; the default ones name the picks). */
-  @Input() groups: AccessGroup[] = [];
   @Input() productLines: AssetRow[] = [];
   @Input() markets: AssetRow[] = [];
   @Input() sites: AssetRow[] = [];
@@ -137,7 +133,7 @@ export class AccessUserFormComponent implements OnChanges, DoCheck {
    * them between the owner and the tenant (never the viewer's own). Off: an existing user stays on their side.
    */
   @Input() allowTenant = false;
-  /** Editing, the "Access groups" picker (the hand-made groups) — off on an app's Users page, where a Manager gives plants and a role alone. */
+  /** Editing a tenant-level user, the "Access groups" picker (the tenant's other user groups) — off on an app's Users page. */
   @Input() groupsPicker = true;
   @Input() resetKey = 0;
   @Input() saving = false;
@@ -151,19 +147,13 @@ export class AccessUserFormComponent implements OnChanges, DoCheck {
   private seenRoles?: AccessRole[];
   /** The plants as a tree: "All plants" › each market (by its name) › its plants ("Richmond Lab (4R20) · RMX"); "No market" last. */
   plantOptions: FilterListOption[] = [];
-  /** The groups they can join — hand-made ones within their plants (the default ones follow the plants and the role). */
-  groupOptions: TagPickerOption[] = [];
-  /** Their default groups now: not picked here — kept as they are unless the plants or the role change (the store swaps them then). */
-  private defaultGroupIds: string[] = [];
   private baseline = "";
   /** The plants, the role and the side as last reset (edit: whether they changed). */
   private accessBaseline = "";
   private seen: {
-    groups?: AccessGroup[];
     sites?: AssetRow[];
     markets?: AssetRow[];
     productLines?: AssetRow[];
-    plants?: string[];
   } = {};
 
   constructor(
@@ -182,7 +172,7 @@ export class AccessUserFormComponent implements OnChanges, DoCheck {
       level: ["viewer"],
       tenantRole: [""],
     });
-    // Another side: the picked groups not of it drop out.
+    // The plants picked: the tenant's groups drop out.
     this.form.controls["access"].valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.keepGroupsWithin());
   }
 
@@ -229,13 +219,9 @@ export class AccessUserFormComponent implements OnChanges, DoCheck {
     return plantsPickedText(this.sites.filter((s) => picked.has(s.id)).length, this.sites.length);
   }
 
-  /**
-   * The tree (when the lists change) and the picker's groups — the hand-made ones within the plants (when the groups, the
-   * lists or the plants change); then the roles.
-   */
+  /** The tree (when the lists change), then the roles. */
   ngDoCheck(): void {
     const s = this.seen;
-    const plants = this.plants;
     // "Access" is fixed (one choice): its select shows it, disabled.
     const access = this.form.controls["access"];
     const fixed = this.accessOptions.length < 2;
@@ -249,17 +235,8 @@ export class AccessUserFormComponent implements OnChanges, DoCheck {
     if (s.sites !== this.sites || s.markets !== this.markets || s.productLines !== this.productLines) {
       this.plantOptions = plantTreeOptions(this.sites, this.markets, this.productLines);
     }
-    if (s.groups !== this.groups || s.sites !== this.sites || s.productLines !== this.productLines || s.plants !== plants) {
-      this.groupOptions = this.groups.filter((g) => !g.auto && this.withinPlants(g, plants)).map((g) => ({ id: g.id, label: g.name }));
-    }
-    this.seen = { groups: this.groups, sites: this.sites, markets: this.markets, productLines: this.productLines, plants };
+    this.seen = { sites: this.sites, markets: this.markets, productLines: this.productLines };
     this.buildLevelOptions();
-  }
-
-  /** A hand-made group is within the plants: every plant its scope covers is ticked. */
-  private withinPlants(g: AccessGroup, plants: string[]): boolean {
-    const picked = new Set(plants);
-    return scopeSites(g.scope, this.sites, this.productLines).every((s) => picked.has(s.id));
   }
 
   /** Every role — and the one picked, if it's been removed (by its id). */
@@ -298,25 +275,17 @@ export class AccessUserFormComponent implements OnChanges, DoCheck {
     return this.form.controls["level"].value as AccessLevel;
   }
 
-  /** Other plants ticked: the picked groups no longer within them drop out. */
   setPlants(ids: string[]): void {
     const c = this.form.controls["plants"];
     c.setValue(ids);
     c.markAsDirty();
-    this.keepGroupsWithin();
   }
 
-  /** The picked groups that still fit — on the tenant, the tenant's; else the hand-made ones within the plants. */
+  /** The picked groups that still fit: on the tenant, the tenant's; on the plants, none (a role group places them). */
   private keepGroupsWithin(): void {
     const tenant = this.tenantScope;
     const picked = this.form.controls["groupIds"].value as string[];
-    const kept = picked.filter((id) => {
-      if (tenant) {
-        return this.tenantGroups.some((o) => o.id === id);
-      }
-      const g = this.groups.find((x) => x.id === id);
-      return !!g && !g.auto && this.withinPlants(g, this.plants);
-    });
+    const kept = picked.filter((id) => tenant && this.tenantGroups.some((o) => o.id === id));
     if (kept.length !== picked.length) {
       this.setGroups(kept);
     }
@@ -372,17 +341,6 @@ export class AccessUserFormComponent implements OnChanges, DoCheck {
     c.markAsDirty();
   }
 
-  /** No group at all — none picked and no default one coming: they can sign in but see nothing (a tenant-level user's role gives them it). */
-  get noGroups(): boolean {
-    const defaults = this.accessChanged ? this.plants.length : this.defaultGroupIds.length;
-    return !this.tenantScope && !(this.form.controls["groupIds"].value as string[]).length && !defaults;
-  }
-
-  /** The access groups offered: a tenant-level user's, the tenant's other user groups; else the owner's within the plants. */
-  get accessGroupOptions(): TagPickerOption[] {
-    return this.tenantScope ? this.tenantGroups : this.groupOptions;
-  }
-
   cancel(): void {
     if (this.mode === "add") {
       this.cancelled.emit();
@@ -401,8 +359,7 @@ export class AccessUserFormComponent implements OnChanges, DoCheck {
       email: String(v.email ?? "").trim(),
       firstName: String(v.firstName ?? "").trim(),
       lastName: String(v.lastName ?? "").trim(),
-      // The groups picked, and their default ones (kept unless the access changed).
-      groupIds: [...new Set([...v.groupIds, ...this.defaultGroupIds])],
+      groupIds: this.tenantScope ? [...v.groupIds] : [],
       signIn: v.signIn as SignInMethod,
       sendActivationMail: !!v.sendActivationMail,
       plantIds: [...this.plants],
@@ -414,16 +371,12 @@ export class AccessUserFormComponent implements OnChanges, DoCheck {
 
   private reset(): void {
     const v = this.value;
-    // Their groups: the hand-made ones to pick from, the default ones kept aside.
-    const ids = v?.groupIds ?? [];
-    const isDefault = (id: string) => !!this.groups.find((g) => g.id === id)?.auto;
-    this.defaultGroupIds = ids.filter(isDefault);
     this.form.reset(
       {
         email: v?.email ?? "",
         firstName: v?.firstName ?? "",
         lastName: v?.lastName ?? "",
-        groupIds: ids.filter((id) => !isDefault(id)),
+        groupIds: v?.tenant ? [...(v.groupIds ?? [])] : [],
         signIn: "google",
         sendActivationMail: true,
         access: v?.tenant ? ACCESS_TENANT : ACCESS_PLANTS,

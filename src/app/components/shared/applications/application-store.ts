@@ -235,8 +235,8 @@ export class ApplicationStore {
     return id
       ? this.ctx.assetService
           .getAsset(id, QUIET_REQUEST)
-          .pipe(switchMap((asset) => this.ctx.assetService.saveAsset({ ...asset, name, label, additionalInfo: { ...(asset.additionalInfo ?? {}), ...info } }, QUIET_REQUEST)))
-      : this.ctx.assetService.saveAsset({ name, label, type: this.settings.assetType, additionalInfo: info } as Asset, QUIET_REQUEST);
+          .pipe(switchMap((asset) => this.ctx.assetService.saveAsset({ ...asset, name, label, additionalInfo: { ...(asset.additionalInfo ?? {}), ...info } }, undefined, QUIET_REQUEST)))
+      : this.ctx.assetService.saveAsset({ name, label, type: this.settings.assetType, additionalInfo: info } as Asset, undefined, QUIET_REQUEST);
   }
 
   // -- the panel -----------------------------------------------------------------------------------

@@ -18,14 +18,11 @@
 import { ChangeDetectorRef, Component, DestroyRef, DoCheck, EventEmitter, Input, Output, inject } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { CommonModule } from "@angular/common";
-import { FormsModule } from "@angular/forms";
-import { CheckboxComponent } from "../../checkbox/checkbox.component";
 import { CheckFilterComponent } from "../../check-filter/check-filter.component";
 import type { FilterListOption } from "../../filter-list/filter-list.component";
 import { FilterSectionsComponent } from "../../filter-sections/filter-sections.component";
 import { OrgFiltersComponent } from "../../organization/org-filters/org-filters.component";
 import type { OrgFilterOptions } from "../../organization/organization.models";
-import { SwitchComponent } from "../../switch/switch.component";
 import { SettingsFiltersComponent } from "../../settings-filters/settings-filters.component";
 import { SegmentedControlComponent, SegmentOption } from "../../segmented-control/segmented-control.component";
 import { SavedColumnChoice } from "../../dashboard/table-columns";
@@ -37,11 +34,8 @@ import { AccessStore } from "../access-store";
  * The Access pages' filters: a column beside the Settings page's section
  * menu (as UniFi's policy filters). The Users page's first: its lists,
  * "Users | Groups" (a button group — a pick emits {@link pageChange}, the
- * list's section; the filters under it are the list shown's). Groups: the table's search,
- * "Similarity grouping" (a scope's groups folded into a row of its own, in
- * the table — the store's `groupSimilar`; a divider under it), "View default
- * groups (n)" (the default groups, hidden unless checked), then Level, Scope,
- * Product line and Sites; Users: the search, then Level, Scope ("No scope"
+ * list's section; the filters under it are the list shown's). Groups (the
+ * customers): the table's search alone; Users: the search, then Level, Scope ("No scope"
  * too), Product line and Sites — the shared site tree in the Market filter's
  * place (the plants a scope covers); Roles: the search, then Applies to and
  * Permissions — each option counted under the
@@ -60,12 +54,9 @@ import { AccessStore } from "../access-store";
   standalone: true,
   imports: [
     CommonModule,
-    FormsModule,
-    CheckboxComponent,
     CheckFilterComponent,
     FilterSectionsComponent,
     OrgFiltersComponent,
-    SwitchComponent,
     SettingsFiltersComponent,
     SegmentedControlComponent,
   ],
@@ -83,10 +74,6 @@ export class AccessFiltersComponent implements DoCheck {
   levelOptions: FilterListOption[] = [];
   /** Roles: the actions grid's rows (Permissions). */
   actionOptions: FilterListOption[] = [];
-  /** The default groups the other filters let through (the "View default groups" count). */
-  defaultCount = 0;
-  /** Groups: how many shown have no members (what "Hide empty groups" hides). */
-  emptyCount = 0;
   private seen: unknown[] = [];
   /** The dashboard's root: on a phone the Users page's button group is atop the page (`tb-access-settings`), not in the filters' sheet. */
   private readonly root = inject(DashboardRootDirective, { optional: true });
@@ -110,11 +97,6 @@ export class AccessFiltersComponent implements DoCheck {
     return ACCESS_USERS_PAGE_LISTS.some((l) => l.page === this.page);
   }
 
-  /** Groups: the table shows as a matrix ("Matrix" on) — the filters it doesn't use hide. */
-  get matrix(): boolean {
-    return this.page === "groups" && this.store.groupMatrix.on;
-  }
-
   /** The page's table's "Customize columns" choice. */
   get columns(): SavedColumnChoice {
     return this.store.columnsOf(this.page);
@@ -128,7 +110,7 @@ export class AccessFiltersComponent implements DoCheck {
     }
     const filter = this.filter;
     const org = s.org;
-    const inputs = [this.page, s.groups, s.users, s.roles, filter, org.productLines.rows, org.markets.rows, org.sites.rows, org.sites.loading, org.markets.loading];
+    const inputs = [this.page, s.users, s.roles, filter, org.productLines.rows, org.markets.rows, org.sites.rows, org.sites.loading, org.markets.loading];
     if (inputs.every((x, i) => x === this.seen[i])) {
       return;
     }
@@ -138,9 +120,6 @@ export class AccessFiltersComponent implements DoCheck {
     this.orgOptions = { productLines: facets.productLines, markets: facets.markets, sites: facets.sites };
     this.levelOptions = facets.levels;
     this.actionOptions = facets.actions;
-    this.defaultCount = this.page === "groups" ? s.groups.filter((g) => g.auto && s.groupPasses(g, filter, undefined, true)).length : 0;
-    const showingEmpty = { ...filter, hideEmpty: false };
-    this.emptyCount = this.page === "groups" ? s.groups.filter((g) => !g.members.length && s.groupPasses(g, showingEmpty)).length : 0;
   }
 
   set(patch: Partial<AccessFilter>): void {

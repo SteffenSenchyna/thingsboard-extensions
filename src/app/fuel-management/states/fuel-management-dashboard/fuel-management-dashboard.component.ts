@@ -84,6 +84,7 @@ import { ApplicationSettingsComponent } from "../../../components/shared/applica
 import { ApplicationPanelsComponent } from "../../../components/shared/applications/application-panels/application-panels.component";
 import { ACCESS_SECTION, AccessPage, accessListSwitch, accessPageOf } from "../../../components/shared/access/access.models";
 import { AccessStore } from "../../../components/shared/access/access-store";
+import { siteCustomerTarget } from "../../../components/shared/access/org-placement";
 import { AccessSettingsComponent } from "../../../components/shared/access/access-settings/access-settings.component";
 import { AccessPanelsComponent } from "../../../components/shared/access/access-panels/access-panels.component";
 import { CheckFilterComponent } from "../../../components/shared/check-filter/check-filter.component";
@@ -197,7 +198,6 @@ import {
   atPlaces,
   samePlace,
   siteCodeCount,
-  sitesOfPlaces,
   codesSyncState,
   gatewayRpcError,
   PIN_RESET_EVENT,
@@ -592,12 +592,10 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
   org!: OrganizationStore;
   /** The Settings page's Applications (shared with the other dashboards: the list, its panel). */
   apps!: ApplicationStore;
-  /** The Settings page's Access (shared: its groups and users, their panels). */
+  /** The Settings page's Access (shared: its users, customers and roles, their panels). */
   access!: AccessStore;
   /** Its lists are loaded once the Settings page is first shown (nothing else here needs them). */
   private orgLoaded = false;
-  /** The product lines and applications a new code's access join needs, asked for (an assign / import panel opened before the Settings page). */
-  private accessListsLoaded = false;
   /** A market's fuel-management switch is being saved. */
   settingsSaving = false;
   /** The gateways' names and online state, by id. */
@@ -2192,7 +2190,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
         steps.push(
           this.ctx.deviceService
             .getDevice(pump.pumpId, QUIET_REQUEST)
-            .pipe(switchMap((device) => this.ctx.deviceService.saveDevice({ ...device, label }, QUIET_REQUEST)))
+            .pipe(switchMap((device) => this.ctx.deviceService.saveDevice({ ...device, label }, undefined, QUIET_REQUEST)))
         );
       }
       if (edit.fuelType !== edit.savedFuelType) {
@@ -2316,7 +2314,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
       if (customerId) {
         device.customerId = { entityType: EntityType.CUSTOMER, id: customerId } as Device["customerId"];
       }
-      return this.ctx.deviceService.saveDevice(device, QUIET_REQUEST).pipe(
+      return this.ctx.deviceService.saveDevice(device, undefined, QUIET_REQUEST).pipe(
         switchMap((saved) => {
           made.push(saved.id.id);
           const id: EntityId = { entityType: EntityType.DEVICE, id: saved.id.id };
@@ -2325,7 +2323,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
       );
     };
     this.saving = true;
-    (plant.marketId ? this.marketCustomerId(plant.marketId).pipe(catchError(() => of(""))) : of(""))
+    this.placeCustomerId(req.siteId, plant.marketId)
       .pipe(
         switchMap((customerId) =>
           create(req.name, req.label, s.plcDeviceTypes[0], customerId, (plc) => [
@@ -2426,14 +2424,14 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
     }
     const s = this.settings;
     this.saving = true;
-    (st.marketId ? this.marketCustomerId(st.marketId).pipe(catchError(() => of(""))) : of(""))
+    this.placeCustomerId(st.plc.siteId, st.marketId)
       .pipe(
         switchMap((customerId) => {
           const device = { name: req.name, label: req.label, type: s.pumpDeviceTypes[0] } as Device;
           if (customerId) {
             device.customerId = { entityType: EntityType.CUSTOMER, id: customerId } as Device["customerId"];
           }
-          return this.ctx.deviceService.saveDevice(device, QUIET_REQUEST).pipe(
+          return this.ctx.deviceService.saveDevice(device, undefined, QUIET_REQUEST).pipe(
             switchMap((saved) => {
               const id: EntityId = { entityType: EntityType.DEVICE, id: saved.id.id };
               const relation = (from: EntityId, type: string): Observable<unknown> =>
@@ -2813,8 +2811,6 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
    * taken, room checked first — its own slots don't count, they move with
    * it), then each old one cleared (its slot freed, its link removed) — then
    * the edit logged on its markets, those it was in and those it's in now.
-   * Moved, it joins the access groups of its new plants and leaves those
-   * covering none of them.
    */
   onCodeSaved(change: CodeFormChange): void {
     const r = this.selectedCode;
@@ -2854,7 +2850,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
     const steps: Observable<unknown>[] = [];
     if (renamed) {
       steps.push(
-        this.ctx.assetService.getAsset(c.assetId, cfg).pipe(switchMap((asset) => this.ctx.assetService.saveAsset({ ...asset, label: change.name }, cfg)))
+        this.ctx.assetService.getAsset(c.assetId, cfg).pipe(switchMap((asset) => this.ctx.assetService.saveAsset({ ...asset, label: change.name }, undefined, cfg)))
       );
     }
     // Its fuel limits: its limit alarms read them at once.
@@ -2893,7 +2889,6 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
           this.saving = false;
           const now = { ...c, name: change.name };
           if (moved) {
-            this.regroupCode(r.kind, c.assetId, r.places, places);
             this.setCodePlaces(r.kind, now, r.places, places);
           }
           this.patchCode(this.selectedCode ?? r, { name: change.name });
@@ -3637,7 +3632,6 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
     this.closeCode();
     this.closeImport();
     this.assignPlantIds = plantIds;
-    this.ensureAccessLists();
     this.assignKind = this.filteredKind;
     this.refreshTakenCodes();
     this.applyAssignPlcs();
@@ -3732,9 +3726,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
     this.marketCustomerId(first.id)
       .pipe(
         switchMap((customerId) =>
-          this.createCodeAsset(req, customerId, places).pipe(
-            tap((saved) => this.joinAccess([{ assetId: saved.id.id, kind: req.kind }], places, customerId))
-          )
+          this.createCodeAsset(req, customerId, places)
         ),
         // Allowed codes: add the code to each place's list — a site's, else a market's (a failure here doesn't undo the code).
         switchMap((saved) =>
@@ -3799,7 +3791,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
     if (customerId) {
       asset.customerId = { entityType: EntityType.CUSTOMER, id: customerId };
     }
-    return this.ctx.assetService.saveAsset(asset, cfg).pipe(
+    return this.ctx.assetService.saveAsset(asset, undefined, cfg).pipe(
       switchMap((saved) => this.ensureCustomerOwner(saved, customerId).pipe(catchError((err) => this.deleteCreatedAsset(saved, err)))),
       switchMap((saved) =>
         forkJoin(
@@ -3817,74 +3809,6 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
     );
   }
 
-  /** What a new code's access join needs — the product lines and the applications — asked for once (the Settings page loads them too). */
-  private ensureAccessLists(): void {
-    if (!this.orgLoaded && !this.accessListsLoaded) {
-      this.accessListsLoaded = true;
-      this.org.load("productLine");
-      this.apps.load();
-    }
-  }
-
-  /** The sites of a code's places (a market's: its Fuel sites, where it works), as the access groups' scopes read them. */
-  private accessSitesOf(places: CodePlace[]): AssetRow[] {
-    return sitesOfPlaces(places, this.markets).map(({ market, site }) => ({
-      id: site.id,
-      name: site.code,
-      label: site.name,
-      owner: "",
-      createdTime: null,
-      marketId: market.id,
-      productLineId: this.siteProductLines.get(site.id) ?? null,
-    }));
-  }
-
-  /**
-   * New codes join the access groups that cover them now, not at their next
-   * sync: the groups whose scope holds a site the code works at — its places'
-   * sites (a market's: its Fuel sites, its stations) — each with its product
-   * line. Fire and forget: a failure leaves it to the next sync.
-   */
-  private joinAccess(codes: { assetId: string; kind: CodeKind }[], places: CodePlace[], ownerId: string): void {
-    if (!codes.length) {
-      return;
-    }
-    const sites = this.accessSitesOf(places);
-    this.access
-      .joinCoveringGroups(
-        codes.map((c) => ({ id: c.assetId, entityType: EntityType.ASSET, profile: codeAssetConfig(this.settings, c.kind).type, ownerId, sites }))
-      )
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe();
-  }
-
-  /**
-   * A code moved to other plants: it joins the access groups covering a site
-   * of its new places and leaves those covering a site of its old ones but
-   * none of its new ones — as their next sync would. Fire and forget.
-   */
-  private regroupCode(kind: CodeKind, assetId: string, before: CodePlace[], after: CodePlace[]): void {
-    const sites = this.accessSitesOf(after);
-    const left = this.accessSitesOf(before).filter((x) => !sites.some((y) => y.id === x.id));
-    if (!after.length) {
-      return;
-    }
-    // Its owner: its markets' customer, as it was made with.
-    this.marketCustomerId(after[0].marketId)
-      .pipe(
-        switchMap((ownerId) => {
-          const entity = { id: assetId, entityType: EntityType.ASSET, profile: codeAssetConfig(this.settings, kind).type, ownerId, sites };
-          return forkJoin([
-            this.access.joinCoveringGroups([entity]),
-            left.length ? this.access.leaveCoveringGroups([{ ...entity, sites: left }], sites) : of(0),
-          ]);
-        }),
-        catchError(() => of(null)),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe();
-  }
-
   // -- import-codes panel -------------------------------------------------------
 
   /** Open the import panel (`plantIds` ticked) — a blank form: the trail starts again. */
@@ -3897,7 +3821,6 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
     this.closeCode();
     this.closeAssign();
     this.importPlantIds = plantIds;
-    this.ensureAccessLists();
     this.refreshTakenCodes();
     this.applyImportPlcs();
     this.importResetKey++;
@@ -3985,14 +3908,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
             ),
             toArray(),
             // Back in paste order, so the codes take their list slots in that order.
-            map((results) => results.sort((a, b) => a.index - b.index)),
-            tap((results) =>
-              this.joinAccess(
-                results.flatMap((r) => (r.saved ? [{ assetId: r.saved.id.id, kind: r.code.kind }] : [])),
-                places,
-                customerId
-              )
-            )
+            map((results) => results.sort((a, b) => a.index - b.index))
           )
         ),
         // Allowed codes: one write per place (a site's list, else a market's) and list with every code created (a failure doesn't undo the codes).
@@ -4081,6 +3997,16 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
     this.importPlaces = placesOfPlants(this.importPlantIds, this.markets);
     this.importPlcs = atPlaces(this.importPlaces, this.plcs);
     this.importRoom = placesRoom(this.importPlaces, this.markets);
+  }
+
+  /**
+   * The customer a device made at a site belongs to: the site's own customer once the site has moved to the customer
+   * hierarchy, else its market's ("" when the tenant owns the market).
+   */
+  private placeCustomerId(siteId: string | null | undefined, marketId: string | null | undefined): Observable<string> {
+    return siteCustomerTarget(this.ctx.http, siteId).pipe(
+      switchMap((site) => (site ? of(site) : marketId ? this.marketCustomerId(marketId).pipe(catchError(() => of(""))) : of("")))
+    );
   }
 
   /** The customer that owns a market ("" when the tenant owns it). */

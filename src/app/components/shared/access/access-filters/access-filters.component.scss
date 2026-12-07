@@ -21,20 +21,3 @@
 :host {
   display: contents;
 }
-
-// The groups' switches ("View default groups", "Hide empty groups"): at the filters' inset.
-.agfl-defaults {
-  padding-left: filter.$filter-inset;
-}
-
-// "Matrix" (Groups), under the search: its label at the filters' inset, the switch at the row's end.
-.agfl-switch {
-  padding-left: filter.$filter-inset;
-}
-
-// "Similarity grouping" (Groups), under the search: its label at the filters' inset, the switch at the row's end — and the
-// sections' divider under it, as far below it as a section's is below its last row.
-.agfl-similar {
-  padding: 0 0 filter.$filter-divider-space filter.$filter-inset;
-  border-bottom: filter.$filter-divider;
-}

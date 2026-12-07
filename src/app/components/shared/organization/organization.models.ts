@@ -355,7 +355,7 @@ export function plantsPickedText(picked: number, total: number): string {
  * market by their names (their codes), each label in a bubble on hover.
  */
 /**
- * An item's users, as the access groups' Members — a site's: those whose own scope is it (its default groups' members); a product
+ * An item's users — a site's: those whose own scope is it; a product
  * line's or a market's: everyone whose scope reaches it (`usersWithin` — a scope spanning several counts under each).
  */
 export const ITEM_USERS_COLUMN: DataTableColumn = { key: "users", phone: "trail", header: "Users", sortValue: (row) => row["users"] ?? -1 };

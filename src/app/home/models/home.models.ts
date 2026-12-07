@@ -18,7 +18,7 @@
 export interface HomeDashboardSettings {
   /** The name in the sidebar's brand block ("IoTA"). */
   brandName: string;
-  /** The access owner — the customer whose users the access groups hold ("WCAN"): the Settings page's Access. */
+  /** The access owner — the customer at the top of the customer hierarchy ("WCAN"): the Settings page's Access. */
   ownerTitle: string;
   /** The Organization's asset profiles and relations (the Settings page's Organization; the apps' sites). */
   productLineAssetType: string;

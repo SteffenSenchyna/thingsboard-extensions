@@ -1,31 +1,10 @@
 <ng-container *ngIf="store">
-  <!-- A group: "Create new", or a row — Group (its definition) | Members (an existing one's). Both tabs stay in the DOM. -->
-  <tb-entity-detail-panel [open]="store.groupPanelOpen" icon="groups" [name]="store.groupPanelName"
-                          [subtitle]="store.groupPanelSubtitle" [tabs]="store.groupTabs" [initialTab]="store.groupPanelTab" [dismissible]="true"
-                          (activeTabChange)="groupTab = $event; store.noteTab('group', $event)" (closed)="store.closeGroupPanel()">
-    <tb-panel-tab tab-content [shown]="groupTab === 'group'">
-      <tb-access-group-form [value]="store.editingGroup" [existingNames]="store.otherGroupNames"
-                            [productLines]="store.org.productLines.rows"
-                            [markets]="store.org.markets.rows" [sites]="store.org.sites.rows"
-                            [dashboardOptions]="store.dashboardOptions" [roles]="store.roles" [resetKey]="store.groupResetKey"
-                            [saving]="store.saving" (submitted)="store.submitGroup($event)"
-                            (cancelled)="store.closeGroupPanel()">
-        <!-- An existing hand-made group: its Delete, confirmed first. A default group has none: it is never deleted by hand. -->
-        <tb-delete-card *ngIf="store.editingGroup && !store.editingGroup.auto" [disabled]="store.saving"
-                        (delete)="store.askDeleteGroups([store.editingGroup])"></tb-delete-card>
-      </tb-access-group-form>
-    </tb-panel-tab>
-    <tb-panel-tab tab-content [shown]="groupTab === 'members'">
-      <tb-access-members *ngIf="store.editingGroup as g" [store]="store" [group]="g"></tb-access-members>
-    </tb-panel-tab>
-  </tb-entity-detail-panel>
-
   <!-- A user (a row): their details and access (applied together), the account between, the Manage actions after. -->
   <tb-entity-detail-panel [open]="store.userPanelOpen" icon="person" [name]="user ? userName(user) : ''" [subtitle]="user?.name ? user?.email || '' : ''"
                           [tabs]="store.userTabs" [dismissible]="true" (closed)="store.closeUserPanels()">
     <tb-status-pill header-actions *ngIf="user" size="md" [tone]="status(user).tone" [icon]="status(user).icon">{{ status(user).label }}</tb-status-pill>
     <tb-panel-tab tab-content>
-      <tb-access-user-form *ngIf="user" mode="edit" [value]="userValue" [groups]="store.groups"
+      <tb-access-user-form *ngIf="user" mode="edit" [value]="userValue"
                            [productLines]="store.org.productLines.rows" [markets]="store.org.markets.rows" [sites]="store.org.sites.rows" [roles]="store.roles"
                            [tenantRoles]="store.tenantRoleOptions" [tenantGroups]="store.tenantGroupOptions" [allowTenant]="store.canMoveUser(user)"
                            [resetKey]="store.userResetKey" [saving]="store.saving" (submitted)="onUserSubmit($event)">
@@ -58,18 +37,18 @@
     </tb-panel-tab>
   </tb-entity-detail-panel>
 
-  <!-- A new user (the Users table's "Create new"): a user of the access owner, in the default groups their role and plants become. -->
+  <!-- A new user (the Users table's "Create new"): placed in the customer their plants and role put them in, in its role group. -->
   <tb-entity-detail-panel [open]="store.addUserOpen" icon="person_add" name="New user" [subtitle]="store.ownerTitle" [tabs]="store.addUserTabs"
                           [dismissible]="true" (closed)="store.closeUserPanels()">
     <tb-panel-tab tab-content>
-      <tb-access-user-form mode="add" [groups]="store.groups" [roles]="store.roles" [tenantRoles]="store.tenantRoleOptions" [allowTenant]="store.manageTenant"
+      <tb-access-user-form mode="add" [roles]="store.roles" [tenantRoles]="store.tenantRoleOptions" [allowTenant]="store.manageTenant"
                            [productLines]="store.org.productLines.rows" [markets]="store.org.markets.rows" [sites]="store.org.sites.rows"
                            [resetKey]="store.addUserResetKey" [saving]="store.saving" (submitted)="store.addUser($event)"
                            (cancelled)="store.closeUserPanels()"></tb-access-user-form>
     </tb-panel-tab>
   </tb-entity-detail-panel>
 
-  <!-- A role (Access › Roles): "Create new", or a row — its form, applied on save; Manage — Delete, only one nothing uses. -->
+  <!-- A role (Access › Roles): "Create new", or a row — its form; Manage — Delete, only one nothing uses. -->
   <tb-entity-detail-panel [open]="store.rolePanelOpen" [icon]="store.editingRole?.icon || 'badge'" [name]="store.editingRole?.label || 'New role'"
                           [subtitle]="store.editingRole ? 'Role' : ''" [tabs]="store.roleTabs" [initialTab]="store.rolePanelTab" [dismissible]="true"
                           (activeTabChange)="roleTab = $event; store.noteTab('role', $event)"
@@ -78,9 +57,8 @@
     <tb-status-pill header-actions *ngIf="store.editingRole?.default" size="md" tone="neutral" icon="lock">Default</tb-status-pill>
     <!-- Role: its form. The tabs stay in the DOM (hidden), so edits survive a look at the others. -->
     <tb-panel-tab tab-content [shown]="roleTab === 'role'">
-      <tb-access-role-form [value]="store.editingRole" [existingNames]="store.otherRoleNames" [productLines]="store.org.productLines.rows"
-                           [markets]="store.org.markets.rows" [sites]="store.org.sites.rows"
-                           [resetKey]="store.roleResetKey" [saving]="store.saving" [progress]="store.roleProgress"
+      <tb-access-role-form [value]="store.editingRole" [existingNames]="store.otherRoleNames"
+                           [resetKey]="store.roleResetKey" [saving]="store.saving"
                            (submitted)="store.submitRole($event)" (cancelled)="store.closeRolePanel()">
         <!-- Delete (not a default role's): a role in use says why (a toast) instead of deleting. -->
         <ng-container *ngIf="store.editingRole as r">
@@ -88,11 +66,11 @@
         </ng-container>
       </tb-access-role-form>
     </tb-panel-tab>
-    <!-- Groups: the role's groups (default and hand-made), grouped by their scope's type ("Plant (40)") — a row opens that group. -->
+    <!-- Groups: the customers' role groups of the role, grouped by their scope's type ("Plant (40)"). -->
     <tb-panel-tab tab-content [shown]="roleTab === 'groups'">
-      <tb-detail-table *ngIf="store.editingRole" title="Groups" [columns]="roleGroupColumns" [rows]="roleGroupRows" groupKey="scopeType" [loading]="store.groupsLoading"
+      <tb-detail-table *ngIf="store.editingRole" title="Groups" [columns]="roleGroupColumns" [rows]="roleGroupRows" groupKey="scopeType" [loading]="store.hierarchy.loading"
                        loadingText="Loading groups…" emptyText="No groups" emptyIcon="groups" countKey="members" countLabel="members"
-                       [clickable]="true" [resetKey]="store.editingRole" (rowClick)="openRoleGroup($event)"></tb-detail-table>
+                       [resetKey]="store.editingRole"></tb-detail-table>
     </tb-panel-tab>
     <!-- Users: the members of its groups (searched by name or email), grouped by their scope's type — a row opens that user. -->
     <tb-panel-tab tab-content [shown]="roleTab === 'users'">
@@ -112,7 +90,7 @@
                        [searchKeys]="['name', 'detail1', 'detail2', 'group']" emptyText="None" [emptyIcon]="check.itemsIcon" [clickable]="healthClickable"
                        [resetKey]="check.id" (rowClick)="onHealthItem($event)"></tb-detail-table>
       <tb-manage-card *ngIf="store.healthOpen?.fix as fix">
-        <tb-manage-action [disabled]="store.saving || store.syncing" (action)="fix.run()">{{ fix.label }}</tb-manage-action>
+        <tb-manage-action [disabled]="store.saving" (action)="fix.run()">{{ fix.label }}</tb-manage-action>
       </tb-manage-card>
     </tb-panel-tab>
   </tb-entity-detail-panel>
@@ -122,23 +100,12 @@
                          [confirmLabel]="store.healthFixConfirm?.confirmLabel || 'Confirm'" (confirmed)="store.confirmHealthFix()"
                          (cancelled)="store.healthFixConfirm = null"></tb-ext-confirm-dialog>
 
-  <!-- A role saved whose scope leaves default groups behind: the empty ones go. -->
-  <!-- The panels opened one from another (a plant's, a group from it, a member from the group — the Organization's and the applications' too): the strip
+  <!-- The panels opened one from another (a plant's, a role's user from the role — the Organization's and the applications' too): the strip
        on the open panel's edge, to go back and forth. -->
   <tb-panel-trail [trail]="store.trail"></tb-panel-trail>
 
-  <tb-ext-confirm-dialog [open]="!!store.roleApplyConfirm" heading="Apply role?" [message]="store.roleApplyMessage" confirmLabel="Apply" [danger]="true"
-                         (confirmed)="store.confirmRoleApply()" (cancelled)="store.roleApplyConfirm = null"></tb-ext-confirm-dialog>
-
   <tb-ext-confirm-dialog [open]="!!store.deleteRoleConfirm" heading="Delete role?" [message]="store.deleteRoleMessage" confirmLabel="Delete" [danger]="true"
                          (confirmed)="store.confirmDeleteRole()" (cancelled)="store.deleteRoleConfirm = null"></tb-ext-confirm-dialog>
-
-  <tb-ext-confirm-dialog [open]="!!store.deleteGroupsConfirm.length" [heading]="store.deleteGroupsHeading" [message]="store.deleteGroupsMessage"
-                         confirmLabel="Delete" [danger]="true" (confirmed)="store.confirmDeleteGroups()" (cancelled)="store.cancelDeleteGroups()"></tb-ext-confirm-dialog>
-
-  <!-- "Add default groups (n)" on the Groups page. -->
-  <tb-ext-confirm-dialog [open]="!!store.defaultsConfirm" heading="Add default groups?" [message]="store.defaultsMessage" confirmLabel="Add groups"
-                         (confirmed)="store.addDefaults()" (cancelled)="store.defaultsConfirm = 0"></tb-ext-confirm-dialog>
 
   <tb-ext-confirm-dialog [open]="!!store.deleteUserConfirm" heading="Delete user?" [message]="store.deleteUserMessage" confirmLabel="Delete"
                          [danger]="true" (confirmed)="store.confirmDeleteUser()" (cancelled)="store.deleteUserConfirm = null"></tb-ext-confirm-dialog>

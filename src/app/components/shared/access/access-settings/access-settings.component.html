@@ -4,55 +4,23 @@
                         [fullWidth]="true" tooltipPosition="below" (selectedChange)="pickList($any($event))"></tb-segmented-control>
   <div *ngIf="store.ownerError" class="axs-error">{{ store.ownerError }}</div>
 
-  <!-- Access > Users, its Groups list (the button group atop its filters: "Users | Groups"): the access owner's access groups — with "Similarity grouping" (atop the filters), those of one scope folded into a row of the scope's own
-       (its name, its members summed, a dash where its groups differ), opened with its "+". With "Matrix" on, the same table the other way round: a row a scope
-       item (regional, a product line, a market, a plant — the list's scope columns), a column a role — the item's default group of the role, its members
-       (the count opens the group on its Members tab; the row, the item's panel on its Groups tab). -->
+  <!-- Access > Users, its Groups list (the button group atop its filters: "Users | Groups"): the customer hierarchy — WCAN, its markets,
+       their sites (indented), and each customer's role groups with their members. -->
   <ng-container *ngIf="page === 'groups' && !store.ownerError">
-    <tb-data-table #groupsTable title="Access groups" icon="groups" [compactHeader]="true" [columns]="matrix ? matrixColumns : store.groupColumns.visible"
-                   [rows]="matrix ? matrixRows : groupRows"
-                   [loading]="store.groupsLoading" loadingText="Loading groups…" [searchEnabled]="false" [search]="store.groupFilter.search" [fillPage]="true" [sortable]="true" trackByKey="id"
-                   [sortableColumns]="matrix ? matrixSortable : store.groupColumns.columns" [sort]="store.sortOf('groups')" (sortChange)="store.savedSortOf('groups').pick($event)"
-                   [selectable]="true" [selectedKey]="matrix ? store.org.selectedId : store.selectedGroupId" [multiSelect]="manage.managing" (rowClick)="onGroupRow($event)"
-                   (selectionChange)="manage.onSelection($event)" (countOpen)="openMatrixMembers($event)"
-                   [emptyText]="store.groups.length ? 'No groups match the filters' : 'No access groups yet'" emptyIcon="groups"
-                   [groupKey]="store.groupSimilar.on && !matrix ? 'scopeKey' : null" [groupSummary]="groupSummary" groupCountColumn="name" [groupSharedColumns]="sharedScopeColumns">
-      <!-- Help, beside the title: how access groups fit in the organization (tb-organization-help, in tb-access-panels). -->
+    <tb-data-table title="Customers" icon="account_tree" [compactHeader]="true" [columns]="store.groupColumns.visible" [rows]="customerRows"
+                   [loading]="store.groupsLoading || store.hierarchy.loading" loadingText="Loading customers…" [searchEnabled]="false"
+                   [search]="store.groupFilter.search" [fillPage]="true" [sortable]="false" trackByKey="id"
+                   [emptyText]="store.hierarchy.loaded ? 'No customers match the search' : 'Only a tenant administrator sees the customers'" emptyIcon="account_tree">
+      <!-- Help, beside the title: how the customers and their role groups fit in the organization (tb-organization-help, in tb-access-panels). -->
       <button dt-title-actions type="button" class="axs-help" tbTip="Help" aria-label="Help" (click)="store.help = 'accessGroup'">
         <mat-icon>help</mat-icon>
       </button>
-      <!-- The scope's type (its icon, as the scope picker's); then its product line, market and plant — "All" where it takes every one. -->
-      <ng-template tbDataTableCell="scope" let-row>
-        <span *ngIf="row.scopeIcon; else dash" class="axs-icon-text"><mat-icon>{{ row.scopeIcon }}</mat-icon>{{ row.scope }}</span>
+      <ng-template tbDataTableCell="name" let-row>
+        <span class="axs-icon-text" [style.padding-left.px]="row.depth * 20"><mat-icon>{{ row.icon }}</mat-icon>{{ row.name }}</span>
       </ng-template>
-      <ng-template tbDataTableCell="productLine" let-row>
-        <span class="axs-nowrap" [class.axs-muted]="row.productLine === 'All'">{{ row.productLine }}</span>
+      <ng-template tbDataTableCell="groups" let-row>
+        <span [class.axs-muted]="!row.groups">{{ row.groups || "—" }}</span>
       </ng-template>
-      <ng-template tbDataTableCell="market" let-row>
-        <span class="axs-nowrap" [class.axs-muted]="row.market === 'All'">{{ row.market }}</span>
-      </ng-template>
-      <ng-template tbDataTableCell="plant" let-row>
-        <span class="axs-nowrap" [class.axs-muted]="row.plant === 'All'">{{ row.plant }}</span>
-      </ng-template>
-      <ng-template tbDataTableCell="level" let-row>
-        <span *ngIf="row.levelIcon; else dash" class="axs-icon-text"><mat-icon>{{ row.levelIcon }}</mat-icon>{{ row.level }}</span>
-      </ng-template>
-      <!-- Its members: a count that opens its panel on the Members tab (blue while it has any) — a scope's summary row, its groups' summed (no panel). -->
-      <ng-template tbDataTableCell="members" let-row>
-        <tb-table-count *ngIf="!row.summary; else memberSum" [value]="row.members" label="members" [disabled]="manage.managing" (open)="openMembers(row)"></tb-table-count>
-        <ng-template #memberSum><tb-table-count [value]="row.members" label="members"></tb-table-count></ng-template>
-      </ng-template>
-      <!-- A scope's summary row: a dash where its groups differ. -->
-      <ng-template #dash><span class="axs-muted">—</span></ng-template>
-      <!-- Footer: "Create new | Manage | Sync all [| Add default groups (n)]" (the matrix: no Manage — its rows are scope items); managing, "Delete (n) |
-           Select all (n) / Deselect all | Done". -->
-      <tb-table-links dt-footer [manage]="matrix ? null : manage" [busy]="store.saving" [manageDisabled]="!store.groups.length" [deleting]="store.deleting"
-                      (create)="store.openAddGroup()" (delete)="askDeleteSelected()">
-        <tb-table-link [disabled]="!store.groups.length || store.syncing || !store.ready" (action)="store.syncAll()">
-          {{ store.syncing ? (store.progress ? "Syncing… " + store.progress.done + " / " + store.progress.total : "Syncing…") : store.ready ? "Sync all" : "Loading…" }}
-        </tb-table-link>
-        <tb-table-link *ngIf="store.defaultsMissing as missing" [disabled]="store.syncing" (action)="store.askAddDefaults()">Add default groups ({{ missing }})</tb-table-link>
-      </tb-table-links>
     </tb-data-table>
   </ng-container>
 
@@ -95,7 +63,7 @@
     </tb-data-table>
   </ng-container>
 
-  <!-- Access > Roles: the templates of access — each item a role applies to has a default group of it. -->
+  <!-- Access > Roles: the templates of access — what each role may do; the customers' role groups take theirs. -->
   <ng-container *ngIf="page === 'roles' && !store.ownerError">
     <tb-data-table title="Roles" icon="badge" [compactHeader]="true" [columns]="store.roleColumns.visible" [rows]="roleRows" [loading]="store.rolesLoading"
                    loadingText="Loading roles…" [searchEnabled]="false" [fillPage]="true" [sortable]="true" trackByKey="id"
@@ -118,22 +86,16 @@
           <span *ngFor="let p of row.permissionList" class="axs-nowrap">{{ p }}</span>
         </div>
       </ng-template>
-      <ng-template tbDataTableCell="appliesTo" let-row>
-        <span [class.axs-muted]="row.appliesTo === 'Nowhere'">{{ row.appliesTo }}</span>
-      </ng-template>
-      <!-- Its members: a count, as a group's Members — it opens the role. -->
+      <!-- Its members: those of its role groups, counted — it opens the role. -->
       <ng-template tbDataTableCell="members" let-row>
         <tb-table-count [value]="row.members" label="members" (open)="onRoleRow(row)"></tb-table-count>
       </ng-template>
       <ng-template #none><span class="axs-muted">None</span></ng-template>
-      <!-- "Create new"; a role's apply under way: its count. -->
-      <tb-table-links dt-footer [createDisabled]="store.saving || !store.loaded" (create)="store.openAddRole()">
-        <tb-table-link *ngIf="store.roleProgress as p" [busy]="true" busyLabel="Applying" [progress]="p.done + ' / ' + p.total">Apply</tb-table-link>
-      </tb-table-links>
+      <tb-table-links dt-footer [createDisabled]="store.saving || !store.loaded" (create)="store.openAddRole()"></tb-table-links>
     </tb-data-table>
   </ng-container>
 
-  <!-- Access > Health: what should hold across the groups, users, roles and the Organization — a row a check, its failing items in its panel.
+  <!-- Access > Health: what should hold across the customers, users, roles and the Organization — a row a check, its failing items in its panel.
        A short list: the card hugs its rows (fitPageSize), not the page's height. -->
   <ng-container *ngIf="page === 'health' && !store.ownerError">
     <tb-data-table title="Health" icon="monitor_heart" [compactHeader]="true" [columns]="healthColumns" [rows]="healthRows"

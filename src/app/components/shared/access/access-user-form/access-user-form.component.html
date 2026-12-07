@@ -24,8 +24,8 @@
   <!-- The panel's card between the name and the access (an existing user's account). -->
   <ng-content select="[before-access]"></ng-content>
 
-  <!-- Their access: one role and the plants they have access to — they're in the role's default groups the plants become (the region's,
-       a market's, a plant's) — and (editing) the other groups they join, within the plants; or, a tenant administrator's view, the tenant. -->
+  <!-- Their access: one role and the plants they have access to — they're placed in the customer the plants become (WCAN, a market's,
+       a site's) and its role group of the role; or, a tenant administrator's view, the tenant. -->
   <tb-card>
     <div class="auf-fields">
       <span *ngIf="!accessOptions.length" class="auf-section">Access</span>
@@ -63,11 +63,10 @@
           <span class="auf-hint">{{ plantsText }}</span>
         </div>
       </ng-container>
-      <!-- Edit: the other groups they're in — hand-made ones within the plants (their default groups follow the plants and the role). -->
-      <div *ngIf="mode === 'edit' && groupsPicker" class="auf-field">
-        <tb-tag-picker label="Access groups" placeholder="None" searchPlaceholder="Search" [emptyText]="tenantScope ? 'No other tenant groups' : 'No groups within these plants'"
-                       [options]="accessGroupOptions" [selected]="form.controls['groupIds'].value" (selectedChange)="setGroups($event)"></tb-tag-picker>
-        <span *ngIf="noGroups" class="auf-hint auf-warn">With no groups, this user can't see anything.</span>
+      <!-- Edit, a tenant-level user: the tenant's other user groups they're in. -->
+      <div *ngIf="mode === 'edit' && groupsPicker && tenantScope" class="auf-field">
+        <tb-tag-picker label="Access groups" placeholder="None" searchPlaceholder="Search" emptyText="No other tenant groups"
+                       [options]="tenantGroups" [selected]="form.controls['groupIds'].value" (selectedChange)="setGroups($event)"></tb-tag-picker>
       </div>
     </div>
   </tb-card>

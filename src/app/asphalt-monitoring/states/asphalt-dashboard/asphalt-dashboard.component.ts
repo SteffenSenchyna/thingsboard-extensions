@@ -776,7 +776,7 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
     const device = { name: v.name, label: v.label, type: this.settings.newTankDeviceType } as Device;
     this.saving = true;
     this.ctx.deviceService
-      .saveDevice(device, cfg)
+      .saveDevice(device, undefined, cfg)
       .pipe(
         switchMap((saved) =>
           this.saveTankAttributes(saved.id.id, v.details, true).pipe(
