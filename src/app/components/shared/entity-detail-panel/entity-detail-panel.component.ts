@@ -21,6 +21,7 @@ import { DetailPanelComponent } from "../detail-panel/detail-panel.component";
 import { IconBadgeComponent } from "../icon-badge/icon-badge.component";
 import { SegmentOption, SegmentedControlComponent } from "../segmented-control/segmented-control.component";
 import { alarmsTab } from "../dashboard/dashboard-alarms";
+import { TB_TIMEFRAME_OPTIONS, TimeframePickerComponent } from "../timeframe-picker/timeframe-picker.component";
 
 /**
  * A detail panel's tabs, icons only, in this order: Insights, Alarms (`alarmsTab(alarms)`: the bell, its badge), History (where the
@@ -64,7 +65,7 @@ const BUILT_IN_TAB_IDS = ["insights", "alarms", "settings"];
   templateUrl: "./entity-detail-panel.component.html",
   styleUrls: ["./entity-detail-panel.component.scss"],
   standalone: true,
-  imports: [CommonModule, SharedModule, DetailPanelComponent, SegmentedControlComponent, IconBadgeComponent],
+  imports: [CommonModule, SharedModule, DetailPanelComponent, SegmentedControlComponent, IconBadgeComponent, TimeframePickerComponent],
 })
 export class EntityDetailPanelComponent implements OnChanges {
   /** Whether the panel is open (slid in). */
@@ -73,6 +74,8 @@ export class EntityDetailPanelComponent implements OnChanges {
   @Input() icon = "sensors";
   /** Primary header line (e.g. the entity's display name). */
   @Input() name = "";
+  /** The name leads somewhere: a link with a chevron after it (no tooltip — the user's pick, 7 December 2026); a click — {@link nameClick}. */
+  @Input() nameLink = false;
   /** Secondary header line under the name (e.g. the entity's id / MAC). */
   @Input() subtitle = "";
   /** Tab options; defaults to Insights / Alarms / Settings. */
@@ -84,8 +87,20 @@ export class EntityDetailPanelComponent implements OnChanges {
   /** Tab selected each time the panel opens (defaults to the first tab). */
   @Input() initialTab?: string;
 
+  /**
+   * The Insights tab's window ("1D"), two-way bindable as `[(timeframe)]`: set, the tab's one timeframe picker sits under the
+   * tabs, outside the scroll, and every chart card on the tab follows it (their own pickers off, `[showTimeframePicker]="false"`).
+   */
+  @Input() timeframe: string | null = null;
+  /** The Insights picker's windows (1D | 1W | 1M unless given). */
+  @Input() timeframeOptions: SegmentOption[] = TB_TIMEFRAME_OPTIONS;
+  /** The Insights picker's window was changed. */
+  @Output() timeframeChange = new EventEmitter<string>();
+
   /** Emitted when the panel is closed. */
   @Output() closed = new EventEmitter<void>();
+  /** The name was clicked (a {@link nameLink}). */
+  @Output() nameClick = new EventEmitter<void>();
   /** Emitted once a close has finished sliding out — clear the content's data here. */
   @Output() afterClosed = new EventEmitter<void>();
   /** Emits the selected tab id whenever it changes (including the reset on open). */
@@ -117,5 +132,12 @@ export class EntityDetailPanelComponent implements OnChanges {
   selectTab(id: string): void {
     this.activeTab = id;
     this.activeTabChange.emit(id);
+  }
+
+  onTimeframe(id: string): void {
+    if (id !== this.timeframe) {
+      this.timeframe = id;
+      this.timeframeChange.emit(id);
+    }
   }
 }

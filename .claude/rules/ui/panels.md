@@ -45,15 +45,22 @@ what's truly its own; a look to change, change it in the shared piece):
      `foot`, `footEnd` or a projected `[figure-foot]` link: a battery, a
      tank's level, a vessel's position) or a titled `tb-detail-card` (the
      station's "Station": its pumps, last dispense, its codes).
-  2. *Its charts* — every chart card of the panel on one window
-     (`[(timeframe)]`, its `tb-timeframe-picker` 1D | 1W | 1M right under
-     the card's title): `tb-state-timeline` for its state's runs,
+  2. *Its charts* — every chart card of the panel on one window, **its
+     one picker at the top of the tab** (the user's pick, 7 December
+     2026): `tb-entity-detail-panel [(timeframe)]` puts the
+     `tb-timeframe-picker` (1D | 1W | 1M, full width;
+     `[timeframeOptions]` for others — a fuel code's 1W | 1M | 3M) right
+     under the tabs, outside the body's scroll, so it stays put as the
+     cards scroll; each card binds `[timeframe]` one way with its own
+     picker off (`[showTimeframePicker]="false"` — every chart card
+     takes it; a new one does too). Never a picker inside a card of a
+     panel, never one written into the `insights-bar` slot (that slot
+     is for anything else the bar needs). `tb-state-timeline` for its state's runs,
      `tb-metric-chart-card` for time series read from ThingsBoard (its
      lines filled under with a fading tint of their colour,
      `MetricChartSection.fill` — Asphalt's, Aria's, the Signal card's),
      `tb-lorawan-signal-card` for a LoRaWAN device's RSSI and SNR, or the
-     page's own bars in a `tb-collapsible-card` — the picker
-     (`card.tb-chart-card-picker`), the window's figures (`tb-stat-grid`),
+     page's own bars in a `tb-collapsible-card` — the window's figures (`tb-stat-grid`),
      `tb-bar-chart`s parted by `card.tb-chart-card-divider` (the
      station's "Fuel dispensed"). A belt scale's panel (Aria's, Marine's)
      is the exception, the user's pick: its cards always the last 24

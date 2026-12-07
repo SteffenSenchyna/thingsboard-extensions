@@ -70,6 +70,9 @@
             <tb-filter-list searchPlaceholder="Search" emptyText="No sites" [treeToggle]="true" [options]="siteFilterOptions"
                             [selected]="selectedSites" (selectedChange)="onSitesChange($event)"></tb-filter-list>
           </tb-filter-section>
+          <!-- Asset types (the Temperature list's alone): what the probes monitor (Settings' "Asset type" — a freezer, an oven, …), "None" the rest. -->
+          <tb-check-filter *ngIf="view === 'probe'" heading="Asset types" [options]="assetFilterOptions" [selected]="selectedAssets"
+                           (selectedChange)="onAssetsChange($event)"></tb-check-filter>
         </tb-filter-sections>
         <div class="qc-sidebar-links tb-clear-filters-row">
           <button type="button" class="qc-link tb-clear-filters" [disabled]="!hasFilters" (click)="clearFilters()">Clear filters</button>
@@ -191,7 +194,7 @@
 
       <!-- The "Time Machine" view (the shared tb-time-machine-view): the timeline of the window's alarms and offline stretches of the
            devices shown, and a card a device shown (the table's filters and search), in name order ("Alarms on top": those with alarms
-           at the picked time first) — its name (its panel, as a row's click), its IMEI and site, its alarms, then its chart(s) over
+           at the picked time first) — its name (its panel, as a row's click), its DevEUI and site, its alarms, then its chart(s) over
            the window, every card's charts one hover group, their values in each title row; made as a card comes into view. -->
       <ng-template #timeMachineView>
         <tb-time-machine-view [machine]="tm" [ctx]="ctx" [devices]="tmDevices" [alarms]="alarmsRows" [loading]="devicesLoading && !devicesLoaded"
@@ -201,7 +204,7 @@
       </ng-template>
 
       <!-- Cells shared by both tables. -->
-      <!-- Device: its label (the wide layout gives the IMEI and the site their own columns).
+      <!-- Device: its label (the wide layout gives the DevEUI and the site their own columns).
            The condensed layout puts its site underneath (where it is, not its EUI) and folds the
            alarm count in too. -->
       <ng-template #nameCell let-row>
@@ -215,7 +218,7 @@
         </div>
       </ng-template>
 
-      <!-- IMEI (the ThingsBoard device name) as a copy box — its click stays in the box (the device panel doesn't open). -->
+      <!-- DevEUI (the ThingsBoard device name) as a copy box — its click stays in the box (the device panel doesn't open). -->
       <ng-template #imeiCell let-row>
         <tb-copy-box [value]="row.label"></tb-copy-box>
       </ng-template>
@@ -232,9 +235,9 @@
         </div>
       </ng-template>
 
+      <!-- Battery: the shared mark — a battery filled to the level, then the %. -->
       <ng-template #batteryCell let-row>
-        <span *ngIf="row.battery !== null; else noReading" class="qc-battery-text"
-              [class.low]="row.battery < 20">{{ row.battery }} %</span>
+        <tb-battery-mark [value]="row.battery"></tb-battery-mark>
       </ng-template>
 
       <!-- Active-alarm count with its warning icon (muted at zero). -->
@@ -242,7 +245,6 @@
         <tb-count-mark [count]="row.alarmCount"></tb-count-mark>
       </ng-template>
 
-      <ng-template #noReading><span class="qc-muted">—</span></ng-template>
     </tb-sidebar-layout>
   </div>
 
@@ -256,6 +258,7 @@
     <tb-device-settings-card [notices]="toasts" settings *ngIf="bulkPanelRendered" [ctx]="ctx" [bulkDeviceIds]="selectedDeviceIds"
                              [bulkDownlinkQueues]="deviceQueues" [bulkDeviceTypes]="deviceTypesById"
                              attributeCardTitle="Sensor channels"
+                             [identitySelects]="view === 'probe' ? monitoredAssetSelects : noSelects"
                              [attributeSelects]="sensorChannelSelects" deviceSettingsTitle="Device settings"
                              [deviceSettings]="deviceSettingControls" [objectCards]="bulkObjectCards"
                              syncStateKey="syncState" downlinkQueueKey="downlinkQueue"
@@ -269,42 +272,38 @@
 
   <!-- Alarms panel (opened from the header alarm button) — same side panel as
        the bulk editor, styled like the device detail panel's Alarms tab. -->
-  <tb-alarm-panel [ctx]="ctx" [open]="alarmDialogOpen" [alarms]="panelAlarms" [loading]="alarmsLoading" (closed)="alarmDialogOpen = false" (clear)="clearAlarm($event)"></tb-alarm-panel>
+  <tb-alarm-panel [ctx]="ctx" [notices]="toasts" [open]="alarmDialogOpen" [alarms]="panelAlarms" [loading]="alarmsLoading" (closed)="alarmDialogOpen = false" (clear)="clearAlarm($event)"></tb-alarm-panel>
 
   <!-- Device detail panel (opens from a Devices table row click) — its header the device's profile icon, its site under its name. -->
-  <tb-entity-detail-panel [open]="detailOpen" [icon]="deviceIcon(selectedDevice?.type)" [name]="selectedDevice?.name || ''"
-                          [subtitle]="selectedDevice?.site || ''" [tabs]="detailTabs" (closed)="closeDetail()"
+  <tb-entity-detail-panel [open]="detailOpen" [icon]="rowIcon(selectedDevice)" [name]="selectedDevice?.name || ''"
+                          [subtitle]="selectedDevice?.site || ''" [tabs]="detailTabs" [(timeframe)]="insightsTimeframe" (closed)="closeDetail()"
                           (afterClosed)="onDetailAfterClosed()">
     <!-- Settings sync pill (probes only — ambience sensors take no config downlinks). -->
     <tb-status-pill header-actions *ngIf="selectedDevice?.kind === 'probe'" size="md" icon="settings"
                     [tone]="settingsQueued ? 'neutral' : 'success'">
       {{ settingsQueued ? "Queued (" + selectedDevice.downlinkQueue + ")" : "Synced" }}
     </tb-status-pill>
-    <!-- Insights tab content (dashboard-specific). -->
-    <!-- One picker for both charts (theirs hidden), under the panel's tabs and outside its scroll: it stays put as the cards scroll. -->
-    <tb-timeframe-picker insights-bar *ngIf="selectedDevice" class="qc-insights-tf" [fullWidth]="true" [selected]="insightsTimeframe"
-                         (selectedChange)="insightsTimeframe = $event"></tb-timeframe-picker>
+    <!-- Insights tab content (dashboard-specific). Its charts' one picker is the panel's (`[(timeframe)]`), under its tabs. -->
     <div insights *ngIf="selectedDevice" class="qc-insights">
-      <!-- Its battery: the shared figure card — its level over a meter, green, red under 20%. -->
+      <!-- Its battery: the shared figure card — its level over a meter, coloured as the table's mark (the Low Battery alarm's bands). -->
       <tb-figure-card title="Battery" [value]="selectedDevice.battery !== null ? selectedDevice.battery + '%' : '—'"
-                      [tone]="selectedDevice.battery !== null && selectedDevice.battery < 20 ? 'error' : 'success'"
+                      [tone]="selectedDevice.battery !== null ? batteryTone(selectedDevice.battery) : 'default'"
                       [meter]="selectedDevice.battery" [foot]="'Updated ' + relativeTime(selectedDevice.batteryTs)"></tb-figure-card>
 
-      <!-- Metrics + Signal share one window: both bind their picker to
-           insightsTimeframe, so the one picker above moves both. -->
+      <!-- Metrics + Signal share one window: the panel's picker (insightsTimeframe) moves both; their own pickers are off. -->
       <!-- The Time Machine's picked time: its pointer here too. -->
       <tb-metric-chart-card [ctx]="ctx" [deviceId]="selectedDevice.deviceId" title="Metrics" [dark]="darkMode"
-                            [(timeframe)]="insightsTimeframe" [pointerTime]="tm.time"
+                            [timeframe]="insightsTimeframe" [showTimeframePicker]="false" [pointerTime]="tm.time"
                             [charts]="selectedDevice.kind === 'ambience' ? ambienceCharts : metricsCharts"></tb-metric-chart-card>
 
       <!-- Signal: standalone reusable LoRaWAN widget (RSSI + SNR). -->
-      <tb-lorawan-signal-card [ctx]="ctx" [deviceId]="selectedDevice.deviceId" [(timeframe)]="insightsTimeframe"
-                              [dark]="darkMode"></tb-lorawan-signal-card>
+      <tb-lorawan-signal-card [ctx]="ctx" [deviceId]="selectedDevice.deviceId" [timeframe]="insightsTimeframe"
+                              [showTimeframePicker]="false" [dark]="darkMode"></tb-lorawan-signal-card>
     </div>
 
     <!-- Alarms tab: the shared alarm list (severity filter + alarms). -->
     <div alarms>
-      <tb-alarm-list [alarms]="detailAlarms" [loading]="alarmsLoading" [ctx]="ctx" [deviceId]="selectedDevice?.deviceId || null" [notices]="toasts"
+      <tb-alarm-list [alarms]="detailAlarms" [loading]="alarmsLoading" [ctx]="ctx" [notices]="toasts"
                      (clear)="clearAlarm($event)"></tb-alarm-list>
     </div>
 
@@ -314,6 +313,7 @@
     <tb-device-settings-card [notices]="toasts" settings *ngIf="selectedDevice?.kind === 'probe'" [ctx]="ctx" [deviceId]="selectedDevice.deviceId"
                              [hostname]="selectedDevice.deviceName" [label]="selectedDevice.deviceLabel"
                              [description]="selectedDevice.description" attributeCardTitle="Sensor channels"
+                             [identitySelects]="monitoredAssetSelects"
                              [attributeSelects]="sensorChannelSelects" [attributeValues]="sensorChannelValues"
                              deviceSettingsTitle="Device settings" [deviceSettings]="deviceSettingControls"
                              [deviceSettingsValues]="deviceSettingsValues" [objectCards]="detailObjectCards"

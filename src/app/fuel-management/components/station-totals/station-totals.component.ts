@@ -61,6 +61,8 @@ export class StationTotalsComponent implements OnChanges {
   /** The window picked ("1D" | "1W" | "1M"), two-way bindable as `[(timeframe)]`. */
   @Input() timeframe = "1D";
   @Output() timeframeChange = new EventEmitter<string>();
+  /** Its own picker (off in a detail panel's Insights, whose one picker sits under the tabs). */
+  @Input() showTimeframePicker = true;
   @Input() dark = false;
   /** Another window was picked: its sums are being worked out again — their figures wireframed until they're in (the bars kept). */
   @Input() figuresLoading = false;

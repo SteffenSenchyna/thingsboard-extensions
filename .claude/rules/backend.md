@@ -36,8 +36,8 @@ events (Entity Created / Updated / Deleted) and its alarms all start there.
 So a chain that follows devices takes them from three places:
 - **Root:** the devices whose profile chain is Root, or passes their events on to it.
 - **"Device Changes":** the profile chains that skip Root (ChirpStack, Belt scale, RMX Truck, Modicon, Water
-  Metering) hand their devices' lifecycle events here. It passes them to Alarm Chat, Device Naming and
-  Application Sites. A new follower goes there too.
+  Metering) hand their devices' lifecycle events here. It passes them to Device Naming and Application
+  Sites. A new follower goes there too.
 - **Alarm Routing:** every chain sends its alarms here.
 
 Saving a calculated field reaches Root as Entity Created / Updated /
@@ -86,7 +86,6 @@ described with the feature they serve. Read that file before changing one.
 | "Access Membership" chain, "Access Lifecycle" chain | entity-group membership without a sync; default groups made, renamed, deleted | `domains/access.md` |
 | "Alarm Routing" chain | alarms posted to a site's Google Chat | `domains/alarms.md` › Alarms |
 | "Alarms Per Day" chain | `alarmsPerDay` on sites, markets, lines, regions, the tenant | `domains/alarms.md` › Alarms per day |
-| "Alarm Chat" chain | `alarmRules` on devices, `alarmChat_<user id>`, a user's own cards and emails | `domains/alarms.md` › A user's own alarm notifications |
 | "Critical Alarm Email" chain | the site watchdog's emails, `criticalAlarmEmailed` | `domains/alarms.md` › Long-standing critical alarms |
 | Threshold ALARM calculated fields (QC Lab probes, ambience sensors, AsphaltTank "Level" / "Temperature") | alarms from a `{ enable, condition, thresholdMin, thresholdMax }` attribute | `domains/alarms.md` › A numeric threshold alarm |
 | "Feedback" chain | feedback items as time series of the "Feedback" asset | `domains/feedback.md` |
@@ -98,6 +97,7 @@ described with the feature they serve. Read that file before changing one.
 | "Fuel Code Transfer" / RequestCodeTransfer | the claim-then-send pattern for an RPC | this file › Backend logic |
 | "QC compliance" calculated fields, "QC out of range", "QC devices out of range" | `qcState_*`, `qcOut_*`, `qcHour_*`, `qcOutOfRange`, `qcDevicesOut` | `domains/qc-lab.md` |
 | "Tonnage 10-min / 30-min / hourly / daily averages" calculated fields | `tonnageAvg10m` … `tonnageAvgDay` | `domains/asphalt.md` › Asphalt inventory |
+| "Level and temperature hourly / daily averages" calculated fields (AsphaltTank) | `tankLevelAvgHr`, `temperatureAvgHr`, `tankLevelAvgDay`, `temperatureAvgDay` | `domains/asphalt.md` › Asphalt tank charts |
 | The ESF connector (gateway Request connector) and its twin polls | `request_<call>` RPCs, the `esf.*` client attributes | `domains/esf.md` |
 
 Gotchas written down with their feature:

@@ -47,6 +47,9 @@
 
     <!-- Settings (tenant administrators), as the fuel and gateway dashboards': the section menu — and, on the Access pages and Sites,
          their filters column beside it — then the section: the Applications, the Organization, the Access (groups, users), the Feedback, the Account. -->
+    <!-- Alarms (the alarm panel's "Alarms ›"): every active alarm the user can see, a full-page table with its filters beside it. -->
+    <tb-alarm-manager *ngIf="page === 'alarms'" [ctx]="ctx" [notices]="toasts" [alarms]="alarms" [loading]="alarmsLoading"
+                      (clear)="clearAlarm($event)"></tb-alarm-manager>
     <!-- Devices, Assets (tenant administrators): the tenant's devices, its assets — each its own page, as ThingsBoard's. -->
     <tb-entity-manager *ngIf="page === 'devices'" [kind]="'device'" [ctx]="ctx" [notices]="toasts"></tb-entity-manager>
     <tb-entity-manager *ngIf="page === 'assets'" [kind]="'asset'" [ctx]="ctx" [notices]="toasts"></tb-entity-manager>
@@ -93,11 +96,10 @@
   <tb-access-panels [store]="access" (deviceOpen)="openSiteDevice($event)"></tb-access-panels>
   <!-- An item of Settings › Feedback. -->
   <tb-feedback-panels [store]="feedback"></tb-feedback-panels>
-  <!-- A device's alarm notifications, opened from the Account page's Notifications table. -->
-  <tb-alarm-notification-panel [ctx]="ctx" [notices]="toasts"></tb-alarm-notification-panel>
 
   <!-- Alarms panel (the rail's bell, under Home): every app, grouped per device. -->
-  <tb-alarm-panel [ctx]="ctx" [open]="alarmPanelOpen" [alarms]="alarms" [loading]="alarmsLoading" [subtitle]="alarmPanelSubtitle" (closed)="closeAlarms()"
+  <tb-alarm-panel [ctx]="ctx" [notices]="toasts" [open]="alarmPanelOpen" [alarms]="alarms" [loading]="alarmsLoading" [pageLink]="true"
+                  (pageOpen)="openAlarmsPage()" (closed)="closeAlarms()"
                   (clear)="clearAlarm($event)"></tb-alarm-panel>
 
   <!-- Send feedback (the rail's): its dialog (a nested app's too). -->

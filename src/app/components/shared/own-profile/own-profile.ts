@@ -41,9 +41,9 @@ export function saveUserRecord(ctx: WidgetContext, user: User): Observable<User>
 
 /**
  * The signed-in user's own record, one for the widget: every save of it goes
- * through here — the Account page's Profile card, the alarm notifications,
- * the feedback outbox — never a copy of its own (ThingsBoard keeps a version
- * on the record: a save on an older one is refused).
+ * through here — the Account page's Profile card, the feedback outbox —
+ * never a copy of its own (ThingsBoard keeps a version on the record: a save
+ * on an older one is refused).
  */
 export function ownProfileOf(ctx: WidgetContext): OwnProfile {
   const host = ctx as unknown as Record<string, OwnProfile | undefined>;

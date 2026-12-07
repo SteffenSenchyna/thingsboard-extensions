@@ -23,8 +23,8 @@
 //   .my-tooltip { …; opacity: 0; visibility: hidden; @include tooltip.tb-tooltip-pop(top center); }
 //   .host:hover .my-tooltip { opacity: 1; visibility: visible; @include tooltip.tb-tooltip-shown; }
 
-// Delay before a tooltip shows (0 = instant) — the same in every dashboard.
-$tooltip-show-delay: 0s;
+// Delay before a tooltip shows — the same in every dashboard (TB_TOOLTIP_SHOW_DELAY_MS, tooltip-defaults.ts).
+$tooltip-show-delay: 0.3s;
 
 // The pop: start scale, duration and a gentle-overshoot easing.
 $tooltip-pop-scale: 0.9;
@@ -47,7 +47,10 @@ $tooltip-pop-easing: cubic-bezier(0.34, 1.4, 0.64, 1);
     opacity 0.12s ease-out,
     transform $tooltip-pop-duration $tooltip-pop-easing,
     scale $tooltip-pop-duration $tooltip-pop-easing;
-  transition-delay: $tooltip-show-delay;
+  // Warm (one is up, or just went — tip/tip-warm.ts): the page's root sets it to 0s, the next shows at once.
+  transition-delay: var(--tb-tip-delay, #{$tooltip-show-delay});
+  // Marks a shown tooltip for tip-warm.ts (read as its opacity transition ends).
+  --tb-tip-shown: 1;
 }
 
 /// Every tooltip's bubble — the rail's, a table's, a tab group's, a chart's, …: navy with white text on light, slate on dark

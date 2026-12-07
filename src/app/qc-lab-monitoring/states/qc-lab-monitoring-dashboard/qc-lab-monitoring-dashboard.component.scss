@@ -17,7 +17,6 @@
 @use "../../../components/shared/styles/button";
 @use "../../../components/shared/styles/card";
 @use "../../../components/shared/styles/form";
-@use "../../../components/shared/styles/status";
 @use "../../../components/shared/styles/table";
 @use "../../../components/shared/styles/dashboard";
 
@@ -140,33 +139,10 @@ $text: var(--c-text-neutral-heavy); // #1c293f — headings / strong
   color: var(--c-text-neutral-semilight);
 }
 
-// Battery % in the wide table — the shared status scale's red when low, like
-// the panel's battery card.
-.qc-battery-text {
-  font-size: table.$table-text-size;
-  color: var(--c-text-neutral-heavy);
-
-  &.low {
-    color: status.$error;
-  }
-}
-
 /* ---- Device detail panel — Insights tab content ------------------------- */
 
 .qc-insights {
   @include card.tb-card-stack;
-}
-
-// The Insights tab's one picker for both charts' window (the cards' own pickers hidden): in the panel's bar under its tabs
-// (`insights-bar`), outside the scroll — the row's width. Every width: the side panel's as a phone's page.
-.qc-dashboard {
-  .qc-insights-tf {
-    display: flex;
-  }
-
-  .qc-insights ::ng-deep .mcc-tf {
-    display: none;
-  }
 }
 
 /* ---- Table cell meta line ------------------------------------------------ */

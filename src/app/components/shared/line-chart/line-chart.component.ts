@@ -296,6 +296,8 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
   private pendingRender = false;
   /** The chart's width its lines were last bucketed for ({@link bucketByTime}): a resize past a fifth of it buckets them again. */
   private bucketedWidth = 0;
+  /** One pixel of the plot's time axis (ms), at the last render: a line's ends reached to within a few of them. */
+  private pxMs = 0;
   /** What the tooltip box last said (its time label, each series' nearest reading's time): its text rebuilt only when it changes. */
   private lastTooltipKey = "";
   /** Tooltip content switched off while this chart only mirrors another chart's pointer. */
@@ -532,7 +534,7 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
     // Its tooltip beside the line: at the first series' reading then (none near: the plot's middle) — as the hovered chart's
     // follows the pointer, never pinned to one height.
     const first = this.plotted[0];
-    const p = first ? nearestPoint(first.points, value, first.reach) : null;
+    const p = first ? this.readingAt(first, value) : null;
     const at: number[] | null = p ? this.chart.convertToPixel({ seriesIndex: 0 }, p) : null;
     const y = at && isFinite(at[1]) && this.chart.containPixel({ gridIndex: 0 }, [x, at[1]]) ? at[1] : mid;
     return { type: "updateAxisPointer", x, y, axesInfo: action.axesInfo };
@@ -557,9 +559,10 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   /** Each series' reading nearest the time (within its reach — none: "—", no dot) and its dot's place on the plot. */
-  private setReadings(ts: number): void {
+  private setReadings(time: number): void {
+    const ts = this.snapTime(time);
     this.pointerReadings = this.plotted.map((s, i) => {
-      const p = nearestPoint(s.points, ts, s.reach);
+      const p = this.readingAt(s, ts);
       const at: number[] | null = p ? this.chart.convertToPixel({ seriesIndex: i }, p) : null;
       const placed = !!at && isFinite(at[0]) && isFinite(at[1]);
       return { name: s.name, color: s.color, value: p ? this.formatValue(p[1]) : "—", x: placed ? at![0] : null, y: placed ? at![1] : null };
@@ -830,6 +833,7 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
     // The legend from two series up: a single one is named by the chart's title.
     const legend = this.showLegend && (this.series?.length ?? 0) >= 2;
     const timeLabels = timeAxisLabels(spanTo - spanFrom, el.clientWidth - PLOT_INSET_PX);
+    this.pxMs = isFinite(spanTo - spanFrom) && el.clientWidth > PLOT_INSET_PX ? (spanTo - spanFrom) / (el.clientWidth - PLOT_INSET_PX) : 0;
 
     this.chart.setOption(
       {
@@ -874,10 +878,10 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
             if (!arr.length) {
               return "";
             }
-            // The pointer's time (it follows the pointer, never snapping: see the x axis' axisPointer), else ECharts' snapped one.
-            const ts = this.axisTime ?? (Array.isArray(arr[0].value) ? arr[0].value[0] : arr[0].axisValue);
+            // The reading nearest the pointer's time: its time the header, each series' reading then the rows.
+            const ts = this.snapTime(this.axisTime ?? (Array.isArray(arr[0].value) ? arr[0].value[0] : arr[0].axisValue));
             const rows = this.plotted.flatMap((s) => {
-              const p = nearestPoint(s.points, ts, s.reach);
+              const p = this.readingAt(s, ts);
               return p ? [{ name: s.name, value: this.formatValue(p[1]), swatch: s.color }] : [];
             });
             return rows.length ? chartTooltipHtml(this.formatTooltipDate(ts), rows) : "";
@@ -908,10 +912,10 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
           axisLine: { lineStyle: { color: axisLine } },
           axisTick: { show: false },
           splitLine: { show: false },
-          // The hover line follows the pointer, never snapping to a reading: snapped, it hopped from one reading to the next (and,
-          // readings far apart, eased there — a stutter), and each chart of a group stood at its own reading's time. The tooltip
-          // lists each series' reading nearest it. (Set on the axis: ECharts overrides a tooltip's own `snap`.)
-          axisPointer: { snap: false },
+          // The hover line snaps to the reading nearest the pointer, so the tooltip only ever shows a real reading's time and
+          // values (an hourly sensor: 3:00, 4:00 — never 3:41). Not eased between readings (`animation` off): it jumps, as the
+          // pointer does, never trailing. (Set on the axis: ECharts overrides a tooltip's own `snap`.)
+          axisPointer: { snap: true, animation: false },
         },
         yAxis: {
           type: "value",
@@ -1123,11 +1127,42 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   /** Format a timestamp as "May 23, 1:05 PM" (month day, then 12-hour time). */
+  /**
+   * A series' reading for the pointer's time: only where its line is drawn — never before its first reading or after its last
+   * (a few pixels' slack at either end), so a series the line hasn't reached yet, or has stopped, is left out of the tooltip rather
+   * than showing a reading carried from elsewhere — then its nearest within its reach. A lone reading (a dot): within its reach.
+   */
+  private readingAt(s: PlottedSeries, ts: number): [number, number] | null {
+    const pts = s.points;
+    if (pts.length > 1) {
+      const slack = 3 * this.pxMs;
+      if (ts < pts[0][0] - slack || ts > pts[pts.length - 1][0] + slack) {
+        return null;
+      }
+    }
+    return nearestPoint(pts, ts, s.reach);
+  }
+
+  /** The time of the reading nearest a time, of any series drawn there (none near: the time itself). */
+  private snapTime(ts: number): number {
+    let best = ts;
+    let dist = Infinity;
+    for (const s of this.plotted) {
+      const p = this.readingAt(s, ts);
+      if (p && Math.abs(p[0] - ts) < dist) {
+        dist = Math.abs(p[0] - ts);
+        best = p[0];
+      }
+    }
+    return best;
+  }
+
   /** What the tooltip box says at a time, in short: its time label and each series' nearest reading's time. */
-  private tooltipKey(ts: number): string {
+  private tooltipKey(at: number): string {
+    const ts = this.snapTime(at);
     let key = this.formatTooltipDate(ts);
     for (const s of this.plotted) {
-      key += "|" + (nearestPoint(s.points, ts, s.reach)?.[0] ?? "");
+      key += "|" + (this.readingAt(s, ts)?.[0] ?? "");
     }
     return key;
   }

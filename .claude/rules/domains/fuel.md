@@ -122,8 +122,8 @@ Insights, then Settings, no Alarms (a code has none): Insights (first
 what it is, `tb-detail-rows` in a card — Type, Added, Added by, Last
 used, and Assigned: the sites it works at, a `tb-table-count` whose click
 opens the Assignment tree, a warning icon before it in the note's orange
-while it has an Attention flag (the flag in its `tbTip`); then `tb-fuel-code-activity` — its Usage card, a chart card with its own
-1W | 1M | 3M picker (1W to start — every pump of its places is read over
+while it has an Attention flag (the flag in its `tbTip`); then `tb-fuel-code-activity` — its Usage card, a chart card on the
+panel's 1W | 1M | 3M picker at the top of Insights (`codeTimeframeOptions`; 1W to start — every pump of its places is read over
 it, a busy pump's week of events ~300 KB; a pump's read is reused for 2
 minutes, `EVENT_CACHE_MS`, so the next code of the scope or one opened
 after the Activity page comes at once): its use at its places' pumps — its litres a day (a week
@@ -212,8 +212,8 @@ rows of their own. The sync mark (`codeSyncMark`, its icon in its tone,
 named in its `tbTip`): Synced while its PLC's table, read back as
 `plcUserCodes` / `plcVehicleCodes`, holds the list it was sent; Loading,
 Not synced, Offline, Unknown — `plcCodeSync`, `PLC_CODE_SYNC_META`), then one
-chart card, `tb-fuel-station-totals` ("Fuel dispensed": its picker, bound
-two-way to the station's window, `stationTimeframe`; the window's figures
+chart card, `tb-fuel-station-totals` ("Fuel dispensed": on the panel's picker at
+the top of Insights, the station's window, `stationTimeframe`; the window's figures
 — fuel dispensed, average dispense; then two bar charts, a divider
 between them as a metric chart card's: the litres, a pump a stacked
 segment, and the dispenses, the denials stacked on them in the status
@@ -242,8 +242,7 @@ naming its device after its time — `[showOriginator]`, "P01" — and its
 message whole, never cut (`event-row`'s `-message`) — every
 pump alarm rule propagates over `FuelPump`, so ThingsBoard lists a pump's
 alarm on its station's PLC (and its site) too; the shared alarm reads
-keep each alarm once, `uniqueAlarms`; its Notifications its PLC's alarms,
-then its pumps' — `[memberIds]`, "Pumps", a pick saved for each pump) and
+keep each alarm once, `uniqueAlarms`) and
 Settings (its PLC, its site, its pumps — the device settings card; "Create new"
 under them adds a pump; its Manage card a stalled pump's "Release events
 · P01"). The pump's own panel is no longer opened from the station (an
@@ -341,8 +340,7 @@ Both of the first two leave out a station that never connected
 - "Repeated failed attempts": 3 events in a row without fuel — denied,
   error, timeout — (Warning), 6 (Major); a dispense clears it.
 They reach the dashboard by the usual paths: the Alarms tabs, the bell,
-a station's Attention, Alarm Routing to the site's Google Chat, Alarm Chat
-— its sweep publishes a profile's rules as each device's `alarmRules`.
+a station's Attention, Alarm Routing to the site's Google Chat.
 A new fuel alarm is a rule there too.
 
 ## Fuel limits

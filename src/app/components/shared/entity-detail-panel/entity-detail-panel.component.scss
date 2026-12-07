@@ -56,6 +56,56 @@
   overflow-wrap: anywhere;
 }
 
+// A name that leads somewhere ("Alarms ›"): the name as it is, a muted chevron after it — on hover, both the brand's, the chevron
+// stepping forward (the Google-style section link).
+.edp-name-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.15s ease;
+
+  .edp-name-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .edp-name-chevron {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+    line-height: 20px;
+    color: var(--c-text-neutral-light);
+    transition: color 0.15s ease, transform 0.15s ease;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: var(--c-text-brand-normal);
+
+    .edp-name-chevron {
+      color: var(--c-text-brand-normal);
+      transform: translateX(2px);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--c-border-brand-normal);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
 // One line, cut with an ellipsis (as the name) — a long email never runs under the header's pill.
 .edp-sub {
   margin-top: 2px;

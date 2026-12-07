@@ -96,6 +96,10 @@
   opacity: 1;
   visibility: visible;
   @include tooltip.tb-tooltip-shown;
+  // The directive has waited already (and shows at once while warm).
+  transition-delay: 0s;
+  // Its show and hide are told by the directive, not read from its transition.
+  --tb-tip-shown: 0;
 }
 
 // A rich bubble (`[tbTip]` given a TipRich — the Time Machine's marks and runs): the charts' tooltip (`chart-tooltip.ts`, the Fuel

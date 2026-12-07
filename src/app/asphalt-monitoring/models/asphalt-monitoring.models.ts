@@ -16,6 +16,7 @@
 
 import { StatusPillTone } from "../../components/shared/status-pill/status-pill.component";
 import type { ThresholdAlarmConfig } from "../../components/shared/device-settings-card/threshold-alarm";
+import type { MetricChartKey } from "../../components/shared/metric-chart-card/metric-chart-card.component";
 
 // ---------------------------------------------------------------------------
 // Settings — where the dashboard reads / writes each value on the tank devices
@@ -115,6 +116,16 @@ export const asphaltDashboardDefaultSettings: AsphaltDashboardSettings = {
  * shape is still written to the tank's `tankShape` attribute, which
  * ThingsBoard's own tank widgets read.
  */
+/**
+ * A tank's chart key (tankLevel, temperature, tonnage) by window: its readings for 1D, 3D and 1W; over 2W and 1M the averages the
+ * AsphaltTank profile's calculated fields keep of it ("Level and temperature hourly / daily averages", "Tonnage hourly / daily
+ * averages": `<key>AvgHr`, `<key>AvgDay`, each at its hour's or day's start, Edmonton time) — a month's chart reads 30 stored
+ * points, never ThingsBoard's AVG over a month of readings (seconds a tank).
+ */
+export function tankAveragedKey(key: string): Pick<MetricChartKey, "name" | "nameByTimeframe"> {
+  return { name: key, nameByTimeframe: { "2W": `${key}AvgHr`, "1M": `${key}AvgDay` } };
+}
+
 export const TANK_SHAPE = "Vertical Cylinder";
 
 export type TankDimensionField = "height" | "diameter";

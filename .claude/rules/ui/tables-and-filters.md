@@ -38,7 +38,12 @@ under the *other* filters (a list of thousands of events — the fuel
 Activity page's Pumps — prints none, `[showCounts]="false"`: the counts
 still grey an option out and hide empty ones), and "Clear filters" at the sidebar's foot. Tables
 are `[sortable]="true"`, a computed column given a `sortValue`, the sort kept
-in the user's settings (a default until they pick one). "Customize columns"
+in the user's settings (a default until they pick one) — every sortable
+`tb-data-table` keeps its own (`saveSortAs`, `data-table/saved-sorts.ts`: one
+`tableSorts` map in the user's settings, read once a page load; unset, a table
+whose `[sort]` isn't bound is keyed by its title and columns), so a table
+needs nothing for it; a page holding `[sort]` itself gives `saveSortAs` (Home's
+Alarms, Entities, Fuel's Activity) or keeps it in a `SavedTableSort`. "Customize columns"
 is `tb-column-picker` beside the filters with a `TableColumnChoice`
 (`components/shared/dashboard/table-columns.ts`: the pick, its defaults, kept
 in the user's settings) and the sidebar's `[width]` from `sidebarWidth()`.
@@ -171,7 +176,8 @@ where it is — "Rename to …" / "Move to …" fill the form (its Apply saves),
 
 ## Product line, market, site / plant columns
 
-In every table, each by
+A table's Site column is always the site's code alone ("4R20"), never its label nor "Richmond Lab (4R20)" — its label alone
+("Richmond Lab") in the bubble on hover — the alarms table's too (the user's rule, 7 December 2026). In every table, each by
 its asset name (its code: "RMX", "4R20"), its label in the dashboards'
 bubble on hover (`tooltipKey` / `tooltipOf` on the column; empty when
 the label is the code), sorting by the code, both searchable. A list

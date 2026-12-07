@@ -16,13 +16,15 @@
 
 import { Provider } from "@angular/core";
 import { MAT_TOOLTIP_DEFAULT_OPTIONS, MatTooltipDefaultOptions } from "@angular/material/tooltip";
+import { installTipWarmth } from "./tip/tip-warm";
 
 /**
- * Delay (ms) before any tooltip shows, across every dashboard in this bundle
- * (0 = instant; Material's tooltip already pops in with its own scale animation).
- * Keep in sync with `$tooltip-show-delay` in styles/_tooltip.scss (CSS tooltips).
+ * Delay (ms) before any tooltip shows, across every dashboard in this bundle:
+ * a pointer passing over things shows nothing, one resting on them does.
+ * Keep in sync with `$tooltip-show-delay` in styles/_tooltip.scss (CSS tooltips);
+ * `tbTip` waits as long (a tap shows at once).
  */
-export const TB_TOOLTIP_SHOW_DELAY_MS = 0;
+export const TB_TOOLTIP_SHOW_DELAY_MS = 300;
 
 export const tbTooltipDefaults: MatTooltipDefaultOptions = {
   showDelay: TB_TOOLTIP_SHOW_DELAY_MS,
@@ -37,5 +39,7 @@ export const tbTooltipDefaults: MatTooltipDefaultOptions = {
  * every widget (current and future) — without touching ThingsBoard's own UI.
  */
 export function provideTbTooltipDefaults(): Provider {
+  // The CSS tooltips' warm-up (tip/tip-warm.ts): watched once a page.
+  installTipWarmth();
   return { provide: MAT_TOOLTIP_DEFAULT_OPTIONS, useValue: tbTooltipDefaults };
 }

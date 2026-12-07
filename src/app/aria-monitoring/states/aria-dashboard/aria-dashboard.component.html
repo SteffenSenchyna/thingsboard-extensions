@@ -156,7 +156,7 @@
 
     <!-- Slot wrapper: the list's own "alarms" input shares the slot attribute's name. -->
     <div alarms>
-      <tb-alarm-list [alarms]="detailAlarms" [loading]="alarmsLoading" [ctx]="ctx" [deviceId]="selectedScale?.deviceId || null" [notices]="toasts"
+      <tb-alarm-list [alarms]="detailAlarms" [loading]="alarmsLoading" [ctx]="ctx" [notices]="toasts"
                      (clear)="clearAlarm($event)"></tb-alarm-list>
     </div>
 
@@ -190,7 +190,7 @@
   </tb-entity-detail-panel>
 
   <!-- Alarms panel (the rail's bell): the scales shown, one card a scale. -->
-  <tb-alarm-panel [ctx]="ctx" [open]="alarmPanelOpen" [alarms]="panelAlarms" [loading]="alarmsLoading" (closed)="alarmPanelOpen = false"
+  <tb-alarm-panel [ctx]="ctx" [notices]="toasts" [open]="alarmPanelOpen" [alarms]="panelAlarms" [loading]="alarmsLoading" (closed)="alarmPanelOpen = false"
                   (clear)="clearAlarm($event)"></tb-alarm-panel>
 
   <!-- Send feedback (the rail's): its dialog — nested, Home's. -->

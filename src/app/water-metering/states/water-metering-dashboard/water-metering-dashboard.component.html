@@ -59,7 +59,7 @@
   </div>
 
   <!-- Alarms side panel (the rail's bell): the shared alarm list, one card per device — as on every dashboard. -->
-  <tb-alarm-panel [ctx]="ctx" [open]="alarmDialogOpen" [alarms]="alarmsRows" [loading]="alarmsLoading" (closed)="alarmDialogOpen = false" (clear)="clearAlarm($event)"></tb-alarm-panel>
+  <tb-alarm-panel [ctx]="ctx" [notices]="toasts" [open]="alarmDialogOpen" [alarms]="alarmsRows" [loading]="alarmsLoading" (closed)="alarmDialogOpen = false" (clear)="clearAlarm($event)"></tb-alarm-panel>
 
   <!-- Send feedback (the rail's): its dialog. -->
   <tb-feedback-dialog [ctx]="ctx" [notices]="toasts"></tb-feedback-dialog>

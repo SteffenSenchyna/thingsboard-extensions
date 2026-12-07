@@ -78,6 +78,11 @@
   }
 }
 
+// A narrow card (`narrow`): a facts card and a list's width.
+.tbd-dialog.tbd-narrow {
+  width: min(640px, calc(100% - 48px));
+}
+
 // The same rise, for a card held at the top (`fit`).
 @keyframes tbd-in-top {
   from {

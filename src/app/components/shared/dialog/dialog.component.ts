@@ -63,6 +63,8 @@ export class DialogComponent implements AfterViewChecked, OnChanges {
   @Input() icon = "";
   /** The card at the dashboard's top, hugging its content (an info dialog — a help's text and drawings), up to the dashboard's height; else it fills the dashboard. */
   @Input() fit = false;
+  /** A narrow card (640px at most — an alarm's details: a facts card and a list), not the wide one. */
+  @Input() narrow = false;
   @Output() closed = new EventEmitter<void>();
 
   /** How many dialogs were open under this one when it opened: it stacks above them. */

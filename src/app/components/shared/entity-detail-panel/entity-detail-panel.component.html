@@ -4,7 +4,11 @@
   <div dp-title class="edp-summary">
     <tb-icon-badge [icon]="icon"></tb-icon-badge>
     <div class="edp-id">
-      <div class="edp-name">{{ name }}</div>
+      <!-- A name that leads somewhere (`nameLink`: the alarm panel's "Alarms ›", to the Alarms page): a link, a chevron after it. -->
+      <button *ngIf="nameLink; else plainName" type="button" class="edp-name edp-name-link" (click)="nameClick.emit()">
+        <span class="edp-name-text">{{ name }}</span><mat-icon class="edp-name-chevron">chevron_right</mat-icon>
+      </button>
+      <ng-template #plainName><div class="edp-name">{{ name }}</div></ng-template>
       <div *ngIf="subtitle" class="edp-sub">{{ subtitle }}</div>
     </div>
   </div>
@@ -18,9 +22,11 @@
        one view — a lone pill is just noise (e.g. the bulk-settings panel). -->
   <tb-segmented-control *ngIf="tabs.length > 1" dp-tabs class="edp-tabs" [options]="tabs" [selected]="activeTab"
                         (selectedChange)="selectTab($event)"></tb-segmented-control>
-  <!-- Under the switcher, the Insights tab's own bar (`insights-bar`, e.g. its charts' timeframe picker): outside the body's
-       scroll, so it stays put as the cards scroll, as the switcher does. -->
+  <!-- Under the switcher, the Insights tab's own bar: its charts' one timeframe picker (`[(timeframe)]`), then anything projected as
+       `insights-bar` — outside the body's scroll, so it stays put as the cards scroll, as the switcher does. -->
   <div *ngIf="activeTab === 'insights'" dp-tabs class="edp-tab-bar">
+    <tb-timeframe-picker *ngIf="timeframe" [fullWidth]="true" [options]="timeframeOptions" [selected]="timeframe"
+                         (selectedChange)="onTimeframe($event)"></tb-timeframe-picker>
     <ng-content select="[insights-bar]"></ng-content>
   </div>
 

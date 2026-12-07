@@ -1,12 +1,3 @@
-<!-- A device's list: its alarms, or the user's notifications for them — the picker on top (the timeframe picker's look). -->
-<tb-timeframe-picker *ngIf="forDevice" [options]="views" [selected]="view" [fullWidth]="true" (selectedChange)="view = $event"></tb-timeframe-picker>
-
-<!-- Notifications: the device's alarms, each with where the user is told of it (Google Chat, email) and at which severities. Kept mounted
-     (hidden until its view): it reads as soon as the device is known, so it's there by the time the view opens. -->
-<tb-alarm-subscriptions *ngIf="forDevice" [hidden]="view !== 'notifications'" [ctx]="ctx!" [deviceId]="deviceId" [notices]="notices"
-                        [memberIds]="memberIds" [memberLabel]="memberLabel"></tb-alarm-subscriptions>
-
-<ng-container *ngIf="!forDevice || view === 'alarms'">
 <!-- A phone's alarms page (`searchBar`): the app picker's search — a filled capsule, the round filter button beside it — the
      severities as pills under them while the button's lit (UniFi's severity chips); it scrolls up under the page's title bar with
      the list. -->
@@ -64,33 +55,68 @@
   </tb-data-table>
 </ng-template>
 
-</ng-container>
-
 <ng-template #alarmCell let-row>
-  <div class="al-cell">
+  <!-- A click anywhere on a row with text cut opens it out (or closes it); keyboard users have its "More" / "Less" button. -->
+  <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+  <div class="al-cell" [attr.data-alarm-id]="row.id" [class.al-expanded]="isExpanded(row)" [class.al-expandable]="isExpandable(row)"
+       (click)="toggleExpanded(row)">
     <div class="al-main">
-      <div class="al-title">{{ row.type }}</div>
-      <!-- Severity and time on one line — and the device, a list of several devices' (a station's PLC and pumps); a short reading
-           ("20.2 °C") beside them, a long message on its own lines below. -->
+      <div class="al-title al-clip">{{ row.type }}</div>
+      <!-- Severity and how long it's been active on one line — and the device, a list of several devices' (a station's PLC and
+           pumps); a short reading ("20.2 °C") beside them, a long message under them, two lines at most. Only a row whose text is
+           cut ("…") opens out — its "More" under the text, or a click on the row; "Less" closes it. (When it started is the
+           duration's bubble.) -->
       <div class="al-meta">
         <span class="al-bar" [tbTip]="severityLabel(row.severity)">
           <tb-severity-bar [severity]="row.severity"></tb-severity-bar>
         </span>
-        <span class="al-time">{{ row.createdTime | date: dateFormat }}</span>
+        <span class="al-time" [tbTip]="'Started ' + (row.createdTime | date: dateFormat)">{{ activeFor(row) }}</span>
         <ng-container *ngIf="showOriginator && row.originatorName">
           <span class="al-divider"></span>
-          <span class="al-data al-originator">{{ row.originatorName }}</span>
+          <span class="al-data al-clip al-originator">{{ row.originatorName }}</span>
         </ng-container>
         <ng-container *ngIf="row.detailsData && !isMessage(row)">
           <span class="al-divider"></span>
-          <span class="al-data">{{ row.detailsData }}</span>
+          <span class="al-data al-clip">{{ row.detailsData }}</span>
         </ng-container>
       </div>
-      <div *ngIf="row.detailsData && isMessage(row)" class="al-message">{{ row.detailsData }}</div>
+      <div *ngIf="row.detailsData && isMessage(row)" class="al-message al-clip">{{ row.detailsData }}</div>
+      <button *ngIf="isExpandable(row)" type="button" class="al-more" [attr.aria-expanded]="isExpanded(row)"
+              (click)="toggleExpanded(row); $event.stopPropagation()">
+        {{ isExpanded(row) ? "Less" : "More" }}
+        <mat-icon>{{ isExpanded(row) ? "expand_less" : "expand_more" }}</mat-icon>
+      </button>
     </div>
-    <button type="button" class="al-action" [disabled]="row.cleared" [tbTip]="row.cleared ? 'Cleared' : 'Clear'"
-            aria-label="Clear alarm" (click)="onClear(row)">
-      <mat-icon>clear</mat-icon>
-    </button>
+    <!-- The row's actions (ThingsBoard's alarm table's): the assignee, Acknowledge — marks for who may only look — and the "more"
+         menu (Acknowledge, Assign to me, Open details, then Clear in red). -->
+    <div class="al-actions">
+      <ng-container *ngIf="shownRow(row) as v">
+        <ng-container *ngIf="canWrite; else marks">
+          <button type="button" class="al-action al-assign" [class.al-assigned]="!!v.assigneeId" [disabled]="row.cleared"
+                  [tbTip]="assignTip(row)" [attr.aria-label]="assignTip(row)" (click)="assign(row, $event)">
+            <span *ngIf="v.assigneeId; else assignIcon" class="al-initials">{{ initials(row) }}</span>
+            <ng-template #assignIcon><mat-icon>person_add</mat-icon></ng-template>
+          </button>
+          <button type="button" class="al-action al-ack" [class.al-acked]="v.acknowledged" [disabled]="v.acknowledged || row.cleared"
+                  [tbTip]="v.acknowledged ? 'Acknowledged' : 'Acknowledge'" [attr.aria-label]="v.acknowledged ? 'Acknowledged' : 'Acknowledge'"
+                  (click)="acknowledge(row, $event)">
+            <mat-icon>{{ v.acknowledged ? "check_circle" : "radio_button_unchecked" }}</mat-icon>
+          </button>
+        </ng-container>
+        <!-- Who may only look: the assignee's initials and the check, shown when set. -->
+        <ng-template #marks>
+          <span *ngIf="v.assigneeId" class="al-mark al-assigned" [tbTip]="assignTip(row)"><span class="al-initials">{{ initials(row) }}</span></span>
+          <span *ngIf="v.acknowledged" class="al-mark al-acked" tbTip="Acknowledged"><mat-icon>check_circle</mat-icon></span>
+        </ng-template>
+        <tb-action-menu *ngIf="opensDetails; else clearOnly" [items]="menuItems(row)" (picked)="runAction(row, $event)"></tb-action-menu>
+        <!-- A list without the widget's context (nothing to open): its Clear button alone. -->
+        <ng-template #clearOnly>
+          <button type="button" class="al-action al-clear" [disabled]="row.cleared" [tbTip]="row.cleared ? 'Cleared' : 'Clear'"
+                  aria-label="Clear alarm" (click)="onClear(row, $event)">
+            <mat-icon>clear</mat-icon>
+          </button>
+        </ng-template>
+      </ng-container>
+    </div>
   </div>
 </ng-template>

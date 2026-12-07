@@ -58,6 +58,8 @@ export class CodeActivityComponent implements OnChanges {
   /** The usage window ({@link CODE_USAGE_TIMEFRAMES}). */
   @Input() timeframe = "1W";
   @Output() timeframeChange = new EventEmitter<string>();
+  /** Its own picker (off in a detail panel's Insights, whose one picker sits under the tabs). */
+  @Input() showTimeframePicker = true;
   /** The window's span and its slots ({@link chartWindow}): its use was read over it, its bars split by it. */
   @Input() window: ChartWindow | null = null;
   @Input() dark = false;

@@ -158,7 +158,7 @@
   <ng-template #noReading><span class="marine-muted">—</span></ng-template>
 
   <!-- Alarms panel (the rail's): the shared alarm list grouped per vessel. -->
-  <tb-alarm-panel [ctx]="ctx" [open]="alarmPanelOpen" [alarms]="panelAlarms" [loading]="alarmsLoading" (closed)="alarmPanelOpen = false" (clear)="clearAlarm($event)"></tb-alarm-panel>
+  <tb-alarm-panel [ctx]="ctx" [notices]="toasts" [open]="alarmPanelOpen" [alarms]="panelAlarms" [loading]="alarmsLoading" (closed)="alarmPanelOpen = false" (clear)="clearAlarm($event)"></tb-alarm-panel>
 
   <!-- Belt scale detail panel (opens from a scale pin's popup). -->
   <tb-entity-detail-panel [open]="scaleDetailOpen" [icon]="deviceIcon(selectedScale?.profile)" [name]="selectedScale?.name || ''"
@@ -181,14 +181,14 @@
     </div>
 
     <div alarms>
-      <tb-alarm-list [alarms]="scaleDetailAlarms" [loading]="alarmsLoading" [ctx]="ctx" [deviceId]="selectedScale?.deviceId || null" [notices]="toasts"
+      <tb-alarm-list [alarms]="scaleDetailAlarms" [loading]="alarmsLoading" [ctx]="ctx" [notices]="toasts"
                      (clear)="clearAlarm($event)"></tb-alarm-list>
     </div>
   </tb-entity-detail-panel>
 
   <!-- Vessel detail panel (opens from a Vessels table row). -->
   <tb-entity-detail-panel [open]="detailOpen" [icon]="deviceIcon(selectedVessel?.profile)" [name]="selectedVessel?.name || ''"
-                          [subtitle]="detailSubtitle"
+                          [subtitle]="detailSubtitle" [(timeframe)]="insightsTimeframe"
                           [tabs]="detailTabs" (closed)="closeDetail()" (afterClosed)="onDetailAfterClosed()">
     <!-- In the header: the brand button to the full details page — and so no state's pill (a header with a Details button has none). -->
     <button header-actions *ngIf="selectedVessel" type="button" class="marine-details-btn" (click)="openVesselPage(selectedVessel)">
@@ -196,7 +196,7 @@
     </button>
 
     <!-- Insights, the panels' standard order: what it is now (its position, its engine's totals), then its charts — the AIS status and
-         the engine cards — on the panel's one window (their pickers move together). -->
+         the engine cards — on the panel's one window (its picker under the tabs; theirs off). -->
     <div insights *ngIf="selectedVessel" class="marine-insights">
       <!-- Position (GPS): the shared figure card — its figures, when it was updated, its link to the map. -->
       <tb-figure-card title="Position" [foot]="'Updated ' + relativeTime(selectedVessel.lastSeen)">
@@ -221,16 +221,16 @@
       <!-- AIS status over the window, runs coloured like the status pill; no legend (the pill names the colours). -->
       <tb-state-timeline [ctx]="ctx" [deviceId]="selectedVessel.deviceId" title="AIS Status" titleInfo="Navigational status broadcast by the vessel's AIS transponder, as set by the crew" [key]="navStatusKey"
                          [states]="navStatusTimelineStates" [resolve]="navStatusId" [current]="navStatusId(selectedVessel.status)"
-                         [(timeframe)]="insightsTimeframe" [showLegend]="false"></tb-state-timeline>
+                         [timeframe]="insightsTimeframe" [showTimeframePicker]="false" [showLegend]="false"></tb-state-timeline>
 
       <!-- Engine metric charts, one card per group, all on one window. -->
       <tb-metric-chart-card *ngFor="let card of chartCards" [ctx]="ctx" [deviceId]="selectedVessel.deviceId"
-                            [title]="card.title" [dark]="darkMode" [(timeframe)]="insightsTimeframe"
+                            [title]="card.title" [dark]="darkMode" [timeframe]="insightsTimeframe" [showTimeframePicker]="false"
                             [charts]="card.charts"></tb-metric-chart-card>
     </div>
 
     <div alarms>
-      <tb-alarm-list [alarms]="detailAlarms" [loading]="alarmsLoading" [ctx]="ctx" [deviceId]="selectedVessel?.deviceId || null" [notices]="toasts"
+      <tb-alarm-list [alarms]="detailAlarms" [loading]="alarmsLoading" [ctx]="ctx" [notices]="toasts"
                      (clear)="clearAlarm($event)"></tb-alarm-list>
     </div>
   </tb-entity-detail-panel>

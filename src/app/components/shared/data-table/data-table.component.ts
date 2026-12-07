@@ -41,6 +41,7 @@ import { CommonModule } from "@angular/common";
 import { MatTableDataSource } from "@angular/material/table";
 import { MatPaginator } from "@angular/material/paginator";
 import { Subscription } from "rxjs";
+import { UserSettingsService } from "@core/public-api";
 import { SharedModule } from "@shared/public-api";
 import { DashboardRootDirective, PHONE_CLASS } from "../dashboard/dashboard-root.directive";
 import { CopyBoxComponent } from "../copy-box/copy-box.component";
@@ -48,6 +49,7 @@ import { WidgetHeaderComponent } from "../widget-header/widget-header.component"
 import { StatusPillComponent } from "../status-pill/status-pill.component";
 import { TableCountComponent } from "../table-count/table-count.component";
 import { TipDirective } from "../tip/tip.directive";
+import { saveTableSort, savedTableSorts } from "./saved-sorts";
 
 /**
  * Marks an `<ng-template>` as the custom cell renderer for a {@link DataTableComponent}
@@ -165,6 +167,11 @@ export interface DataTableColumn {
    * devices of one profile: the icon tells nothing, so none shows).
    */
   iconOf?: (row: Record<string, any>) => string;
+  /**
+   * Its {@link iconOf} icons always show, the rows' all alike or not: icons that say what each row is beyond its profile (QC Lab's
+   * probes by what they monitor — a tank, a freezer).
+   */
+  iconAlways?: boolean;
   /**
    * Its place in a phone's condensed table (a table of more than two columns there — {@link DataTableComponent.phoneCompact},
    * QC Lab's condensed table's look): "title" — the row's name, the first column's cell (none named: the first column);
@@ -559,6 +566,16 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
    * replaces it) instead of being cleared.
    */
   @Input() sortableColumns: DataTableColumn[] | null = null;
+  /**
+   * The key the user's sort of this table is kept under in their settings
+   * (`tableSorts`): a header click saves it, and the table opens on it after a
+   * reload — told through {@link sortChange}, so a page holding the sort in
+   * {@link sort} follows. Unset, a sortable table whose {@link sort} isn't
+   * bound keeps its sort under a key of its own (its title and its columns'
+   * keys); a table whose page keeps the sort itself (a `SavedTableSort`) binds
+   * {@link sort} and leaves this unset. `""` keeps nothing.
+   */
+  @Input() saveSortAs: string | null = null;
   /** A header click changed the sort: the column and direction, or null once cleared (or the sorted column went away). */
   @Output() sortChange = new EventEmitter<DataTableSort | null>();
   /**
@@ -678,6 +695,15 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
   });
   /** The rows a phone's endless list shows so far. */
   private phoneRows = DT_PHONE_BATCH;
+
+  private readonly userSettings = inject(UserSettingsService, { optional: true });
+  /** {@link sort} is bound: the page holds the sort. */
+  private sortBound = false;
+  /** The saved sort has been looked for (once, as the table first has columns). */
+  private sortRestoreStarted = false;
+  /** The user sorted by a header before the saved sort came in: theirs wins. */
+  private sortPicked = false;
+  private sortRestoreSub?: Subscription;
 
   constructor(private cd: ChangeDetectorRef) {}
 
@@ -1164,7 +1190,7 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
   /** A column takes the spare width (cut with "…"): the others fit their content. */
   private truncating = false;
 
-  /** The `iconOf` columns showing their icons: those whose rows don't all carry the same one. */
+  /** The `iconOf` columns showing their icons: those whose rows don't all carry the same one, and the `iconAlways` ones. */
   private iconsShown = new Set<DataTableColumn>();
 
   /** An `iconOf` column's icons show (its rows' icons differ). */
@@ -1177,7 +1203,9 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
     const shown = new Set<DataTableColumn>();
     for (const col of this.columns) {
       const iconOf = col.iconOf;
-      if (iconOf && this.rows.length > 1) {
+      if (iconOf && col.iconAlways) {
+        shown.add(col);
+      } else if (iconOf && this.rows.length > 1) {
         const first = iconOf(this.rows[0]);
         if (this.rows.some((r) => iconOf(r) !== first)) {
           shown.add(col);
@@ -1208,6 +1236,7 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
       this.selectedRowKey = this.selectedKey ?? null;
     }
     if (changes["sort"]) {
+      this.sortBound = true;
       this.sortColumn = this.sort?.key ?? null;
       this.sortDirection = this.sort?.direction ?? "asc";
     }
@@ -1219,6 +1248,7 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
       this.paginator.length = this.serverTotal ?? 0;
       this.paginator.pageIndex = this.serverPage;
     }
+    this.restoreSavedSort();
     if (changes["rows"] || changes["columns"] || changes["sort"] || changes["sortableColumns"] || changes["wireframe"]) {
       this.applySort();
       // Re-measure once the new rows have rendered (the first batch usually
@@ -1334,6 +1364,7 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
   }
 
   ngOnDestroy(): void {
+    this.sortRestoreSub?.unsubscribe();
     this.pageSub?.unsubscribe();
     this.rootSub?.unsubscribe();
     this.stackSub?.unsubscribe();
@@ -1557,14 +1588,69 @@ export class DataTableComponent implements OnChanges, DoCheck, AfterViewInit, Af
     return this.sortable && this.showColumnHeaders && col.sortable !== false;
   }
 
+  /** The key this table's sort is kept under ({@link saveSortAs}), or null: kept by its page, or not at all. */
+  private sortSaveKey(): string | null {
+    if (!this.sortable || !this.userSettings) {
+      return null;
+    }
+    if (this.saveSortAs !== null) {
+      return this.saveSortAs || null;
+    }
+    if (this.sortBound) {
+      return null;
+    }
+    const keys = (this.sortableColumns ?? this.columns).map((c) => c.key);
+    return keys.length ? `${this.title || "table"}|${keys.join(",")}` : null;
+  }
+
+  /** The user's saved sort of this table, looked for once (its columns in) and shown — unless they've sorted meanwhile. */
+  private restoreSavedSort(): void {
+    if (this.sortRestoreStarted || !this.sortable || !this.userSettings || !(this.sortableColumns ?? this.columns).length) {
+      return;
+    }
+    this.sortRestoreStarted = true;
+    const key = this.sortSaveKey();
+    if (!key) {
+      return;
+    }
+    this.sortRestoreSub = savedTableSorts(this.userSettings).subscribe((sorts) => {
+      if (!(key in sorts)) {
+        return;
+      }
+      const saved = sorts[key];
+      // After this check: the page binding the sort hears of it as of a click, never inside its own check.
+      Promise.resolve().then(() => {
+        if (this.destroyed || this.sortPicked) {
+          return;
+        }
+        if (saved === null) {
+          if (this.sortColumn) {
+            this.setSort(null, "asc");
+          }
+        } else if (saved && (saved.direction === "asc" || saved.direction === "desc")) {
+          const known = this.columns.some((c) => c.key === saved.key) || !!this.sortableColumns?.some((c) => c.key === saved.key);
+          if (known && (saved.key !== this.sortColumn || saved.direction !== this.sortDirection)) {
+            this.setSort(saved.key, saved.direction);
+          }
+        }
+        this.cd.markForCheck();
+      });
+    });
+  }
+
   /** Header click: ascending → descending → unsorted (the rows' own order). */
   toggleSort(col: DataTableColumn): void {
+    this.sortPicked = true;
     if (this.sortColumn !== col.key) {
       this.setSort(col.key, "asc");
     } else if (this.sortDirection === "asc") {
       this.setSort(col.key, "desc");
     } else {
       this.setSort(null, "asc");
+    }
+    const key = this.sortSaveKey();
+    if (key && this.userSettings) {
+      saveTableSort(this.userSettings, key, this.sortColumn ? { key: this.sortColumn, direction: this.sortDirection } : null);
     }
   }
 

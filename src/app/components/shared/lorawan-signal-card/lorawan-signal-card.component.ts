@@ -76,7 +76,7 @@ export function lorawanSignalCharts(keys: LorawanSignalKeys = LORAWAN_SIGNAL_KEY
 @Component({
   selector: "tb-lorawan-signal-card",
   template: `<tb-metric-chart-card [ctx]="ctx" [deviceId]="deviceId" [dark]="dark" title="Signal"
-                                   [timeframe]="timeframe" (timeframeChange)="onTimeframeChange($event)"
+                                   [timeframe]="timeframe" (timeframeChange)="onTimeframeChange($event)" [showTimeframePicker]="showTimeframePicker"
                                    [charts]="charts"></tb-metric-chart-card>`,
   standalone: true,
   imports: [CommonModule, MetricChartCardComponent],
@@ -101,6 +101,8 @@ export class LorawanSignalCardComponent implements OnChanges {
    *  through to the inner chart card so this card can mirror its siblings. */
   @Input() timeframe = "1D";
   @Output() timeframeChange = new EventEmitter<string>();
+  /** Its own picker (off in a detail panel's Insights, whose one picker sits under the tabs). */
+  @Input() showTimeframePicker = true;
 
   /**
    * RSSI on top, SNR below — both filled, no legend, with LoRaWAN explanations.

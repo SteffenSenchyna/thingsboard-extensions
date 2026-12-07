@@ -14,24 +14,26 @@
 /// limitations under the License.
 ///
 
-import { ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, inject } from "@angular/core";
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Input, NgZone, OnChanges, Output, SimpleChanges, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { SharedModule } from "@shared/public-api";
 import { WidgetContext } from "@home/models/widget-component.models";
-import { AlarmSubscriptionNotices, AlarmSubscriptionsComponent } from "../alarm-subscriptions/alarm-subscriptions.component";
-import { SegmentOption } from "../segmented-control/segmented-control.component";
 import { SeverityBarComponent } from "../severity-boxes/severity-bar.component";
 import { SEVERITY_BOXES, SeverityBoxesComponent } from "../severity-boxes/severity-boxes.component";
 import { SearchBoxComponent } from "../search-box/search-box.component";
-import { TimeframePickerComponent } from "../timeframe-picker/timeframe-picker.component";
 import { DataTableCellDirective, DataTableColumn, DataTableComponent } from "../data-table/data-table.component";
-import { TB_DATE_AT_TIME } from "../time-format";
+import { TB_DATE_AT_TIME, formatDuration } from "../time-format";
 import { TipDirective } from "../tip/tip.directive";
 import { PHONE_TITLE_ACTIONS, PhoneTitleAction } from "../dashboard/phone-title-actions";
 import { SidebarLayoutComponent } from "../sidebar-layout/sidebar-layout.component";
 import { CheckFilterComponent } from "../check-filter/check-filter.component";
 import { FilterSectionsComponent } from "../filter-sections/filter-sections.component";
 import { FilterListOption } from "../filter-list/filter-list.component";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { apiMessage } from "../value-utils";
+import { ackAlarm, alarmWriteAllowed, assignAlarm, assigneeInitials, currentAssignee, unassignAlarm } from "../alarm-details/alarm-actions";
+import { ActionMenuComponent, ActionMenuItem } from "../action-menu/action-menu.component";
+import { findAlarmDetails } from "../alarm-details/alarm-details-dialog.component";
 
 /** One alarm in an {@link AlarmListComponent}. */
 export interface AlarmListItem {
@@ -49,6 +51,11 @@ export interface AlarmListItem {
   cleared: boolean;
   /** Optional extra detail shown after the date (e.g. the reading). */
   detailsData?: string;
+  /** Acknowledged (its row's check lit). */
+  acknowledged?: boolean;
+  /** The user it's assigned to ("" / unset: nobody), and their name. */
+  assigneeId?: string;
+  assigneeName?: string;
 }
 
 /** One originator's card in grouped mode. */
@@ -60,11 +67,11 @@ interface AlarmGroup {
   rows: AlarmListItem[];
 }
 
-/** A device's list's two views (the picker on top). */
-const VIEWS: SegmentOption[] = [
-  { id: "alarms", label: "Alarms" },
-  { id: "notifications", label: "Notifications" },
-];
+/** Where a list reports what it sends (the dashboard's toasts). */
+export interface AlarmNotices {
+  success(message: string): void;
+  error(message: string): void;
+}
 
 /**
  * Alarm list with a 4-box severity filter (any of them picked; none: every severity) above either one
@@ -72,7 +79,13 @@ const VIEWS: SegmentOption[] = [
  * or, {@link searchBar} (a phone's alarms page), a search with a filter button
  * over the severities as pills.
  * Each row shows the type, a segmented severity bar, the date and an optional
- * detail, with a Clear button emitting {@link clear}. A grouped card's title
+ * detail, then its actions (ThingsBoard's alarm table's): the assignee (their initials; nobody: "Assign to me"), Acknowledge
+ * (a ring, a filled check once acknowledged), and a "more" menu (`tb-action-menu`: Acknowledge, Assign to me / Unassign, Open
+ * details, then Clear in red, emitting {@link clear}). The line under the type shows how long the alarm's been active (its start
+ * in the bubble); a click on the row opens it out — the reading and message whole. With {@link ctx}, the menu
+ * opens the alarm's details (`tb-alarm-details-dialog`, the dashboard root's);
+ * acknowledging and assigning are sent from here, a failure a toast in {@link notices}. Who may only look at alarms
+ * (`alarmWriteAllowed`) sees the marks alone, no actions. A grouped card's title
  * carries {@link AlarmListItem.originatorSub} (its customer) as a sub-label.
  */
 @Component({
@@ -85,15 +98,14 @@ const VIEWS: SegmentOption[] = [
     SharedModule,
     DataTableComponent,
     DataTableCellDirective,
-    AlarmSubscriptionsComponent,
     SeverityBarComponent,
     SeverityBoxesComponent,
     SearchBoxComponent,
-    TimeframePickerComponent,
     TipDirective,
     SidebarLayoutComponent,
     CheckFilterComponent,
     FilterSectionsComponent,
+    ActionMenuComponent,
   ],
 })
 export class AlarmListComponent implements OnChanges {
@@ -101,21 +113,8 @@ export class AlarmListComponent implements OnChanges {
   readonly dateFormat = TB_DATE_AT_TIME;
   @Input() alarms: AlarmListItem[] = [];
   @Input() loading = false;
-  /**
-   * The device whose alarms these are (a device's panel): a picker on top
-   * then switches between the alarms and the user's notifications for the
-   * device's alarms (`tb-alarm-subscriptions` — it reads through {@link ctx}
-   * and says why a pick didn't take in {@link notices}). None: the list alone.
-   */
-  @Input() deviceId: string | null = null;
   @Input() ctx: WidgetContext | null = null;
-  @Input() notices: AlarmSubscriptionNotices | null = null;
-  /**
-   * The devices the device manages too (a fuel station's pumps, whose alarms propagate to it): their alarms in its notifications
-   * after its own, `memberLabel` after each ("Pumps"), a pick saved for each of them (`tb-alarm-subscriptions`).
-   */
-  @Input() memberIds: readonly string[] = [];
-  @Input() memberLabel = "";
+  @Input() notices: AlarmNotices | null = null;
   /** One card per originator (titled with its name) instead of a single table. */
   @Input() grouped = false;
   /**
@@ -138,9 +137,23 @@ export class AlarmListComponent implements OnChanges {
   /** Emits the alarm whose Clear button was pressed. */
   @Output() clear = new EventEmitter<AlarmListItem>();
 
-  readonly views = VIEWS;
-  /** A device's list: the alarms, or the user's notifications. */
-  view = "alarms";
+  /** The viewer may change alarms (acknowledge, assign, clear) — read once {@link ctx} is known; else the marks alone. */
+  canWrite = false;
+  /** The rows opened out (clicked): their values and message whole. */
+  private readonly expanded = new Set<string>();
+  /** The rows whose text is cut ("…") as drawn — only these open out ({@link measureCuts}). */
+  private readonly cut = new Set<string>();
+  private measureQueued = false;
+
+  /** The alarm whose details are open (its row lit). */
+  detailsId: string | null = null;
+  /** What was changed here before the live alarms say so (acknowledged, assigned), by alarm id. */
+  private readonly changes = new Map<string, Partial<AlarmListItem>>();
+  /** The "more" menus' items, by what they depend on ({@link menuItems}). */
+  private readonly menus = new Map<string, ActionMenuItem[]>();
+  private readonly destroyRef = inject(DestroyRef);
+  private writeAsked: WidgetContext | null = null;
+
   readonly columns: DataTableColumn[] = [{ key: "alarm", header: "" }];
   /** The severities picked (UPPER_CASE, any of them); none: every severity. */
   severityFilter: string[] = [];
@@ -157,14 +170,99 @@ export class AlarmListComponent implements OnChanges {
 
   private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
   private readonly cd = inject(ChangeDetectorRef);
+  private readonly zone = inject(NgZone);
   private titleActions: { search: PhoneTitleAction } | null = null;
   private removeTitleActions: (() => void) | null = null;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.removeTitleActions?.());
+    // How long each alarm's been active moves on: the rows redrawn each minute (outside Angular's zone — only this list).
+    const destroyRef = inject(DestroyRef);
+    this.zone.runOutsideAngular(() => {
+      const tick = setInterval(() => this.cd.detectChanges(), 60_000);
+      destroyRef.onDestroy(() => clearInterval(tick));
+      // The list's width changing (a panel resized, a phone turned) cuts different rows: measured again.
+      const resize = new ResizeObserver(() => this.queueMeasure());
+      resize.observe(this.host);
+      destroyRef.onDestroy(() => resize.disconnect());
+    });
+  }
+
+  /** How long the alarm's been active: "3d 5h", "12m", "<1m". */
+  activeFor(row: AlarmListItem): string {
+    return row.createdTime ? formatDuration(Math.max(0, Date.now() - row.createdTime)) : "—";
+  }
+
+  isExpanded(row: AlarmListItem): boolean {
+    return this.expanded.has(row.id);
+  }
+
+  /** It has more to show: some of its text is cut — or it's open (to close it). */
+  isExpandable(row: AlarmListItem): boolean {
+    return this.expanded.has(row.id) || this.cut.has(row.id);
+  }
+
+  /** A click on a row with text cut (or its "More" / "Less"): opened out, or closed again. A row with nothing cut takes none. */
+  toggleExpanded(row: AlarmListItem): void {
+    if (!this.isExpandable(row)) {
+      return;
+    }
+    if (!this.expanded.delete(row.id)) {
+      this.expanded.add(row.id);
+    }
+    this.cd.markForCheck();
+    this.queueMeasure();
+  }
+
+  /** Measured on the next frame (the rows drawn): once a frame at most. */
+  private queueMeasure(): void {
+    if (this.measureQueued) {
+      return;
+    }
+    this.measureQueued = true;
+    this.zone.runOutsideAngular(() =>
+      requestAnimationFrame(() => {
+        this.measureQueued = false;
+        this.measureCuts();
+      })
+    );
+  }
+
+  /**
+   * Which closed rows have text cut ("…": the title, a value, the message past its two lines) — read from the rows as drawn, so a
+   * row gets its "More" only when there's more to show, at any width. Redrawn only when that changes.
+   */
+  private measureCuts(): void {
+    const next = new Set<string>();
+    this.host.querySelectorAll<HTMLElement>(".al-cell[data-alarm-id]:not(.al-expanded)").forEach((cell) => {
+      const cutHere = Array.from(cell.querySelectorAll<HTMLElement>(".al-clip")).some(
+        (el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1
+      );
+      if (cutHere) {
+        next.add(cell.dataset["alarmId"] ?? "");
+      }
+    });
+    const same = next.size === this.cut.size && [...next].every((id) => this.cut.has(id));
+    if (!same) {
+      this.cut.clear();
+      next.forEach((id) => this.cut.add(id));
+      this.cd.detectChanges();
+    }
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes["alarms"]) {
+      this.dropSettledChanges();
+    }
+    if (changes["ctx"] && this.ctx && this.writeAsked !== this.ctx) {
+      this.writeAsked = this.ctx;
+      alarmWriteAllowed(this.ctx)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((allowed) => {
+          this.canWrite = allowed;
+          this.cd.markForCheck();
+        });
+    }
     this.apply();
     if (changes["titleSearch"]) {
       this.syncTitleActions();
@@ -198,11 +296,6 @@ export class AlarmListComponent implements OnChanges {
     }
   }
 
-  /** A device's list (its picker and notifications show). */
-  get forDevice(): boolean {
-    return !!this.ctx && !!this.deviceId;
-  }
-
   /** The Filters page's severities, each with how many alarms it has. */
   get severityOptions(): FilterListOption[] {
     return SEVERITY_BOXES.map((s) => ({
@@ -227,9 +320,187 @@ export class AlarmListComponent implements OnChanges {
     return this.alarms.length && (this.search.length || this.severityFilter.length) ? "No matching alarms" : "No alarms";
   }
 
-  onClear(alarm: AlarmListItem): void {
+  onClear(alarm: AlarmListItem, event?: Event): void {
+    this.released(event);
     if (!alarm.cleared) {
       this.clear.emit(alarm);
+    }
+  }
+
+  /** A row as shown: the live alarm with what was changed here on top. */
+  shownRow(row: AlarmListItem): AlarmListItem {
+    const change = this.changes.get(row.id);
+    return change ? { ...row, ...change } : row;
+  }
+
+  /** Rows open the alarm's details (a list given the widget's context). */
+  get opensDetails(): boolean {
+    return !!this.ctx;
+  }
+
+  initials(row: AlarmListItem): string {
+    return assigneeInitials(this.shownRow(row).assigneeName || "");
+  }
+
+  /** Opens the alarm's details in the dashboard root's dialog. */
+  openDetails(row: AlarmListItem, event?: Event): void {
+    this.released(event);
+    const dialog = this.ctx ? findAlarmDetails(this.host) : null;
+    if (!dialog) {
+      return;
+    }
+    this.detailsId = row.id;
+    dialog.show(this.shownRow(row), {
+      clear: (a) => this.onClear(this.alarms.find((x) => x.id === a.id) ?? a),
+      changed: (a, change) => this.mark(a.id, change),
+    });
+    // The row stays lit while its details are open.
+    dialog.closedOnce(() => {
+      if (this.detailsId === row.id) {
+        this.detailsId = null;
+        this.cd.markForCheck();
+      }
+    });
+  }
+
+  acknowledge(row: AlarmListItem, event?: Event): void {
+    this.released(event);
+    const ctx = this.ctx;
+    if (!ctx || this.shownRow(row).acknowledged || row.cleared) {
+      return;
+    }
+    this.mark(row.id, { acknowledged: true });
+    ackAlarm(ctx, row.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.notices?.success("Alarm acknowledged"),
+        error: (err) => {
+          this.unmark(row.id, "acknowledged");
+          this.notices?.error(`Couldn't acknowledge the alarm${apiMessage(err)}`);
+        },
+      });
+  }
+
+  /** Nobody assigned: to the viewer. Assigned: its details, where the assignee is picked. */
+  assign(row: AlarmListItem, event: Event): void {
+    this.released(event);
+    const ctx = this.ctx;
+    const me = ctx ? currentAssignee(ctx) : null;
+    if (!ctx || !me) {
+      return;
+    }
+    if (this.shownRow(row).assigneeId) {
+      this.openDetails(row);
+      return;
+    }
+    this.assignTo(row, true);
+  }
+
+  /** To the viewer (`toMe`), or to nobody — the row marked at once, put back if ThingsBoard refuses. */
+  private assignTo(row: AlarmListItem, toMe: boolean): void {
+    const ctx = this.ctx;
+    const me = ctx ? currentAssignee(ctx) : null;
+    if (!ctx || !me) {
+      return;
+    }
+    this.mark(row.id, toMe ? { assigneeId: me.id, assigneeName: me.name } : { assigneeId: "", assigneeName: "" });
+    (toMe ? assignAlarm(ctx, row.id, me.id) : unassignAlarm(ctx, row.id)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.notices?.success(toMe ? "Alarm assigned" : "Alarm unassigned"),
+      error: (err) => {
+        this.unmark(row.id, "assigneeId", "assigneeName");
+        this.notices?.error(`${toMe ? "Couldn't assign the alarm" : "Couldn't unassign the alarm"}${apiMessage(err)}`);
+      },
+    });
+  }
+
+  /** A row's "more" menu: what applies to it now (kept per state, so the menu's input only changes when the row does). */
+  menuItems(row: AlarmListItem): ActionMenuItem[] {
+    const v = this.shownRow(row);
+    const me = this.ctx ? currentAssignee(this.ctx)?.id ?? "" : "";
+    const mine = !!v.assigneeId && v.assigneeId === me;
+    const key = [this.canWrite, v.acknowledged, v.cleared, !!v.assigneeId, mine].join("|");
+    let items = this.menus.get(key);
+    if (!items) {
+      items = [];
+      if (this.canWrite && !v.acknowledged && !v.cleared) {
+        items.push({ id: "ack", label: "Acknowledge", icon: "check" });
+      }
+      if (this.canWrite && !v.cleared) {
+        items.push(mine ? { id: "unassign", label: "Unassign", icon: "person_remove" } : { id: "assign", label: "Assign to me", icon: "person_add" });
+      }
+      items.push({ id: "details", label: "Open details", icon: "open_in_new" });
+      if (this.canWrite && !v.cleared) {
+        items.push({ id: "clear", label: "Clear", icon: "close", danger: true, divider: true });
+      }
+      this.menus.set(key, items);
+    }
+    return items;
+  }
+
+  runAction(row: AlarmListItem, id: string): void {
+    switch (id) {
+      case "ack":
+        this.acknowledge(row);
+        break;
+      case "assign":
+        this.assignTo(row, true);
+        break;
+      case "unassign":
+        this.assignTo(row, false);
+        break;
+      case "details":
+        this.openDetails(row);
+        break;
+      case "clear":
+        this.onClear(row);
+        break;
+    }
+  }
+
+  /** The assign button's bubble: who it's assigned to, or what it does. */
+  assignTip(row: AlarmListItem): string {
+    const v = this.shownRow(row);
+    return v.assigneeId ? `Assigned to ${v.assigneeName || "a user"}` : "Assign to me";
+  }
+
+  /**
+   * A row button's click: kept off the row (which opens the details), and — clicked with the pointer — the button let go of the
+   * keyboard focus, so the row's hover actions hide and no focus ring stays once the pointer leaves (a key press keeps it).
+   */
+  private released(event?: Event): void {
+    if (!event) {
+      return;
+    }
+    event.stopPropagation();
+    if ((event as MouseEvent).detail > 0) {
+      (event.currentTarget as HTMLElement | null)?.blur();
+    }
+  }
+
+  private mark(id: string, change: Partial<AlarmListItem>): void {
+    this.changes.set(id, { ...this.changes.get(id), ...change });
+    this.cd.markForCheck();
+  }
+
+  private unmark(id: string, ...keys: (keyof AlarmListItem)[]): void {
+    const change = { ...this.changes.get(id) };
+    keys.forEach((k) => delete change[k]);
+    if (Object.keys(change).length) {
+      this.changes.set(id, change);
+    } else {
+      this.changes.delete(id);
+    }
+    this.cd.markForCheck();
+  }
+
+  /** The live alarms caught up (or the alarm is gone): what was marked here is dropped. */
+  private dropSettledChanges(): void {
+    for (const [id, change] of [...this.changes]) {
+      const live = this.alarms.find((a) => a.id === id);
+      const settled = !live || (Object.keys(change) as (keyof AlarmListItem)[]).every((k) => (live[k] ?? "") === (change[k] ?? ""));
+      if (settled) {
+        this.changes.delete(id);
+      }
     }
   }
 
@@ -253,6 +524,7 @@ export class AlarmListComponent implements OnChanges {
   }
 
   private apply(): void {
+    this.queueMeasure();
     const f = this.severityFilter;
     const terms = this.search;
     this.filtered = this.alarms.filter(

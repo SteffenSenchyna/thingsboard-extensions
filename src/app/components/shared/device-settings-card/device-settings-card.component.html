@@ -12,6 +12,11 @@
         <input type="text" formControlName="label" placeholder="Set a label" aria-label="Label" />
       </tb-setting-field>
 
+      <!-- Attribute-backed dropdowns of the device's identity (what a sensor monitors). -->
+      <tb-setting-field *ngFor="let sel of identitySelects" [label]="sel.label">
+        <tb-select [options]="sel.options" [formControlName]="sel.key"></tb-select>
+      </tb-setting-field>
+
       <tb-setting-field *ngIf="groups.length" label="Groups">
         <div class="ds-groups">
           <span class="ds-group-chip" *ngFor="let g of groups">{{ g }}</span>
@@ -37,6 +42,15 @@
           <textarea formControlName="description" rows="3" placeholder="Add a note" aria-label="Note"></textarea>
         </tb-setting-field>
       </ng-template>
+    </tb-setting-stack>
+  </tb-card>
+
+  <!-- Editing several devices: the identity's dropdowns on a card of their own (blank: each left as it is). -->
+  <tb-card *ngIf="isBulk && identitySelects.length">
+    <tb-setting-stack [formGroup]="form">
+      <tb-setting-field *ngFor="let sel of identitySelects" [label]="sel.label">
+        <tb-select [options]="sel.options" [formControlName]="sel.key"></tb-select>
+      </tb-setting-field>
     </tb-setting-stack>
   </tb-card>
 

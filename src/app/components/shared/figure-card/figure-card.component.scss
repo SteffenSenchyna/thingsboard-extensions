@@ -51,6 +51,14 @@
     color: status.$success;
   }
 
+  &[data-tone="minor"] {
+    color: status.$minor;
+  }
+
+  &[data-tone="major"] {
+    color: status.$major;
+  }
+
   &[data-tone="error"] {
     color: status.$error;
   }
@@ -66,6 +74,14 @@
 
   &[data-tone="success"] {
     background: status.$success;
+  }
+
+  &[data-tone="minor"] {
+    background: status.$minor;
+  }
+
+  &[data-tone="major"] {
+    background: status.$major;
   }
 
   &[data-tone="error"] {

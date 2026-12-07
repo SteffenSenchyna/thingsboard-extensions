@@ -25,7 +25,7 @@ import { ConfirmDialogComponent } from "../../confirm-dialog/confirm-dialog.comp
 import { SegmentOption } from "../../segmented-control/segmented-control.component";
 import { TimeframePickerComponent } from "../../timeframe-picker/timeframe-picker.component";
 import { ToastsComponent } from "../../toasts/toasts.component";
-import { ownProfileOf } from "../../alarm-chat/own-profile";
+import { ownProfileOf } from "../../own-profile/own-profile";
 import { apiMessage } from "../../value-utils";
 import { DashboardRootDirective } from "../../dashboard/dashboard-root.directive";
 import { RECORD_MAX_CHARS, captureScreen, encodeShot, prepareFonts } from "../feedback-capture";

@@ -1,0 +1,172 @@
+///
+/// Copyright © 2016-2025 The Thingsboard Authors
+///
+/// Licensed under the Apache License, Version 2.0 (the "License");
+/// you may not use this file except in compliance with the License.
+/// You may obtain a copy of the License at
+///
+///     http://www.apache.org/licenses/LICENSE-2.0
+///
+/// Unless required by applicable law or agreed to in writing, software
+/// distributed under the License is distributed on an "AS IS" BASIS,
+/// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+/// See the License for the specific language governing permissions and
+/// limitations under the License.
+///
+
+@use "../styles/status";
+@use "../styles/table";
+
+// The tile: `tb-icon-badge`'s "sm" one.
+$tile: 32px;
+
+:host {
+  display: block;
+  font-family: Roboto, "Helvetica Neue", sans-serif;
+}
+
+.tl-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// A step: its rail (the tile, the line down to the next) beside its text. Its tile's tint and icon colour by its tone — the
+// status pills' (status-pill.component.scss): the tone's extralight fill, its colour on it.
+.tl-step {
+  --tl-bg: light-dark(var(--c-bg-neutral-light), var(--c-bg-neutral-extralight-hover));
+  --tl-fg: var(--c-text-pill-neutral);
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+}
+
+.tl-success {
+  --tl-bg: var(--c-bg-success-extralight);
+  --tl-fg: #{status.$success};
+}
+
+.tl-warning {
+  --tl-bg: var(--c-bg-warning-extralight);
+  --tl-fg: #{status.$warning};
+}
+
+.tl-caution {
+  --tl-bg: var(--c-bg-caution-extralight);
+  --tl-fg: var(--c-text-caution-pill);
+}
+
+.tl-minor {
+  --tl-bg: var(--c-bg-minor-extralight);
+  --tl-fg: var(--c-text-minor-pill);
+}
+
+.tl-major {
+  --tl-bg: var(--c-bg-major-extralight);
+  --tl-fg: #{status.$major};
+}
+
+.tl-error {
+  --tl-bg: var(--c-bg-error-extralight);
+  --tl-fg: #{status.$error};
+}
+
+// The brand tile: `tb-icon-badge`'s own.
+.tl-brand {
+  --tl-bg: light-dark(var(--c-bg-brand-semilight), var(--c-bg-brand-extralight));
+  --tl-fg: var(--c-brand-accent);
+}
+
+.tl-sky {
+  --tl-bg: var(--c-bg-sky-extralight);
+  --tl-fg: var(--c-text-sky-pill);
+}
+
+.tl-rail {
+  flex: 0 0 $tile;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.tl-mark {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: $tile;
+  height: $tile;
+  border-radius: 8px;
+  background: var(--tl-bg);
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: var(--tl-fg);
+    font-variation-settings: "FILL" 1;
+  }
+}
+
+// The line down to the next step: a thin rule in the cards' border colour; dotted into a pending step.
+.tl-line {
+  flex: 1 1 auto;
+  width: 0;
+  min-height: 12px;
+  margin: 6px 0;
+  border-left: 1px solid light-dark(var(--c-border-neutral-light), var(--c-border-neutral-normal));
+}
+
+.tl-next-pending .tl-line,
+.tl-pending .tl-line {
+  border-left-style: dashed;
+}
+
+// The text, centred on the tile's first line: what happened over its muted line (time | who) — the event rows' look.
+.tl-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0 18px;
+}
+
+.tl-step:last-child .tl-body {
+  padding-bottom: 0;
+}
+
+.tl-title {
+  font-size: table.$table-text-size;
+  line-height: 20px;
+  color: var(--c-text-neutral-heavy);
+  overflow-wrap: anywhere;
+}
+
+.tl-pending .tl-title {
+  color: var(--c-text-neutral-light);
+}
+
+.tl-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-neutral-light);
+}
+
+.tl-time {
+  white-space: nowrap;
+}
+
+.tl-divider {
+  @include table.tb-cell-meta-divider;
+}
+
+.tl-sub {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

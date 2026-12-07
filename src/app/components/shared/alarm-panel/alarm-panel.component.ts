@@ -14,21 +14,18 @@
 /// limitations under the License.
 ///
 
-import { ChangeDetectorRef, Component, DestroyRef, EventEmitter, Input, OnChanges, Output, inject } from "@angular/core";
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Input, OnChanges, Output, ViewChild, inject } from "@angular/core";
 import { NgIf, NgTemplateOutlet } from "@angular/common";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { Observable, forkJoin, of } from "rxjs";
-import { catchError, map, shareReplay } from "rxjs/operators";
-import { AliasFilterType, EntityDataQuery, EntityFilter, EntityKeyType, EntityType } from "@shared/public-api";
 import { WidgetContext } from "@home/models/widget-component.models";
-import { AlarmListComponent, AlarmListItem } from "../alarm-list/alarm-list.component";
-import { DEFAULT_LOCATION_SETTINGS, LOCATION_KEYS, loadNamedAssets, siteLocationLabel } from "../organization/site-locations";
-import { QUIET_REQUEST } from "../value-utils";
+import { AlarmListComponent, AlarmListItem, AlarmNotices } from "../alarm-list/alarm-list.component";
+import { AlarmSites } from "./alarm-sites";
 import { EntityDetailPanelComponent } from "../entity-detail-panel/entity-detail-panel.component";
 import { SegmentOption } from "../segmented-control/segmented-control.component";
 import { BottomSheetComponent } from "../bottom-sheet/bottom-sheet.component";
 import { DashboardRootDirective } from "../dashboard/dashboard-root.directive";
 import { inMobileShell } from "../dashboard/mobile-app";
+import { AlarmDetailsDialogComponent, registerAlarmDetails } from "../alarm-details/alarm-details-dialog.component";
 
 /**
  * The alarms side panel every dashboard opens from its bell: the shared side
@@ -41,12 +38,17 @@ import { inMobileShell } from "../dashboard/mobile-app";
  * root, like the other side panels. On a phone (the dashboard root's `tb-phone`) it's a page pushed over the dashboard
  * (`tb-bottom-sheet [page]`), as UniFi's System Logs: the whole screen, its own title bar — a back button and "Alarms" — and
  * swiped right, it closes. Its list has a search on top, with a filter button over the severities as pills (the list's `searchBar`:
- * the app picker's, UniFi's). Each dashboard hands it its own alarms (an app's, Home's every one).
+ * the app picker's, UniFi's). Each dashboard hands it its own alarms (an app's, Home's every one). Home's title is a link,
+ * "Alarms ›" (`[pageLink]`), to its Alarms page: every alarm in a full-page table, its filters beside it.
+ *
+ * It holds the dashboard's alarm details dialog too (`tb-alarm-details-dialog`, in the root as the panel is): every alarm list in
+ * the root — its own, a device panel's Alarms tab — opens it from a row (`findAlarmDetails`), its toasts the dashboard's
+ * (`[notices]`).
  */
 @Component({
   selector: "tb-alarm-panel",
   standalone: true,
-  imports: [NgIf, NgTemplateOutlet, EntityDetailPanelComponent, AlarmListComponent, BottomSheetComponent],
+  imports: [NgIf, NgTemplateOutlet, EntityDetailPanelComponent, AlarmListComponent, BottomSheetComponent, AlarmDetailsDialogComponent],
   template: `
     <!-- A phone: a page pushed over the dashboard, its own title bar (a back button, "Alarms"), swiped right to close. -->
     <tb-bottom-sheet *ngIf="phone; else side" from="right" [page]="true" [tab]="tab" [open]="open" icon="notifications" title="Alarms"
@@ -58,6 +60,8 @@ import { inMobileShell } from "../dashboard/mobile-app";
         [open]="open"
         icon="notifications"
         name="Alarms"
+        [nameLink]="pageLink"
+        (nameClick)="pageOpen.emit()"
         [subtitle]="subtitle"
         [tabs]="tabs"
         [dismissible]="true"
@@ -69,9 +73,11 @@ import { inMobileShell } from "../dashboard/mobile-app";
     </ng-template>
     <ng-template #list>
       <tb-alarm-list [alarms]="shown" [grouped]="true" [loading]="loading" [searchBar]="phone && !tab" [titleSearch]="tab && open"
-                     (clear)="clear.emit($event)">
+                     [ctx]="ctx" [notices]="notices" (clear)="clear.emit($event)">
       </tb-alarm-list>
     </ng-template>
+    <!-- An alarm's details, opened from any alarm list in the dashboard root. -->
+    <tb-alarm-details-dialog [ctx]="ctx" [notices]="notices"></tb-alarm-details-dialog>
   `,
   // No box of its own: the side panel positions itself against the dashboard root.
   styles: [":host { display: contents; }"],
@@ -83,10 +89,16 @@ export class AlarmPanelComponent implements OnChanges {
   /** The alarms in scope, each named as the dashboard shows its originator (`originatorName` / `originatorSub`). */
   @Input() alarms: AlarmListItem[] = [];
   @Input() loading = false;
+  /** "Alarms ›": its title a link to the dashboard's Alarms page (Home's — a full-page table with filters), {@link pageOpen}. */
+  @Input() pageLink = false;
   /** Muted line under the panel's title. */
   @Input() subtitle = "";
+  /** The dashboard's toasts: what acknowledging, assigning or commenting an alarm says (a failure, ThingsBoard's reason). */
+  @Input() notices: AlarmNotices | null = null;
   /** The panel was dismissed (its close button, or Escape). */
   @Output() closed = new EventEmitter<void>();
+  /** Its title was clicked ({@link pageLink}): the dashboard shows its Alarms page. */
+  @Output() pageOpen = new EventEmitter<void>();
   /** The alarm whose Clear button was pressed. */
   @Output() clear = new EventEmitter<AlarmListItem>();
 
@@ -94,17 +106,17 @@ export class AlarmPanelComponent implements OnChanges {
 
   /** The alarms as listed: each under its originator's site (once read; "" for none). */
   shown: AlarmListItem[] = [];
-  /** Each originator's site as it's shown ("Richmond Lab (4R20)"), by id — read once (live alarm updates don't read it again). */
-  private readonly sites = new Map<string, string>();
-  /** The Site assets' names by code ("4R20" → "Richmond Lab (4R20)") — read once, with the first originators' sites. */
-  private siteNames$: Observable<Map<string, string>> | null = null;
-  private readonly asked = new Set<string>();
+  /** Each originator's site as it's shown ("Richmond Lab (4R20)") — read once (live alarm updates don't read it again). */
+  private sites: AlarmSites | null = null;
   private readonly cd = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   /** The dashboard's root: on a phone, the panel from the right edge (`tb-bottom-sheet from="right"`). */
   private readonly root = inject(DashboardRootDirective, { optional: true });
 
+  @ViewChild(AlarmDetailsDialogComponent) private details?: AlarmDetailsDialogComponent;
+
   constructor() {
+    registerAlarmDetails(inject(ElementRef<HTMLElement>).nativeElement as HTMLElement, () => this.details);
     this.root?.changes.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.cd.detectChanges());
   }
 
@@ -119,51 +131,18 @@ export class AlarmPanelComponent implements OnChanges {
   }
 
   ngOnChanges(): void {
-    this.readSites();
+    if (this.ctx) {
+      this.sites ??= new AlarmSites(this.ctx, this.destroyRef, () => {
+        this.relabel();
+        this.cd.detectChanges();
+      });
+      this.sites.read(this.alarms);
+    }
     this.relabel();
   }
 
   private relabel(): void {
-    this.shown = this.ctx ? this.alarms.map((a) => ({ ...a, originatorSub: this.sites.get(a.originatorId) ?? "" })) : this.alarms;
-  }
-
-  /** The sites of the originators not read yet: one entity query a type (devices, assets). */
-  private readSites(): void {
-    const ctx = this.ctx;
-    if (!ctx) {
-      return;
-    }
-    const ids = [...new Set(this.alarms.map((a) => a.originatorId).filter((id) => !!id && !this.asked.has(id)))];
-    if (!ids.length) {
-      return;
-    }
-    ids.forEach((id) => this.asked.add(id));
-    const query = (entityType: EntityType): EntityDataQuery => ({
-      entityFilter: { type: AliasFilterType.entityList, entityType, entityList: ids } as EntityFilter,
-      entityFields: [],
-      latestValues: [{ type: EntityKeyType.SERVER_ATTRIBUTE, key: LOCATION_KEYS.site }],
-      keyFilters: [],
-      pageLink: { page: 0, pageSize: ids.length },
-    });
-    this.siteNames$ ??= loadNamedAssets(ctx, DEFAULT_LOCATION_SETTINGS.siteAssetType).pipe(
-      map((sites) => new Map(sites.map((s) => [s.code, siteLocationLabel(s)]))),
-      shareReplay(1)
-    );
-    const pages$ = [EntityType.DEVICE, EntityType.ASSET].map((t) =>
-      ctx.entityService.findEntityDataByQuery(query(t), QUIET_REQUEST).pipe(catchError(() => of({ data: [] as any[] })))
-    );
-    // The sites and their names together, so a card's site shows once, named (never its code, then its name).
-    forkJoin({ names: this.siteNames$, pages: forkJoin(pages$) })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ names, pages }) => {
-        for (const page of pages) {
-          for (const d of page.data as any[]) {
-            const code = String(d.latest?.[EntityKeyType.SERVER_ATTRIBUTE]?.[LOCATION_KEYS.site]?.value ?? "");
-            this.sites.set(d.entityId.id, (code && names.get(code)) || code);
-          }
-        }
-        this.relabel();
-        this.cd.detectChanges();
-      });
+    const sites = this.sites;
+    this.shown = sites ? this.alarms.map((a) => ({ ...a, originatorSub: sites.of(a.originatorId) ?? "" })) : this.alarms;
   }
 }

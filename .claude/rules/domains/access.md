@@ -2,6 +2,7 @@
 paths:
   - "src/app/components/shared/access/**"
   - "src/app/components/shared/account-settings/**"
+  - "src/app/components/shared/own-profile/**"
 ---
 
 # Access (users, groups, roles, health)
@@ -276,3 +277,13 @@ share, `AccessHealthItem.group`; a row opens the item — a device, the dashboar
 `tb-access-panels (deviceOpen)`, Home's `tb-entity-panel` on the trail), a
 `fix` where one action settles it. A new rule the access model must keep
 gets a check there.
+
+## The signed-in user's own record
+
+Every save of the viewer's own user record (Settings › Account, the feedback
+outbox) goes through `ownProfileOf(ctx)` (`components/shared/own-profile/`):
+one copy a widget, its saves one at a time through `SerialQueue`, a 409 read
+again and tried once more. A user's record is saved with `saveUserRecord`,
+never ThingsBoard's `userService.saveUser` (on PE its third argument is the
+user's groups: quiet options land in the URL and the save is refused). It
+needs `PROFILE` on the access groups' generic role.

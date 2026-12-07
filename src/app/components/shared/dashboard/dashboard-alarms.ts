@@ -150,6 +150,8 @@ export function toDashboardAlarm(a: any): DashboardAlarm {
     type: a.type,
     severity: a.severity,
     acknowledged: !!(a.acknowledged ?? a.ackTs > 0),
+    assigneeId: a.assigneeId?.id ?? "",
+    assigneeName: [a.assignee?.firstName, a.assignee?.lastName].filter((s: string) => !!s).join(" ") || a.assignee?.email || "",
     cleared: !!(a.cleared ?? a.clearTs > 0),
     clearTs: Number(a.clearTs) > 0 ? Number(a.clearTs) : null,
     detailsData: raw == null ? "" : typeof raw === "object" ? JSON.stringify(raw) : String(raw),

@@ -5,6 +5,7 @@ paths:
   - "src/app/components/shared/status-pill/**"
   - "src/app/components/shared/callout/**"
   - "src/app/components/shared/count-mark/**"
+  - "src/app/components/shared/battery-mark/**"
   - "src/app/components/shared/severity-boxes/**"
   - "white-labeling/**"
 ---

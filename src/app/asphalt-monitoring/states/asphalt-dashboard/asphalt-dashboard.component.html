@@ -84,6 +84,7 @@
           [showHeader]="false"
           [search]="tankSearch"
           [columns]="tankColumns"
+          [sortable]="true"
           [rows]="visibleTanks"
           [loading]="tanksLoading"
           [fillHeight]="true"
@@ -136,6 +137,7 @@
       <tb-data-table
         [showHeader]="false"
         [columns]="burnerColumns"
+        [sortable]="true"
         [rows]="burners"
         [loading]="burnersLoading"
         [fillHeight]="true"
@@ -188,6 +190,7 @@
     [subtitle]="tankSubtitle"
     [tabs]="detailTabs"
     [initialTab]="detailOpenTab"
+    [(timeframe)]="insightsTimeframe"
     (activeTabChange)="detailTab = $event"
     (closed)="closeDetail()"
   >
@@ -201,12 +204,13 @@
                       [tone]="t.levelAlarm ? 'error' : 'default'" [meter]="t.levelPercent" [foot]="levelVolumeText(t)"
                       [footEnd]="t.lastUpdateTs ? 'Updated ' + updatedAgo(t) : 'No readings yet'"></tb-figure-card>
 
-      <tb-metric-chart-card [ctx]="ctx" [deviceId]="t.deviceId" title="Metrics" [dark]="darkMode" [(timeframe)]="insightsTimeframe" [charts]="metricsCharts"></tb-metric-chart-card>
+      <tb-metric-chart-card [ctx]="ctx" [deviceId]="t.deviceId" title="Metrics" [dark]="darkMode" [timeframe]="insightsTimeframe" [showTimeframePicker]="false"
+                            [charts]="metricsCharts"></tb-metric-chart-card>
     </div>
 
     <!-- Slot wrapper: the list's own "alarms" input shares the slot attribute's name. -->
     <div alarms>
-      <tb-alarm-list [alarms]="detailAlarms" [loading]="alarmsLoading" [ctx]="ctx" [deviceId]="selectedTank?.deviceId || null" [notices]="toasts"
+      <tb-alarm-list [alarms]="detailAlarms" [loading]="alarmsLoading" [ctx]="ctx" [notices]="toasts"
                      (clear)="clearAlarm($event)"></tb-alarm-list>
     </div>
 
@@ -281,7 +285,7 @@
 
     <!-- Slot wrapper: the list's own "alarms" input shares the slot attribute's name. -->
     <div alarms>
-      <tb-alarm-list [alarms]="burnerAlarms" [loading]="alarmsLoading" [ctx]="ctx" [deviceId]="selectedBurner?.deviceId || null" [notices]="toasts"
+      <tb-alarm-list [alarms]="burnerAlarms" [loading]="alarmsLoading" [ctx]="ctx" [notices]="toasts"
                      (clear)="clearAlarm($event)"></tb-alarm-list>
     </div>
 
@@ -300,7 +304,7 @@
   </tb-entity-detail-panel>
 
   <!-- Alarms panel (the rail's bell) — one card per tank or burner. -->
-  <tb-alarm-panel [ctx]="ctx" [open]="alarmPanelOpen" [alarms]="panelAlarms" [loading]="alarmsLoading" (closed)="alarmPanelOpen = false" (clear)="clearAlarm($event)"></tb-alarm-panel>
+  <tb-alarm-panel [ctx]="ctx" [notices]="toasts" [open]="alarmPanelOpen" [alarms]="panelAlarms" [loading]="alarmsLoading" (closed)="alarmPanelOpen = false" (clear)="clearAlarm($event)"></tb-alarm-panel>
 
   <!-- New-tank panel (the table's "Create new"): a new device with the form's values as its attributes — its header
        the icon of the profile a new tank is made with. -->

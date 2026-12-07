@@ -1,0 +1,81 @@
+///
+/// Copyright © 2016-2025 The Thingsboard Authors
+///
+/// Licensed under the Apache License, Version 2.0 (the "License");
+/// you may not use this file except in compliance with the License.
+/// You may obtain a copy of the License at
+///
+///     http://www.apache.org/licenses/LICENSE-2.0
+///
+/// Unless required by applicable law or agreed to in writing, software
+/// distributed under the License is distributed on an "AS IS" BASIS,
+/// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+/// See the License for the specific language governing permissions and
+/// limitations under the License.
+///
+
+@use "../styles/status";
+@use "../styles/table";
+
+// Inline with the text around it (a table cell, a meta line), in its font.
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: table.$table-text-size;
+  color: var(--c-text-neutral-heavy);
+  white-space: nowrap;
+  --bm-tone: #{status.$success};
+}
+
+// In a "Low Battery" alarm band: the alarm severity's colour (`alarmSeverityTone`), the percentage too.
+:host([data-tone="minor"]) {
+  --bm-tone: #{status.$minor};
+  color: status.$minor;
+}
+
+:host([data-tone="major"]) {
+  --bm-tone: #{status.$major};
+  color: status.$major;
+}
+
+:host([data-tone="error"]) {
+  --bm-tone: #{status.$error};
+  color: status.$error;
+}
+
+// The battery: an outlined body with its terminal nub, filled to the level.
+.bm-cell {
+  position: relative;
+  box-sizing: border-box;
+  width: 20px;
+  height: 11px;
+  padding: 1.5px;
+  border: 1.5px solid var(--c-text-neutral-light);
+  border-radius: 3px;
+  flex: none;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: -4px;
+    width: 2px;
+    height: 5px;
+    transform: translateY(-50%);
+    border-radius: 0 1px 1px 0;
+    background: var(--c-text-neutral-light);
+  }
+}
+
+.bm-fill {
+  display: block;
+  height: 100%;
+  min-width: 1.5px; // an empty battery still shows a sliver of its tone
+  border-radius: 1px;
+  background: var(--bm-tone);
+}
+
+.bm-none {
+  color: var(--c-text-neutral-light);
+}

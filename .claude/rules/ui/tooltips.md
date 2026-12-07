@@ -12,9 +12,17 @@ paths:
 
 Tooltip timing, the plain bubble vs the rich card, and the `tbTip` directive every new tooltip uses.
 
-## Tooltips show instantly with a tiny pop-in animation
+## Tooltips show after a short delay with a tiny pop-in animation
 
-(and hide with a
+(300 ms, `TB_TOOLTIP_SHOW_DELAY_MS` / `$tooltip-show-delay` — the user's
+pick, 7 December 2026; a pointer passing over shows nothing) — then
+**warm**: while one is up, and for 700 ms after it goes, the next shows at
+once (the pointer along the severity boxes, the rail, a button group) —
+`tip/tip-warm.ts`: `tbTip` tells it, a CSS tooltip is seen by its opacity
+transition ending (the shown mixin marks it `--tb-tip-shown: 1`), and while
+warm the root's `--tb-tip-delay: 0s` zeroes the mixin's delay; `matTooltip`
+always waits. A tap and a chart's tooltip, which follows the pointer, show
+at once) (and hide with a
 quick fade), in all dashboards. Timing is central — no per-dashboard setting:
 - `matTooltip`: `provideTbTooltipDefaults()` (`components/shared/tooltip-defaults.ts`)
   is registered once on `ThingsboardExtensionWidgetsModule`, so every widget
@@ -79,5 +87,5 @@ quick fade), in all dashboards. Timing is central — no per-dashboard setting:
   .my-tooltip { opacity: 0; visibility: hidden; @include tooltip.tb-tooltip-pop(top center); }
   .host:hover .my-tooltip { opacity: 1; visibility: visible; @include tooltip.tb-tooltip-shown; }
   ```
-- To add a show delay later, set both `TB_TOOLTIP_SHOW_DELAY_MS` and
+- To change the show delay, set both `TB_TOOLTIP_SHOW_DELAY_MS` and
   `$tooltip-show-delay` (`styles/_tooltip.scss`) together.

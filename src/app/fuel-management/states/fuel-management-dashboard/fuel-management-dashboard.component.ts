@@ -86,7 +86,6 @@ import { ACCESS_SECTION, AccessPage, accessListSwitch, accessPageOf } from "../.
 import { AccessStore } from "../../../components/shared/access/access-store";
 import { AccessSettingsComponent } from "../../../components/shared/access/access-settings/access-settings.component";
 import { AccessPanelsComponent } from "../../../components/shared/access/access-panels/access-panels.component";
-import { AlarmNotificationPanelComponent } from "../../../components/shared/alarm-subscriptions/alarm-notification-panel.component";
 import { CheckFilterComponent } from "../../../components/shared/check-filter/check-filter.component";
 import { FilterSectionComponent } from "../../../components/shared/filter-section/filter-section.component";
 import { FilterSectionsComponent } from "../../../components/shared/filter-sections/filter-sections.component";
@@ -534,7 +533,6 @@ const FUEL_PAGES: NavRailItem[] = [
     FeedbackDialogComponent,
     AccessSettingsComponent,
     AccessPanelsComponent,
-    AlarmNotificationPanelComponent,
     TableLinkComponent,
     TableLinksComponent,
     TipDirective,
@@ -849,6 +847,8 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
   codeEventsCapped = false;
   /** Its usage window: a week to start (each pump of its scope read over it — a busy pump's month of events is megabytes). */
   codeTimeframe = "1W";
+  /** The code panel's Insights picker: 1W | 1M | 3M ({@link CODE_USAGE_TIMEFRAMES}). */
+  readonly codeTimeframeOptions: SegmentOption[] = CODE_USAGE_TIMEFRAMES.map((t) => ({ id: t.id, label: t.id }));
   /** {@link codeTimeframe}'s span (its use is read over it) and its slots (the Usage card's bars). */
   codeWindow: ChartWindow = chartWindow("1W");
   /** Who assigned it (its "Code assigned" event's), "" unknown. */
@@ -3051,16 +3051,6 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
   releasingEventsOf(p: PumpRow): boolean {
     return this.releaseWatch?.pumpId === p.pumpId || RELEASE_STEPS_UNDER_WAY.includes(p.releaseStep);
   }
-
-  /** The open station's pumps' ids (its Alarms tab's Notifications cover them) — the same list while they're the same pumps. */
-  get stationPumpIds(): string[] {
-    const ids = this.selectedStation?.pumps.map((p) => p.pumpId) ?? [];
-    if (ids.join(",") !== this.stationPumpIdsCache.join(",")) {
-      this.stationPumpIdsCache = ids;
-    }
-    return this.stationPumpIdsCache;
-  }
-  private stationPumpIdsCache: string[] = [];
 
   /** A station's pumps whose PLC has held their event frame for over 5 minutes (its Settings tab's "Release events"). */
   stalledPumpsOf(station: { pumps: PumpRow[] }): PumpRow[] {

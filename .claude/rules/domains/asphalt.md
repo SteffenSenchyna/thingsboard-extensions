@@ -14,7 +14,13 @@ scale, never auto-scaled to its readings (a tonne's jitter on 668 t
 filled the plot — the user's pick, 20 November 2026): Level 0–100%,
 Temperature 100–200 °C, Tonnage from 0 t (`MetricChartSection.yMin` /
 `yMax`: a baseline the axis grows past for a reading or a threshold
-outside it).
+outside it). Over 2W and 1M the charts plot the stored averages, never
+ThingsBoard's AVG over a month of readings (2.8–7 s a tank cold): each key
+through `tankAveragedKey` — `<key>AvgHr` for 2W, `<key>AvgDay` for 1M, from
+the profile's "Tonnage hourly / daily averages" and "Level and temperature
+hourly / daily averages" (ENTITY_AGGREGATION, Edmonton time, history
+reprocessed from 29 January 2026, 7 December 2026); the shared
+`tb-metric-chart-card` subscribes to the window's own keys alone.
 
 ## Asphalt inventory
 

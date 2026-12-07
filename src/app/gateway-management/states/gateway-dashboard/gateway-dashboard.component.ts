@@ -133,7 +133,6 @@ import { AccessPage, accessListSwitch, accessPageOf } from "../../../components/
 import { AccessStore } from "../../../components/shared/access/access-store";
 import { AccessSettingsComponent } from "../../../components/shared/access/access-settings/access-settings.component";
 import { AccessPanelsComponent } from "../../../components/shared/access/access-panels/access-panels.component";
-import { AlarmNotificationPanelComponent } from "../../../components/shared/alarm-subscriptions/alarm-notification-panel.component";
 import { GatewayBulkDraft, GatewayBulkFormComponent } from "../../components/gateway-bulk-form/gateway-bulk-form.component";
 import {
   AssetKind,
@@ -384,7 +383,6 @@ const GATEWAY_PAGES: NavRailItem[] = [{ id: "gateways", label: "Gateways", icon:
     CountMarkComponent,
     AccessSettingsComponent,
     AccessPanelsComponent,
-    AlarmNotificationPanelComponent,
     TableLinksComponent,
   ],
 })

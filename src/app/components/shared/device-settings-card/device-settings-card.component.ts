@@ -267,8 +267,13 @@ export class DeviceSettingsCardComponent implements OnChanges {
   @Input() attributeSelects: AttributeSelect[] = [];
   /** Title for the attribute-selects card (e.g. "Sensor channels"). */
   @Input() attributeCardTitle = "";
-  /** Pre-fetched attribute values, keyed by attribute key. */
+  /** Pre-fetched attribute values, keyed by attribute key ({@link attributeSelects}' and {@link identitySelects}'). */
   @Input() attributeValues: Record<string, string> = {};
+  /**
+   * Attribute-backed dropdowns in the identity card, under the Label (what a sensor monitors — QC Lab's "Asset type"): saved as
+   * {@link attributeSelects} are. Editing several devices, they get a card of their own (the identity card is hidden).
+   */
+  @Input() identitySelects: AttributeSelect[] = [];
 
   /** Optional card of SHARED_SCOPE device settings (toggles / buttons / etc.). */
   @Input() deviceSettings: DeviceSettingControl[] = [];
@@ -387,8 +392,8 @@ export class DeviceSettingsCardComponent implements OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     // Ensure a control exists for each attribute select.
-    if (changes["attributeSelects"]) {
-      for (const sel of this.attributeSelects) {
+    if (changes["attributeSelects"] || changes["identitySelects"]) {
+      for (const sel of this.allSelects()) {
         if (!this.form.contains(sel.key)) {
           this.form.addControl(sel.key, this.fb.control(""));
         }
@@ -433,6 +438,7 @@ export class DeviceSettingsCardComponent implements OnChanges {
         changes["description"] ||
         changes["attributeValues"] ||
         changes["attributeSelects"] ||
+        changes["identitySelects"] ||
         changes["deviceSettings"] ||
         changes["deviceSettingsValues"] ||
         changes["objectCards"] ||
@@ -451,12 +457,17 @@ export class DeviceSettingsCardComponent implements OnChanges {
     }
   }
 
+  /** Every attribute-backed dropdown: the identity card's and the selects card's. */
+  private allSelects(): AttributeSelect[] {
+    return [...this.identitySelects, ...this.attributeSelects];
+  }
+
   private populateForm(): void {
     const values: Record<string, string | number | boolean | null> = {
       label: this.label ?? "",
       description: this.description ?? "",
     };
-    for (const sel of this.attributeSelects) {
+    for (const sel of this.allSelects()) {
       values[sel.key] = this.attributeValues?.[sel.key] ?? "";
     }
     for (const s of this.deviceSettings) {
@@ -661,7 +672,7 @@ export class DeviceSettingsCardComponent implements OnChanges {
       this.isBulk ? !!this.form.get(key)?.dirty : this.form.value[key] !== this.baseline[key];
 
     // SERVER_SCOPE attribute-selects that changed.
-    const serverAttrs = this.attributeSelects
+    const serverAttrs = this.allSelects()
       .filter((s) => changed(s.key))
       .map((s) => ({ key: s.key, value: this.form.value[s.key] }));
 

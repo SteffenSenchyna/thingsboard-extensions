@@ -1,11 +1,8 @@
 ---
 paths:
-  - "src/app/components/shared/alarm-chat/**"
   - "src/app/components/shared/alarm-list/**"
   - "src/app/components/shared/alarm-panel/**"
-  - "src/app/components/shared/alarm-subscriptions/**"
   - "src/app/components/shared/severity-boxes/**"
-  - "src/app/components/shared/round-toggle/**"
   - "src/app/components/shared/dashboard/dashboard-alarms.ts"
   - "src/app/components/shared/organization/alarms-per-day.ts"
   - "src/app/components/shared/device-settings-card/**"
@@ -13,7 +10,7 @@ paths:
 
 # Alarms and notifications
 
-The alarm panel and lists, alarms per day, a user's own notifications (Google Chat, email), the critical-alarm watchdog email, numeric threshold alarms.
+The alarm panel and lists, alarms per day, the critical-alarm watchdog email, numeric threshold alarms.
 
 ## Alarms
 
@@ -28,21 +25,53 @@ tab (its button group's bell) is `alarmsTab(alarms)` (`dashboard-alarms.ts`
 space is its `googleChatUrl` server attribute — set in Organization › Sites'
 panel (the masked "Google Chat webhook" card, read only as the panel opens,
 never with the list). The Alarm Routing chain (from Root: created and
-cleared alarms — a cleared one its "Alarm Cleared" card, and to Alarm
-Chat's subscribers too) posts alarms there:
+cleared alarms — a cleared one its "Alarm Cleared" card) posts alarms there:
 - a Site's own;
 - a device's (or anything's) at the site its `site` attribute names;
 - anything without a `site` (a vehicle or user code, a market): each parent
   Site with a webhook, and for a parent Market — or a market's own alarm —
   each of that market's Fuel sites (`applications` holding "Fuel") with a
   webhook, each site once.
-A card — a site's or a user's (Alarm Chat) — is subtitled with the
-originator's display name: its label, else its name.
+A card is subtitled with the originator's display name: its label, else
+its name.
 A masked field (`tb-secret-box`) is a text field masked by CSS — its text
 transparent under a drawn dot a character (a `1ch` pattern: never the
 browser's `-webkit-text-security`, large on an iPhone) — never a
 password field, and marked for password managers to ignore
 (`data-1p-ignore`, …) — a webhook isn't a sign-in.
+
+Home's panel (`[pageLink]`) has no sub-label: its title is "Alarms ›" (`tb-entity-detail-panel [nameLink]`, a muted chevron,
+brand on hover) — a link to Home's Alarms page (`tb-alarm-manager`, `home/components/alarm-manager/`; the `alarms` page, in the
+URL): every active alarm the user can see (Home's own list, live) in a full-page `tb-data-table` with the filters column every
+dashboard page has (the search; when they started, `tb-timeframe-picker` — All, 1D … 1M, a calendar range; the severities'
+dotted boxes, `tb-severity-boxes`; Statuses, Assignees, Types, Sites, each counted; "Clear filters"), its Severity column the
+dotted bar (`tb-severity-bar`) — the user's pick, 7 December 2026 — the worst first,
+every column sorting, a row opening the details. The rail's Alarms badge is always every active alarm the user can see, in an
+app too, and the rail's Alarms opens that page (never Home's panel, which stays only for the details dialog it holds) (the user's
+picks, 7 December 2026). The sites come from `AlarmSites`
+(`alarm-panel/alarm-sites.ts`), the panel's and the page's.
+
+## An alarm's actions and details
+
+A row of `tb-alarm-list` carries ThingsBoard's alarm table's actions at its end: the assignee (their initials on the brand tint;
+nobody: `person_add`, "Assign to me"), Acknowledge (a ring, a filled success-green check once acknowledged), then the "more"
+button and its menu (`tb-action-menu`, the shared row menu: Acknowledge, Assign to me / Unassign, Open details, a rule, Clear in
+red) — the user's pick, 6 December 2026: three buttons, nothing appearing on hover. The line under a row's type shows how long the alarm's been active (`formatDuration`, redrawn each minute; its start in the bubble), never its date; only a row whose text is cut as drawn (its title or a value one line, its message two, "…"; measured, again as the list resizes)
+opens out — a small brand "More ⌄" / "Less ⌃" under its text, or a click on the row; a row with nothing cut has no link and takes
+no click (the user's pick, 6 December 2026: no underline or hover sign on rows that do nothing; no "Started …" line, the duration's
+bubble says it). The details open from the menu.
+The details are `tb-alarm-details-dialog` (`components/shared/alarm-details/`): one in each dashboard root, inside
+`tb-alarm-panel` (`[notices]="toasts"` on the panel), found from any list in the root (`findAlarmDetails(el)`) — never a dialog
+of a dashboard's own, never ThingsBoard's (it ignores the theme). It's `tb-ext-dialog [narrow] [fit]`: the type over the device
+(no severity pill in the header — the user's pick, 7 December 2026); it opens once its reads are all in (facts, assignees,
+comments, permissions — one `forkJoin`), or after 400 ms on a wireframe of its exact rows, its buttons only once loaded — nothing
+pops in (the user's pick, 7 December 2026); a `tb-detail-card` of facts with the assignee a `tb-select` (ThingsBoard's assignable users,
+`/api/users/assign/{id}`); the activity a timeline (`tb-timeline`, the shared one — the user's pick, 6 December 2026, to fit the dashboards: each icon on `tb-icon-badge`'s "sm" tile tinted in its tone as the pills are, a thin neutral line between, the text an event row's — what happened over "time | who"; ThingsBoard's notes in a few words, "Assigned to Jane Doe", "Severity Minor → Major"; newest first, the user's pick, so a posted comment lands under the box — still active, a pending "Active for …" step, ThingsBoard's notes and the comments, then "Raised as <severity>", the severity it started at: the first severity change's old one) with the comment box on top; Acknowledge and Clear at the foot. Clear always
+goes back through the dashboard's own `clearAlarm` (the list's `(clear)`); acknowledging, assigning and comments are sent from
+the shared pieces (`alarm-actions.ts`), quietly, a failure a toast with ThingsBoard's reason. Who may only look — no `WRITE` on
+`ALARM` in their generic permissions (`alarmWriteAllowed`: the Viewer role's `ALARM: READ`) — gets the marks and the details
+alone, no buttons. An alarm's `acknowledged`, `assigneeId` and `assigneeName` come with the dashboards' alarms
+(`toDashboardAlarm`); a change made here shows at once, until the live subscription says the same.
 
 ## Alarms per day
 
@@ -57,67 +86,6 @@ user's their scope's; `loadAlarmsPerDay`). The **"Alarms Per Day" rule
 chain** keeps it: an alarm created (Alarm Routing, where every chain sends
 its alarms, hands it on; gathered 5 minutes) counts today's and yesterday's
 device alarms again by the devices' stored location and merges them in.
-
-## A user's own alarm notifications (Google Chat, email)
-
-A user keeps, on
-their own profile (its additional info — the one record every user may
-edit, with `PROFILE` on the access groups' generic role), `googleChatUrl`
-(their space's webhook: Settings › Account, masked) and `alarmChat` —
-`{ <device id>: { <alarm type>: { severities, chat, email } } }`: the
-severities that tell them — any of them; none named: every severity — and
-where (older entries still
-read: a severity alone means Google Chat from it up; `severity`, from it up) (`components/shared/alarm-chat/`: the keys, the parsers,
-`ownProfileOf(ctx)` — the user's record, one copy a widget, its saves one
-at a time through `SerialQueue`; a user's record is saved with
-`saveUserRecord`, never ThingsBoard's `userService.saveUser`). A device's
-Alarms tab is `tb-alarm-list [ctx] [deviceId] [notices]`: a picker on top
-("Alarms | Notifications", the timeframe picker's look) switches between
-the alarms and `tb-alarm-subscriptions` — the device's alarms (its server
-attribute `alarmRules`), each with two round toggles (the bell: Google
-Chat; the envelope: email) and, once told somewhere, the alarm's own
-severities as boxes folding open under it (`tb-fold` around
-`tb-severity-boxes mode="many"`: all lit to start — every severity, saved
-as none named — each on or off by itself; the lit ones tell them, the last
-put out turns both toggles off; the Account table lights all for none
-named too) —
-a form as the panels' others: the picks are a draft until "Apply changes"
-(`tb-form-actions`, shown while something changed; Cancel puts them back).
-A device that manages others (a fuel station's PLC, its pumps' alarms
-propagated to it) passes them, `tb-alarm-list [memberIds] memberLabel`:
-their alarms follow its own, each type once, "Pumps" muted after it — a
-pick saved for each member, shown as their picks together.
-The bell on with no webhook on the user's profile folds a warning
-`tb-callout` open above the list, its link opening Settings › Account
-(`openAccountSettings(ctx)`, `dashboard-url-state.ts`: the place written
-into the URL, which the dashboard — Home, for a nested app — follows).
-Everything a user has set shows in one table on Settings › Account
-(`tb-alarm-notifications`: device, alarm, where and severities — the
-form's own toggles and boxes, only shown); a row opens that device's form in the side panel
-(`tb-alarm-notification-panel [ctx] [notices]`, in the dashboard root of a
-dashboard with an Account page; `notificationPanelOf(ctx).show(…)`). The
-round toggle is `tb-round-toggle` (`[readonly]`: a table's mark), named
-with `tbTip`. Severities everywhere are
-`tb-severity-bar` (the 1–4 segment bar) and `tb-severity-boxes` (the row of
-boxes — an alarm list's filter: one; a notification's severities: any
-number; `[readonly]` in a table's cell: the picked ones, only shown — on a
-phone compact, the four fitting a panel's row). The **"Alarm
-Chat" rule chain** does the rest: it publishes each profile's alarm rules
-on its devices (`alarmRules` — a user can't read a profile's rules) as
-they change — an alarm rule (an ALARM calculated field: its save reaches
-Root as Entity Created / Updated / Deleted) or a device profile saved
-republishes that profile's devices, a device created or updated its
-profile's, a rule on one device every profile, gathered 30 s; a user saved (Root's Entity Updated), it copies their
-changed `alarmChat` onto the devices (`alarmChat_<user id>`); an alarm of a
-device (from the Alarm Routing chain's switch), it tells each user who
-asked for that type at that severity — a card to their
-Google Chat, an email to their account's address, or both — while they can
-still read the device (asked as them). Never read alarm rules or other
-users for this in a dashboard; a new device panel passes its device to
-`tb-alarm-list`. (A rule-chain script's comments: no apostrophes near
-quoted words, and nothing that reads like SQL — "(1 to 30; unset or not a
-number: 3)" was refused — the instance's AWS firewall reads such text as an
-injection and refuses the request that carries it, a bare nginx 403.)
 
 ## Long-standing critical alarms by email (a site's "Alarm watchdog")
 

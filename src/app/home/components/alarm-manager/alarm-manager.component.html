@@ -1,0 +1,57 @@
+<!-- Every active alarm the user can see: the sidebar (the search, the filters, "Clear filters"), then the table — every column sorting,
+     the worst first. A row opens the alarm's details. -->
+<div class="am-page">
+<tb-sidebar-layout [(open)]="sidebarOpen" [width]="300" [collapseToggle]="true">
+  <div sidebar class="am-sidebar">
+    <div class="am-filters">
+      <tb-search-box titleSearch="Search Alarms" [(terms)]="searchTerms" [(text)]="searchText" (searchChange)="setSearch($event)"></tb-search-box>
+      <!-- When they started: All, the last day … month, or a range from the calendar (the dashboards' window picker). -->
+      <tb-timeframe-picker [options]="timeframeOptions" [selected]="timeframe" [customRange]="true" [fullWidth]="true"
+                           (selectedChange)="setTimeframe($event)" (customClick)="openRangePicker($event)"></tb-timeframe-picker>
+      <!-- The severities, the dotted boxes (any of them; none: every one). -->
+      <tb-severity-boxes mode="many" [picked]="filters.severities" (pickedChange)="setFilter('severities', $event)"></tb-severity-boxes>
+      <tb-filter-sections>
+        <tb-check-filter heading="Statuses" [options]="statusOptions" [selected]="filters.statuses"
+                         (selectedChange)="setFilter('statuses', $event)"></tb-check-filter>
+        <tb-filter-section heading="Assignees">
+          <tb-filter-list searchPlaceholder="Search" emptyText="No assignees" [options]="assigneeOptions" [selected]="filters.assignees"
+                          (selectedChange)="setFilter('assignees', $event)"></tb-filter-list>
+        </tb-filter-section>
+        <tb-filter-section heading="Types">
+          <tb-filter-list searchPlaceholder="Search" emptyText="No types" [options]="typeOptions" [selected]="filters.types"
+                          (selectedChange)="setFilter('types', $event)"></tb-filter-list>
+        </tb-filter-section>
+        <tb-filter-section heading="Sites">
+          <tb-filter-list searchPlaceholder="Search" emptyText="No sites" [options]="siteOptions" [selected]="filters.sites"
+                          (selectedChange)="setFilter('sites', $event)"></tb-filter-list>
+        </tb-filter-section>
+      </tb-filter-sections>
+    </div>
+    <div class="am-sidebar-links tb-clear-filters-row">
+      <button type="button" class="am-link tb-clear-filters" [disabled]="!hasFilters" (click)="clearFilters()">Clear filters</button>
+    </div>
+  </div>
+
+  <div class="am-view">
+    <tb-data-table [showHeader]="false" [columns]="columns" [rows]="rows" [loading]="loading" [wireframe]="loading && !rows.length" [fillPage]="true"
+                   [search]="searchTerms" [searchKeys]="searchKeys" [sortable]="true" [sort]="sort" (sortChange)="sort = $event" saveSortAs="homeAlarms"
+                   trackByKey="id" [selectable]="true" [selectedKey]="detailsId" (rowClick)="openRow($event)"
+                   [emptyText]="emptyText" emptyIcon="notifications_off" loadingText="Loading alarms…">
+      <ng-template tbDataTableCell="severity" let-row>
+        <tb-severity-bar [severity]="row.severity" [tbTip]="row.severityLabel"></tb-severity-bar>
+      </ng-template>
+      <ng-template tbDataTableCell="status" let-row>
+        <tb-status-pill [tone]="row.acknowledged ? 'success' : 'neutral'">{{ row.status }}</tb-status-pill>
+      </ng-template>
+      <ng-template tbDataTableCell="assignee" let-row>
+        <span *ngIf="row.assignee; else nobody">{{ row.assignee }}</span>
+        <ng-template #nobody><span class="am-muted">Unassigned</span></ng-template>
+      </ng-template>
+    </tb-data-table>
+  </div>
+</tb-sidebar-layout>
+</div>
+
+<!-- The window picker's calendar: a range of start dates. -->
+<tb-date-range-picker [open]="rangePickerOpen" [anchor]="rangeAnchor" [range]="range"
+                      (applied)="onRangeApplied($event)" (cancelled)="rangePickerOpen = false"></tb-date-range-picker>

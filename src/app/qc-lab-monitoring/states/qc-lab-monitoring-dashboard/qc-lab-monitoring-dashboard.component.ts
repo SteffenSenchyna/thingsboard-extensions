@@ -44,6 +44,7 @@ import { catchError, map, mergeMap, observeOn, retry, switchMap, tap, toArray } 
 import type { AlarmService } from "@core/http/alarm.service";
 import { CopyBoxComponent } from "../../../components/shared/copy-box/copy-box.component";
 import { CountMarkComponent } from "../../../components/shared/count-mark/count-mark.component";
+import { BatteryMarkComponent, batteryTone } from "../../../components/shared/battery-mark/battery-mark.component";
 import { DashboardAlarm, alarmsTab, clearDashboardAlarm, subscribeActiveAlarms } from "../../../components/shared/dashboard/dashboard-alarms";
 import { dashboardRailItems, isTenantAdmin, DashboardTheme, readUserSettings } from "../../../components/shared/dashboard/dashboard-preferences";
 import { DashboardHost, NestedDashboard, nestedUrlParams, ownsUrlState } from "../../../components/shared/dashboard/nested-dashboard";
@@ -111,6 +112,13 @@ import { AlarmPanelComponent } from "../../../components/shared/alarm-panel/alar
 import { WidgetContext } from "@home/models/widget-component.models";
 import { QUIET_REQUEST, apiMessage, parseDescription, parseNumber } from "../../../components/shared/value-utils";
 import { ProfileIcons, profileIconsOf } from "../../../components/shared/profile-icons/profile-icons";
+import {
+  MONITORED_ASSETS,
+  MONITORED_ASSET_KEY,
+  MONITORED_ASSET_NONE,
+  MONITORED_ASSET_OPTIONS,
+  monitoredAssetOf,
+} from "../../../components/shared/profile-icons/monitored-asset";
 import { TimeMachineState } from "../../../components/shared/time-machine/time-machine-state";
 import { TimeMachineDevice } from "../../../components/shared/time-machine/time-machine-events";
 import { TimeMachineViewComponent } from "../../../components/shared/time-machine/time-machine-view/time-machine-view.component";
@@ -223,6 +231,8 @@ interface DeviceRow {
   deviceLabel: string;
   /** Device description (Note). */
   description: string;
+  /** What it monitors (its `monitoredAsset` server attribute: a freezer, an oven, …; {@link MONITORED_ASSET_NONE} none). */
+  monitoredAsset: string;
   /** Sensor-channel server attributes. */
   sensorChannel1: string;
   sensorChannel2: string;
@@ -272,6 +282,7 @@ interface DeviceRow {
     DateFieldComponent,
     DatePickerHostComponent,
     CountMarkComponent,
+    BatteryMarkComponent,
     TimeMachineViewComponent,
     TimeMachineSwitchesComponent,
     TimeMachinePickerComponent,
@@ -351,6 +362,9 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   /** The Site filter (site codes; none checked = all): the shared site tree — each market › its sites (`siteFilterTree`). */
   selectedSites: string[] = [];
   siteFilterOptions: FilterListOption[] = [];
+  /** The Asset types filter, the Temperature list's (what the probes monitor — a kind's id, {@link MONITORED_ASSET_NONE} the devices without one; none checked = all). */
+  selectedAssets: string[] = [];
+  assetFilterOptions: FilterListOption[] = [];
   /** Devices (of both kinds) passing the location filters — what the alarms
    *  panel and header badge cover. */
   scopedRows: DeviceRow[] = [];
@@ -370,8 +384,8 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   // tables); narrow ones the condensed Device + Readings pair. The Device
   // column shows the device's profile icon before its name.
   readonly probeColumns: DataTableColumn[] = [
-    { key: "name", header: "Device", iconOf: (r) => this.deviceIcon(r["type"]) },
-    { key: "imei", phone: "hide", header: "IMEI", sortKey: "label" },
+    { key: "name", header: "Device", iconOf: (r) => this.rowIcon(r as DeviceRow), iconAlways: true },
+    { key: "imei", phone: "hide", header: "DevEUI", sortKey: "label" },
     { key: "site", phone: "sub", header: "Site", sortKey: "siteCode", tooltipKey: "siteLabel" },
     { key: "chn1", phone: "meta", header: "Channel 1", sortKey: "chn1Value" },
     { key: "chn2", phone: "meta", header: "Channel 2", sortKey: "chn2Value" },
@@ -379,8 +393,8 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     { key: "alarmCount", phone: "trail", header: "Alarms" },
   ];
   readonly ambienceColumns: DataTableColumn[] = [
-    { key: "name", header: "Device", iconOf: (r) => this.deviceIcon(r["type"]) },
-    { key: "imei", phone: "hide", header: "IMEI", sortKey: "label" },
+    { key: "name", header: "Device", iconOf: (r) => this.rowIcon(r as DeviceRow), iconAlways: true },
+    { key: "imei", phone: "hide", header: "DevEUI", sortKey: "label" },
     { key: "site", phone: "sub", header: "Site", sortKey: "siteCode", tooltipKey: "siteLabel" },
     { key: "temperature", phone: "meta", header: "Temperature", sortKey: "temperatureValue" },
     { key: "humidity", phone: "meta", header: "Humidity", sortKey: "humidityValue" },
@@ -388,7 +402,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     { key: "alarmCount", phone: "trail", header: "Alarms" },
   ];
   readonly compactColumns: DataTableColumn[] = [
-    { key: "name", header: "Device", iconOf: (r) => this.deviceIcon(r["type"]) },
+    { key: "name", header: "Device", iconOf: (r) => this.rowIcon(r as DeviceRow), iconAlways: true },
     // Probe: both channel temperatures; ambience: temperature + humidity.
     { key: "readings", header: "Readings", align: "right", sortKey: "readingValue" },
   ];
@@ -734,6 +748,17 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   deviceIcon(type: string | null | undefined): string {
     return this.icons.of("device", type);
   }
+
+  /** A row's icon: what a temperature probe monitors (a freezer's snowflake, an oven's), else its profile's. */
+  rowIcon(row: DeviceRow | null | undefined): string {
+    const asset = row?.kind === "probe" ? monitoredAssetOf(row.monitoredAsset) : null;
+    return asset?.icon ?? this.deviceIcon(row?.type);
+  }
+
+  /** The Settings tab's "Asset type" select (the identity card's; the bulk editor's own card): what the sensor monitors. */
+  readonly monitoredAssetSelects: AttributeSelect[] = [{ key: MONITORED_ASSET_KEY, label: "Asset type", options: MONITORED_ASSET_OPTIONS }];
+  /** No identity selects (the bulk editor on the Ambience list) — one array, never a fresh one a check. */
+  readonly noSelects: AttributeSelect[] = [];
 
   /** Whether the selected device has a pending (queued) settings downlink. */
   get settingsQueued(): boolean {
@@ -1250,6 +1275,11 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     this.applyDeviceFilters();
   }
 
+  onAssetsChange(ids: string[]): void {
+    this.selectedAssets = ids;
+    this.applyDeviceFilters();
+  }
+
   /** The sidebar's search: the table's (it searches itself), the Time Machine's cards' here. */
   onSearchChange(terms: string[]): void {
     this.deviceSearch = terms;
@@ -1288,7 +1318,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   }
 
   /**
-   * The shown devices (the view's, located, searched — as the table's search: every term in the name, the IMEI or the site), and
+   * The shown devices (the view's, located, searched — as the table's search: every term in the name, the DevEUI or the site), and
    * the Time Machine's cards for them.
    */
   private applyShownRows(): void {
@@ -1303,7 +1333,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   }
 
   /**
-   * A device's Time Machine card: its name, its IMEI and its site; its kind's charts with its own alarm thresholds (the view keeps
+   * A device's Time Machine card: its name, its DevEUI and its site; its kind's charts with its own alarm thresholds (the view keeps
    * them while they hold); reporting while its readings or every uplink's `rssi` come in (a probe with no channel set still reports),
    * every `reportInterval` minutes.
    */
@@ -1335,7 +1365,8 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
 
   /** The search or a location filter narrows the table ("Clear filters" enables). */
   get hasFilters(): boolean {
-    return !!(this.deviceSearchTerms.length || this.deviceSearchText || this.selectedSites.length);
+    const assets = this.view === "probe" && this.selectedAssets.length;
+    return !!(this.deviceSearchTerms.length || this.deviceSearchText || this.selectedSites.length || assets);
   }
 
   /** "Clear filters": the search and the location filters. */
@@ -1344,12 +1375,18 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     this.deviceSearchText = "";
     this.deviceSearch = [];
     this.selectedSites = [];
+    this.selectedAssets = [];
     this.applyDeviceFilters();
   }
 
   /** The Site filter on a device: at a site picked (none: any). */
   private locationPasses(r: DeviceRow): boolean {
     return !this.selectedSites.length || this.selectedSites.includes(r.siteId);
+  }
+
+  /** The Asset types filter on a device: a temperature probe monitoring a kind picked (none: any) — the ambience sensors have none. */
+  private assetPasses(r: DeviceRow): boolean {
+    return r.kind !== "probe" || !this.selectedAssets.length || this.selectedAssets.includes(r.monitoredAsset);
   }
 
   /**
@@ -1370,15 +1407,27 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     }
     const sites = [...siteMarket].map(([code, marketId]) => ({ id: code, name: code, label: this.siteByCode.get(code)?.name ?? code, marketId }));
     const markets = [...new Set([...siteMarket.values()].filter(Boolean))].map((code) => ({ id: code, name: code }));
+    // Each filter's options counted under the other's picks.
     const atSite = new Map<string, number>();
-    kindRows.forEach((r) => r.siteId && atSite.set(r.siteId, (atSite.get(r.siteId) ?? 0) + 1));
+    kindRows
+      .filter((r) => this.assetPasses(r))
+      .forEach((r) => r.siteId && atSite.set(r.siteId, (atSite.get(r.siteId) ?? 0) + 1));
     this.siteFilterOptions = siteFilterTree(sites, markets, (code) => atSite.get(code) ?? 0);
     // A pick of a site no longer listed drops out (the same array while none does).
     const listed = siteTreeIds(this.siteFilterOptions);
     if (!this.devicesLoading && this.selectedSites.some((id) => !listed.has(id))) {
       this.selectedSites = this.selectedSites.filter((id) => listed.has(id));
     }
-    this.scopedRows = this.devicesRows.filter((r) => this.locationPasses(r));
+    // Asset types: every kind, then "None" — each counted by the view's devices at the sites picked.
+    const monitoring = new Map<string, number>();
+    kindRows
+      .filter((r) => this.locationPasses(r))
+      .forEach((r) => monitoring.set(r.monitoredAsset, (monitoring.get(r.monitoredAsset) ?? 0) + 1));
+    this.assetFilterOptions = [
+      ...MONITORED_ASSETS.map((a) => ({ id: a.id, label: a.label, count: monitoring.get(a.id) ?? 0 })),
+      { id: MONITORED_ASSET_NONE, label: "None", count: monitoring.get(MONITORED_ASSET_NONE) ?? 0 },
+    ];
+    this.scopedRows = this.devicesRows.filter((r) => this.locationPasses(r) && this.assetPasses(r));
     this.tableRows = this.scopedRows.filter((r) => r.kind === this.view);
     // Keep the bulk selection to what's still listed.
     const shown = new Set(this.tableRows.map((r) => r.deviceId));
@@ -1887,6 +1936,8 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
         // Settings → Sensor channels (server attributes), pre-fetched here.
         { type: EntityKeyType.SERVER_ATTRIBUTE, key: "sensorChannel1" },
         { type: EntityKeyType.SERVER_ATTRIBUTE, key: "sensorChannel2" },
+        // Settings → Asset type: what it monitors (its icon over the profile's, the Asset types filter).
+        { type: EntityKeyType.SERVER_ATTRIBUTE, key: MONITORED_ASSET_KEY },
         // Settings sync state (server attr derived by the calculated field).
         { type: EntityKeyType.SERVER_ATTRIBUTE, key: "syncState" },
         { type: EntityKeyType.SERVER_ATTRIBUTE, key: "downlinkQueue" },
@@ -1952,6 +2003,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
                 deviceName: name,
                 deviceLabel: label,
                 description: parseDescription(fields["additionalInfo"]?.value),
+                monitoredAsset: monitoredAssetOf(attrs[MONITORED_ASSET_KEY]?.value)?.id ?? MONITORED_ASSET_NONE,
                 sensorChannel1: attrs["sensorChannel1"]?.value ?? "none",
                 sensorChannel2: attrs["sensorChannel2"]?.value ?? "none",
                 // Absent syncState = nothing ever queued -> treat as synced (true).
@@ -1993,6 +2045,9 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   }
 
   // -- alarm popup ------------------------------------------------------------
+
+  /** The battery card's colour: the Low Battery alarm's band, as the table's mark. */
+  readonly batteryTone = batteryTone;
 
   /** Live "x ago" string for a past timestamp (ms): seconds → minutes → hours →
    *  days. Re-evaluated every second by the panel clock while open. */
@@ -2047,7 +2102,9 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   /** Keep the settings card's attribute-values maps in sync with the selection. */
   private syncSettingsInputs(): void {
     const d = this.selectedDevice;
-    this.sensorChannelValues = d ? { sensorChannel1: d.sensorChannel1, sensorChannel2: d.sensorChannel2 } : {};
+    this.sensorChannelValues = d
+      ? { sensorChannel1: d.sensorChannel1, sensorChannel2: d.sensorChannel2, [MONITORED_ASSET_KEY]: d.monitoredAsset }
+      : {};
     this.deviceSettingsValues = d ? { ...d.deviceSettings } : {};
     this.objectValues = d ? { ...d.objectValues } : {};
     // Swap the Alarm reporting card to match the selected device's hardware
@@ -2155,6 +2212,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
         attributes: [
           "sensorChannel1",
           "sensorChannel2",
+          MONITORED_ASSET_KEY,
           "syncState",
           "downlinkQueue",
           // A device moved (its stored location) — the filters and the Site column follow.

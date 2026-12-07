@@ -107,7 +107,7 @@ and search, by name — its name opening its panel, its state's pill beside
 it when the page gives one (`TimeMachineDevice.status`: live, its list's
 pill; at a picked time its state bar's state then, `stateRunsChange`,
 `stripRunAt` — Aria's Producing / Blackbelt / Stopped / Offline), its
-detail (QC Lab's IMEI) and its site by label and code ("Richmond Lab (4R20)"), its alarm
+detail (QC Lab's DevEUI) and its site by label and code ("Richmond Lab (4R20)"), its alarm
 count — those active at the picked time (raised by then, not yet cleared:
 `DashboardAlarm.clearTs`, `alarmsActiveAt`), live now's, named in its
 `tbTip` an alarm a line, worst first ("Channel 1 Temperature Alarm ·

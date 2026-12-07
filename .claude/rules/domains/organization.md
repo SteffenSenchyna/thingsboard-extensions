@@ -108,6 +108,21 @@ where it differs, as the dashboard starts and after a profile's icon is
 saved or deleted (`syncMirror`); anyone else reads the icons there (none
 there yet: the kind's default shows).
 
+**What a sensor monitors stands in for its profile's icon** (the user's
+pick, 7 December 2026 — QC Lab's temperature probes in freezers and
+ovens; not its ambience sensors, which are the rooms'): the
+device's `monitoredAsset` server attribute (`MONITORED_ASSET_KEY`, one of
+`MONITORED_ASSETS` — Freezer, Fridge, Oven, Tank — or
+`MONITORED_ASSET_NONE`; `profile-icons/monitored-asset.ts`), picked in its
+Settings tab's identity card ("Asset type", `tb-device-settings-card
+[identitySelects]` — the bulk editor's on a card of its own), shows its
+kind's icon wherever the device's would (QC Lab's `rowIcon`: a row, its
+panel's header); none set, the profile's. QC Lab's Device column always
+shows its icons, alike or not (`DataTableColumn.iconAlways` — the user's
+pick, 7 December 2026). The Temperature list's filters have an
+"Asset types" `tb-check-filter`: every kind, then "None", counted under
+the other filters. A new kind is a new `MONITORED_ASSETS` entry.
+
 ## Where a device is
 
 Never walk the relations to place a row — read the

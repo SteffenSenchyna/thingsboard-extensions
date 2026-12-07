@@ -176,7 +176,10 @@ Machine cards: the rate over the belt's state); a chart key's stored averages
 by window (`MetricChartKey.nameByTimeframe` — a custom range the shortest
 named window at least as long as it), its raw readings (`fallbackName`)
 where they have none — the whole window, or before a first point well
-into it; a `tb-metric-chart-card`'s plots wireframed until its lines are
+into it; the card's subscription holds the window's own keys alone (a window
+needing others opens a new one: it aggregates all it holds, so a month's raw
+readings beside its daily averages would cost seconds a device); a
+`tb-metric-chart-card`'s plots wireframed until its lines are
 drawn — "No data" only once a quick read (a point a plotted key over the
 window, `probeEmpty`) finds nothing; never a timer showing "No data"
 before slow lines, nor ThingsBoard's own `dataLoading` (it comes with the

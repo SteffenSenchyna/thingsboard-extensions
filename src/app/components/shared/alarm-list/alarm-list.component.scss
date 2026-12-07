@@ -84,15 +84,160 @@
 // The event lists' row (styles/_event-row.scss): the type over its severity bar, time and reading; a long message under it.
 @include event-row.tb-event-row-classes("al");
 
+// The row's actions at its end: the assignee, Acknowledge, then the "more" menu.
+.al-actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .al-action {
   flex: 0 0 auto;
   @include icon-button.tb-icon-button();
+
+  // Each lights as the pointer reaches it: the icon in the heavy text colour on the control-hover fill.
+  &:hover:not(:disabled) mat-icon {
+    color: var(--c-text-neutral-heavy);
+  }
 }
+
+// Acknowledge: a ring (unfilled) — a filled check in the success colour once acknowledged, its ring brand blue on hover.
+.al-ack mat-icon {
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+}
+
+.al-ack:hover:not(:disabled) mat-icon {
+  color: var(--c-brand-accent);
+  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24;
+}
+
+// Never dimmed as a disabled button is (the icon button's 0.4 would turn the green murky): the success green as every status mark's.
+.al-ack.al-acked:disabled,
+.al-mark.al-acked {
+  opacity: 1;
+
+  mat-icon {
+    color: status.$success;
+    font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24;
+  }
+}
+
+// The assignee's initials: a small round brand-tinted mark (the rail's initials' look); the person icon while nobody is.
+.al-initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: light-dark(var(--c-bg-brand-semilight), var(--c-bg-brand-extralight));
+  color: var(--c-brand-accent);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.al-assign.al-assigned:disabled {
+  opacity: 1;
+}
+
+// Clear (a list without the details: its button alone): red as the pointer reaches it.
+.al-clear:hover:not(:disabled) {
+  background: var(--c-bg-error-extralight);
+
+  mat-icon {
+    color: var(--c-text-error-normal);
+  }
+}
+
+// A mark for who may only look (the initials, the check): the buttons' size, no button.
+.al-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+
+  mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+}
+
 
 // The row's severity bar (the shared one), with its tooltip.
 .al-bar {
   display: inline-flex;
   flex: 0 0 auto;
+}
+
+// A long message, closed: two lines at most, cut with "…"; a row's other text one line, cut the same (the row opened out shows
+// them whole).
+.al-cell:not(.al-expanded) .al-message {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.al-cell:not(.al-expanded) .al-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// A row opened out: its values wrap and show whole.
+.al-expanded {
+  .al-title,
+  .al-message {
+    overflow-wrap: anywhere;
+  }
+
+  .al-meta {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .al-data {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+// Only a row with text cut takes a click (it opens out, or closes); the others are plain rows.
+.al-expandable {
+  cursor: pointer;
+}
+
+// "More" / "Less" under a cut row's text: a small brand link with its chevron — the one sign a row has more to show.
+.al-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 4px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--c-text-brand-normal);
+  font: 500 12px/16px Roboto, "Helvetica Neue", sans-serif;
+  cursor: pointer;
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    color: inherit;
+  }
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    color: light-dark(var(--c-text-brand-normal-hover), var(--c-text-brand-normal-active));
+  }
 }
 
 // The device a row is of (`showOriginator`: a station's PLC or a pump), in the title's colour — what tells its rows apart.

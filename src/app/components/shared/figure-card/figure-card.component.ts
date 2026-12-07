@@ -18,7 +18,7 @@ import { Component, HostBinding, Input } from "@angular/core";
 import { CommonModule } from "@angular/common";
 
 /** A figure card's tone: its value's colour and its meter's — the status scale's, or (default) the strong text and the chart blue. */
-export type FigureCardTone = "default" | "success" | "error";
+export type FigureCardTone = "default" | "success" | "minor" | "major" | "error";
 
 /**
  * A detail panel's figure card — what the thing is now, at a glance, first on its Insights tab (a sensor's battery, a tank's level,
@@ -28,7 +28,7 @@ export type FigureCardTone = "default" | "success" | "error";
  * link) at the end. One look for every panel: never a figure card of a dashboard's own.
  *
  * ```html
- * <tb-figure-card title="Battery" [value]="battery + '%'" [tone]="battery < 20 ? 'error' : 'success'" [meter]="battery"
+ * <tb-figure-card title="Battery" [value]="battery + '%'" [tone]="batteryTone(battery)" [meter]="battery"
  *                 [foot]="'Updated ' + ago"></tb-figure-card>
  * <tb-figure-card title="Position" [foot]="'Updated ' + ago">
  *   <tb-stat-grid [items]="position"></tb-stat-grid>

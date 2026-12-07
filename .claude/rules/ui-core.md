@@ -128,6 +128,11 @@ Use the shared components (`tb-data-table`, `tb-status-pill`,
 its `(open)` bound, a link to what it counts, brand blue while there's any:
 a group's Members, a role's Members, an Organization item's
 Users; else plain, a summary row's sum),
+`tb-battery-mark` (a battery level in a table cell — a small battery
+filled to the level, then the %; coloured by the "Low Battery" alarm's
+bands, `BATTERY_ALARM_BANDS` — amber Minor ≤30%, orange Major ≤20%, red
+Critical ≤10%, green above — and a panel's battery card by `batteryTone`
+too, so both match the alarm; a muted dash with no reading),
 `tb-header-icon-button`, `tb-alarm-list`,
 `tb-entity-detail-panel`, `tb-manage-card` (a Settings detail panel's
 "Manage" card, under its form's last card: a `tb-manage-action` row an
@@ -161,7 +166,9 @@ them), the Organization, applications and Access pieces (`OrganizationStore`,
 `tb-ext-confirm-dialog`, `tb-timeframe-picker` (the
 "1D | 1W | 1M" picker for every chart and table — a page's sidebar window
 `TB_WINDOW_TIMEFRAME_OPTIONS`, 1D | 3D | 1W | 2W | 1M: the fuel Activity and
-Reports pages', QC Lab's cards; `customRange` adds a
+Reports pages', QC Lab's cards; a detail panel's Insights has one, at the
+top of the tab — `tb-entity-detail-panel [(timeframe)]`, the cards' own
+off (`ui/panels.md`); `customRange` adds a
 calendar segment that opens `tb-date-range-picker`, placed in the dashboard
 root, or the dashboard's `tb-date-picker-host` — `findDatePickerHost(anchor).toggle(…)`), `tb-time-machine` and a page's Time Machine view — `TimeMachineState`, `tb-time-machine-switches`, `tb-time-machine-picker`, `tb-time-machine-view` (see "Time Machine"), …) instead of re-building
 them in a dashboard.

@@ -1,0 +1,55 @@
+<!-- An alarm's details: its type over its device (no severity pill — the user's pick, 7 December 2026; the facts have it); the facts, the assignee, the activity;
+     Acknowledge and Clear at the foot (for who may change alarms). -->
+<tb-ext-dialog [open]="open && !!alarm" icon="notifications" [heading]="alarm?.type || ''" [subtitle]="alarm?.originatorName || ''"
+               [narrow]="true" [fit]="true" (closed)="close()">
+  <div *ngIf="alarm" class="adt-body">
+    <tb-detail-card [wireframe]="loading" [wireframeRows]="wireframeRows">
+      <tb-detail-row label="Originator">
+        <span class="adt-originator">{{ alarm.originatorName || "—" }}</span>
+        <span *ngIf="alarm.originatorSub" class="adt-muted"> · {{ alarm.originatorSub }}</span>
+      </tb-detail-row>
+      <tb-detail-row label="Severity">
+        <span class="adt-severity">
+          <tb-severity-bar [severity]="alarm.severity"></tb-severity-bar>
+          <span>{{ severityLabel }}</span>
+        </span>
+      </tb-detail-row>
+      <tb-detail-row label="Type">{{ alarm.type }}</tb-detail-row>
+      <tb-detail-row label="Status">{{ statusText }}</tb-detail-row>
+      <tb-detail-row label="Start time">{{ started }}</tb-detail-row>
+      <tb-detail-row label="Duration">{{ duration }}</tb-detail-row>
+      <tb-detail-row *ngIf="acknowledgedAt" label="Acknowledged">{{ acknowledgedAt }}</tb-detail-row>
+      <tb-detail-row *ngIf="alarm.detailsData" label="Details" [stacked]="alarm.detailsData.length > 24">{{ alarm.detailsData }}</tb-detail-row>
+      <tb-detail-row label="Assignee" [divider]="true">
+        <tb-select *ngIf="canWrite; else assigneeText" class="adt-assignee" [options]="assigneeOptions" [searchable]="true"
+                   label="Assignee" [ngModel]="assigneeId" (ngModelChange)="setAssignee($event)" [disabled]="busy"></tb-select>
+        <ng-template #assigneeText>{{ assigneeName }}</ng-template>
+      </tb-detail-row>
+    </tb-detail-card>
+
+    <!-- The activity as a timeline, newest first (now … raised), the comment box on top (who may change alarms). -->
+    <tb-skeleton-card *ngIf="(loading || activityLoading) && !activity.length; else timeline" kind="list" [rows]="4"></tb-skeleton-card>
+    <ng-template #timeline>
+      <tb-collapsible-card title="Activity" [collapsible]="false">
+        <form *ngIf="canWrite" class="adt-comment" (submit)="$event.preventDefault(); postComment()">
+          <input class="adt-comment-input" type="text" name="comment" placeholder="Add a comment" autocomplete="off" data-1p-ignore
+                 [(ngModel)]="comment" [disabled]="busy" (keydown)="onCommentKey($event)" />
+          <button type="submit" class="adt-send" [disabled]="busy || !comment.trim()" aria-label="Post comment" [tbTip]="'Post'">
+            <mat-icon>send</mat-icon>
+          </button>
+        </form>
+        <tb-timeline [items]="activity"></tb-timeline>
+      </tb-collapsible-card>
+    </ng-template>
+  </div>
+
+  <button *ngIf="!loading && canWrite && alarm && !alarm.acknowledged && !alarm.cleared" dialog-footer type="button" class="adt-ack" [disabled]="busy"
+          (click)="acknowledge()">
+    <mat-icon>check</mat-icon>
+    Acknowledge
+  </button>
+  <button *ngIf="!loading && canWrite && alarm && !alarm.cleared" dialog-footer type="button" class="adt-clear" [disabled]="busy" (click)="clear()">
+    <mat-icon>close</mat-icon>
+    Clear
+  </button>
+</tb-ext-dialog>

@@ -303,7 +303,7 @@
       <div *ngIf="view === 'activity'" class="fm-view">
         <tb-data-table [showHeader]="false" [search]="activitySearch" [columns]="activityColumnChoice.visible" [rows]="activityRows" [wireframe]="pageWireframe"
                        [loading]="activityLoading" [fillHeight]="true" trackByKey="id" [rowHover]="false" [searchKeys]="activitySearchKeys"
-                       [sortable]="true" [sort]="activitySort" [sortableColumns]="activityColumns" (sortChange)="activitySort = $event"
+                       [sortable]="true" [sort]="activitySort" [sortableColumns]="activityColumns" (sortChange)="activitySort = $event" saveSortAs="fuelActivity"
                        emptyText="No activity in this period" emptyIcon="history" loadingText="Loading activity…">
 
           <ng-template tbDataTableCell="event" let-row>
@@ -344,7 +344,7 @@
        charts, its pumps, its latest activity), Alarms (its PLC's and its pumps'), Settings (its PLC, its site, its pumps) — its icon its
        PLC's device profile's. -->
   <tb-entity-detail-panel [open]="stationOpen" [icon]="stationIcon" [name]="selectedStation?.name || ''"
-                          [subtitle]="stationSubtitle" [tabs]="stationTabs" [initialTab]="stationOpenTab"
+                          [subtitle]="stationSubtitle" [tabs]="stationTabs" [initialTab]="stationOpenTab" [(timeframe)]="stationTimeframe"
                           (activeTabChange)="onPanelTab('station', $event)" (closed)="closeStation()">
     <tb-status-pill header-actions *ngIf="selectedStation" size="md" [tone]="selectedStation.status.tone"
                     [icon]="selectedStation.status.icon">{{ selectedStation.status.label }}</tb-status-pill>
@@ -381,10 +381,10 @@
         </span>
       </ng-template>
 
-      <!-- Its pumps' stored totals ("Fuel Daily Totals" quarter-hours, summed by the hour), one card under its picker (the station's
-           window, stationTimeframe): the fuel dispensed (a pump a segment), a divider, then the dispenses and denials. -->
+      <!-- Its pumps' stored totals ("Fuel Daily Totals" quarter-hours, summed by the hour), one card on the panel's window (its picker
+           under the tabs, stationTimeframe): the fuel dispensed (a pump a segment), a divider, then the dispenses and denials. -->
       <tb-fuel-station-totals [pumps]="st.pumps" [buckets]="stationTotals" [window]="stationWindow" [figuresLoading]="stationFiguresLoading"
-                              [(timeframe)]="stationTimeframe" [dark]="darkMode"></tb-fuel-station-totals>
+                              [timeframe]="stationTimeframe" [showTimeframePicker]="false" [dark]="darkMode"></tb-fuel-station-totals>
 
       <!-- Its pumps: a block a pump — its state, its fuel against its limits, its dispenses, its events, its PLC's overload trip and
            event buffer for it, its latest report. Nothing opens: the station manages its pumps (their alarms its Alarms tab's,
@@ -410,10 +410,8 @@
 
     <!-- Slot wrapper: the list's own "alarms" input shares the slot attribute's name. -->
     <div alarms>
-      <!-- Its PLC's and its pumps' alarms (theirs propagate to it); its Notifications the PLC's alarms, then its pumps' ("Pumps": a
-           pick saved for each of its pumps). -->
-      <tb-alarm-list [alarms]="stationAlarms" [loading]="alarmsLoading" [ctx]="ctx" [deviceId]="selectedStation?.plc?.plcId || null" [notices]="toasts"
-                     [memberIds]="stationPumpIds" memberLabel="Pumps" [showOriginator]="true" (clear)="clearAlarm($event)"></tb-alarm-list>
+      <!-- Its PLC's and its pumps' alarms (theirs propagate to it). -->
+      <tb-alarm-list [alarms]="stationAlarms" [loading]="alarmsLoading" [ctx]="ctx" [notices]="toasts" [showOriginator]="true" (clear)="clearAlarm($event)"></tb-alarm-list>
     </div>
 
     <!-- Settings (as a gateway's): the PLC's name, label and note, and its site; under them its pumps — each one's
@@ -477,11 +475,11 @@
   <!-- Pump detail panel — its icon its device profile's. No longer opened from the station (its pumps card opens nothing: the station
        manages its pumps); an older link or a panel trail's stop to a pump still opens it. -->
   <tb-entity-detail-panel #pumpPanel [open]="detailOpen" [icon]="pumpIcon" [name]="selectedPump?.name || ''"
-                          [subtitle]="pumpSubtitle" [tabs]="detailTabs" [initialTab]="detailOpenTab"
+                          [subtitle]="pumpSubtitle" [tabs]="detailTabs" [initialTab]="detailOpenTab" [(timeframe)]="insightsTimeframe"
                           (activeTabChange)="detailTab = $event; onPanelTab('pump', $event)" (closed)="closeDetail()">
     <div insights *ngIf="selectedPump" class="fm-insights">
       <tb-metric-chart-card [ctx]="ctx" [deviceId]="selectedPump.pumpId" title="Dispensing" [dark]="darkMode"
-                            [(timeframe)]="insightsTimeframe" [charts]="metricsCharts"></tb-metric-chart-card>
+                            [timeframe]="insightsTimeframe" [showTimeframePicker]="false" [charts]="metricsCharts"></tb-metric-chart-card>
     </div>
 
     <!-- Codes tab (read-only): the codes sent to the pump, as the sync pill checks them. -->
@@ -491,7 +489,7 @@
 
     <!-- Slot wrapper: the list's own "alarms" input shares the slot attribute's name. -->
     <div alarms>
-      <tb-alarm-list [alarms]="detailAlarms" [loading]="alarmsLoading" [ctx]="ctx" [deviceId]="selectedPump?.pumpId || null" [notices]="toasts"
+      <tb-alarm-list [alarms]="detailAlarms" [loading]="alarmsLoading" [ctx]="ctx" [notices]="toasts"
                      (clear)="clearAlarm($event)"></tb-alarm-list>
     </div>
 
@@ -523,7 +521,7 @@
   </tb-entity-detail-panel>
 
   <!-- Alarms panel (header bell) — one card per pump. -->
-  <tb-alarm-panel [ctx]="ctx" [open]="alarmPanelOpen" [alarms]="panelAlarms" [loading]="alarmsLoading" (closed)="alarmPanelOpen = false" (clear)="clearAlarm($event)"></tb-alarm-panel>
+  <tb-alarm-panel [ctx]="ctx" [notices]="toasts" [open]="alarmPanelOpen" [alarms]="panelAlarms" [loading]="alarmsLoading" (closed)="alarmPanelOpen = false" (clear)="clearAlarm($event)"></tb-alarm-panel>
 
   <!-- A new station's panel ("Create new" on the Stations table), as every Settings panel's: Details alone, the form — its plant, its
        number (its PLC named after the plant) and its pumps. Its icon the profile its PLC will be made with. -->
@@ -566,6 +564,7 @@
        so an edit survives a look at the other. Its icon its asset profile's; a stop on the dashboard's trail. -->
   <tb-entity-detail-panel [open]="codeOpen" [icon]="selectedCode ? codeIcon(selectedCode.kind) : ''" [name]="selectedCode?.name || ''"
                           [subtitle]="codeSubtitle" [tabs]="codeTabs" [initialTab]="codeOpenTab" [dismissible]="true"
+                          [timeframe]="codeTimeframe" [timeframeOptions]="codeTimeframeOptions" (timeframeChange)="onCodeTimeframe($event)"
                           (activeTabChange)="onPanelTab('code', $event)" (closed)="closeCode()" (afterClosed)="onCodePanelClosed()">
     <tb-status-pill header-actions *ngIf="selectedCode" size="md" [tone]="selectedCode.statusMeta.tone"
                     [icon]="selectedCode.statusMeta.icon">{{ selectedCode.statusMeta.label }}</tb-status-pill>
@@ -605,7 +604,7 @@
           </tb-detail-row>
         </tb-detail-card>
         <tb-fuel-code-activity [codeId]="selectedCode?.source?.assetId || ''" [events]="codeEvents"
-                               [capped]="codeEventsCapped" [timeframe]="codeTimeframe" [window]="codeWindow"
+                               [capped]="codeEventsCapped" [timeframe]="codeTimeframe" [showTimeframePicker]="false" [window]="codeWindow"
                                [dark]="darkMode" (timeframeChange)="onCodeTimeframe($event)" (viewAll)="openCodeActivity()"></tb-fuel-code-activity>
       </ng-container>
       <!-- In the cards' places, their shapes: its details (a card of rows), the Usage card (a chart card), its activity. -->
@@ -670,8 +669,6 @@
   <tb-application-panels [store]="apps"></tb-application-panels>
   <!-- The Settings page's Access: a group's and a user's panels, "Add user", the confirmations. -->
   <tb-access-panels [store]="access"></tb-access-panels>
-  <!-- A device's alarm notifications, opened from the Account page's Notifications table. -->
-  <tb-alarm-notification-panel [ctx]="ctx" [notices]="toasts"></tb-alarm-notification-panel>
 
   <!-- Toasts (saves, failures), in the dashboard root so they take its theme. -->
   <!-- Send feedback (the rail's): its dialog — nested, Home's. -->

@@ -108,6 +108,7 @@ import {
   emptyTankDetails,
   tankConditions,
   withAlarmConditions,
+  tankAveragedKey,
 } from "../../models/asphalt-monitoring.models";
 
 /** The rail's pages: the devices (Tanks | Burners, a button group atop the sidebar), the Reports page and, on its own, Settings. */
@@ -120,6 +121,11 @@ const ASPHALT_PAGES: NavRailItem[] = [
   { id: "devices", label: "Devices", icon: "oil_barrel" },
   { id: "reports", label: "Reports", icon: "analytics" },
 ];
+
+/** A burner state's sort value: a fault above OK, one not yet reported last (null sinks). */
+function burnerStateRank(state: { fault: boolean | null } | undefined): number | null {
+  return state && state.fault !== null ? (state.fault ? 1 : 0) : null;
+}
 
 /**
  * Asphalt tank monitoring: the tank devices (the configured profiles), their
@@ -272,10 +278,10 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
     { key: "product", phone: "sub", header: "Product" },
     // Its site by its code, its label in the bubble (the dashboards' site column).
     { key: "siteCode", phone: "sub", header: "Site", nowrap: true, tooltipKey: "siteLabel" },
-    { key: "level", phone: "trail", phoneHeader: "Level | Temp", header: "Level" },
+    { key: "level", phone: "trail", phoneHeader: "Level | Temp", header: "Level", sortKey: "levelPercent" },
     { key: "temperature", phone: "trail", header: "Temperature" },
     { key: "tonnage", phone: "hide", header: "Tonnage" },
-    { key: "alarms", phone: "sub", header: "Alarms" },
+    { key: "alarms", phone: "sub", header: "Alarms", sortValue: (r) => this.alarmCount(r as TankRow) },
   ];
   readonly statusMeta = TANK_STATUS_META;
 
@@ -1231,10 +1237,14 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
     this.burnerColumns = [
       { key: "name", phone: "title", header: "Burner", iconOf: (r) => this.deviceIcon(r["type"]) },
       { key: "siteCode", phone: "sub", header: "Site", nowrap: true, tooltipKey: "siteLabel" },
-      { key: "lowTemperature", phone: "trail", header: "Low temperature" },
+      { key: "lowTemperature", phone: "trail", header: "Low temperature", sortValue: (r) => burnerStateRank((r as BurnerRow).lowTemperature) },
       // One cell template per phase in the table (phase0 … phase2): the burners report three.
-      ...s.burnerPowerPhaseKeys.slice(0, 3).map((_, i) => ({ key: `phase${i}`, header: `Power phase ${i + 1}` })),
-      { key: "alarms", phone: "sub", header: "Alarms" },
+      ...s.burnerPowerPhaseKeys.slice(0, 3).map((_, i) => ({
+        key: `phase${i}`,
+        header: `Power phase ${i + 1}`,
+        sortValue: (r: Record<string, any>) => burnerStateRank((r as BurnerRow).powerPhases[i]),
+      })),
+      { key: "alarms", phone: "sub", header: "Alarms", sortValue: (r) => this.alarmCount(r as BurnerRow) },
     ];
     // The burner panel's state timelines: one per state, drawn green while OK and red on a fault (as the table's pills).
     const ok = "var(--c-bg-success-normal)";
@@ -1264,7 +1274,7 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
       // (on a steady 100–200 °C its line lay flat): a limit line far from them (170 °C over 86 °C readings) is named in the plot's
       // corner rather than stretching the axis to reach it. At least 10 °C tall, in whole degrees: a steady tank's tenths of a
       // degree of sensor jitter not blown up to fill the plot.
-      { chartTitle: "Level", unit: "%", yMin: 0, yMax: 100, fill: true, keys: [{ name: s.levelPercentKey, label: "Level", color: "var(--c-chart-1)" }] },
+      { chartTitle: "Level", unit: "%", yMin: 0, yMax: 100, fill: true, keys: [{ ...tankAveragedKey(s.levelPercentKey), label: "Level", color: "var(--c-chart-1)" }] },
       {
         chartTitle: "Temperature",
         unit: "°C",
@@ -1272,9 +1282,9 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
         yMinSpan: 10,
         yDecimals: 0,
         fill: true,
-        keys: [{ name: s.temperatureKey, label: "Temperature", color: "var(--c-chart-2)" }],
+        keys: [{ ...tankAveragedKey(s.temperatureKey), label: "Temperature", color: "var(--c-chart-2)" }],
       },
-      { chartTitle: "Tonnage", unit: "t", yMin: 0, fill: true, keys: [{ name: s.tonnageKey, label: "Tonnage", color: "var(--c-chart-3)" }] },
+      { chartTitle: "Tonnage", unit: "t", yMin: 0, fill: true, keys: [{ ...tankAveragedKey(s.tonnageKey), label: "Tonnage", color: "var(--c-chart-3)" }] },
     ];
     this.metricsCharts = this.metricsBase;
     this.syncChartThresholds(this.selectedTank);

@@ -49,7 +49,7 @@ export interface TimeMachineDevice {
   id: string;
   /** Its name: the card's title (a click opens its panel), the subject of its marks. */
   name: string;
-  /** A muted detail before its site on the card's second line (QC Lab's IMEI) — left out when it's the name. */
+  /** A muted detail before its site on the card's second line (QC Lab's DevEUI) — left out when it's the name. */
   detail?: string;
   /** Its site by its label with its code, "Richmond Lab (4R20)" (`siteLocationLabel`'s format; "" none — the card a dash):
    *  the card's second line, and after its name in its marks' bubbles. */

@@ -117,8 +117,8 @@ const ROLES = {
     type: "GROUP",
     permissions: ["READ", "READ_ATTRIBUTES", "READ_TELEMETRY", "WRITE", "WRITE_ATTRIBUTES", "WRITE_TELEMETRY", "RPC_CALL"],
   },
-  // The generic role every access group has: the alarms — and the user's own profile (Settings › Account: their name, their Google Chat
-  // webhook and the alarm notifications they pick), which ThingsBoard lets a user edit only with PROFILE. (Its device / asset profile
+  // The generic role every access group has: the alarms — and the user's own profile (Settings › Account: their name, their language,
+  // their theme, the feedback they send), which ThingsBoard lets a user edit only with PROFILE. (Its device / asset profile
   // grant doesn't reach a customer's user — ThingsBoard refuses them a profile's attributes whatever the role: they read the profiles'
   // icons from the Application assets' mirror, profile-icons.ts.)
   alarmReader: {
@@ -4295,7 +4295,7 @@ export class AccessStore {
 
   /**
    * A user's record saved (read just before): a record changed meanwhile —
-   * the viewer's own, saved by their Account page or alarm notifications —
+   * the viewer's own, saved by their Account page or their feedback —
    * comes back as the step's error (its toast), never ThingsBoard's
    * "already changed by someone else" dialog ({@link quietWriteOptions}).
    */

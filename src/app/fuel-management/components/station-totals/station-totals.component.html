@@ -1,7 +1,7 @@
-<!-- One card: its own window picker (the station's window, bound two-way), the window's figures, then its bars by the hour or the
+<!-- One card: its own window picker (the station's window, bound two-way; off in the panel, whose picker sits under its tabs), the window's figures, then its bars by the hour or the
      day — the litres (a pump a segment), a divider, the dispenses (the denials on them; its legend names them). -->
 <tb-collapsible-card title="Fuel dispensed">
-  <tb-timeframe-picker class="fst-tf" [selected]="timeframe" (selectedChange)="pick($event)"></tb-timeframe-picker>
+  <tb-timeframe-picker *ngIf="showTimeframePicker" class="fst-tf" [selected]="timeframe" (selectedChange)="pick($event)"></tb-timeframe-picker>
   <tb-stat-grid [wireframe]="figuresLoading" [items]="stats"></tb-stat-grid>
   <tb-bar-chart class="fst-chart" [categories]="categories" [series]="litresSeries" [stacked]="true" unit="L" [decimals]="1"
                 height="200px" [dark]="dark" [loading]="!buckets" emptyText="No dispenses in this period"></tb-bar-chart>

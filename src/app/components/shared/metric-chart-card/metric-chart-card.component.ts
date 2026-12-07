@@ -167,8 +167,9 @@ export function paletteCharts(charts: MetricChartSection[]): MetricChartSection[
  * Reusable "metric chart" card: a collapsible card with a 1H/1D/1W time picker
  * over one or more stacked line charts (separated by a divider). A single
  * native ThingsBoard timeseries subscription feeds every chart, so they all
- * share the selected window. History + live websocket updates + server-side AVG
- * aggregation, with per-(device,window) caching and a loading wireframe that
+ * share the selected window — it holds that window's keys alone (a month's stored
+ * daily averages, not the raw readings too). History + live websocket updates +
+ * server-side AVG aggregation, with per-(device,window) caching and a loading wireframe that
  * stays up until the lines are drawn — "No data" only once a quick check finds
  * nothing in the window to draw ({@link probeEmpty}).
  */
@@ -396,6 +397,12 @@ export class MetricChartCardComponent implements OnChanges, OnDestroy {
       return; // already on this window (e.g. our own emit coming back in)
     }
     this.appliedTimeframe = this.windowKey;
+    // A window reading other keys (a month's daily averages, a day's readings) opens its own subscription: a subscription
+    // aggregates every key it holds over the window, so a month's raw readings beside its averages would be averaged too.
+    if (this.deviceId && this.windowKeyNames().join(",") !== this.subscribedKeys) {
+      this.open(this.deviceId);
+      return;
+    }
     // Provisional bounds so the axis spans the new window immediately, even
     // before fresh data arrives (refined from the subscription in onUpdated).
     this.setComputedWindow();
@@ -437,22 +444,15 @@ export class MetricChartCardComponent implements OnChanges, OnDestroy {
     this.removeSubscription();
     this.readStrips();
 
-    // One subscription over the union of every chart's keys (deduped) — every
-    // per-window variant and fallback too, so switching windows needs no
-    // resubscribe; onUpdated plots the window's own key.
-    const seen = new Set<string>();
-    const dataKeys: any[] = [];
-    for (const section of this.charts) {
-      for (const k of section.keys) {
-        const names = [k.name, ...Object.values(k.nameByTimeframe ?? {}), ...(k.fallbackName ? [k.fallbackName] : [])];
-        for (const name of names) {
-          if (!seen.has(name)) {
-            seen.add(name);
-            dataKeys.push({ name, label: k.label, type: DataKeyType.timeseries, color: k.color, settings: {} });
-          }
-        }
-      }
-    }
+    // One subscription over the window's own keys (each chart key's name for the window, its fallback), deduped — never the
+    // other windows' too: the subscription aggregates all it holds, and a month's AVG over raw readings costs the server a
+    // query a bucket and a key over every reading (seconds a device). A window reading other keys re-opens it (applyTimeframe).
+    const names = this.windowKeyNames();
+    this.subscribedKeys = names.join(",");
+    const dataKeys: any[] = names.map((name) => {
+      const k = this.charts.flatMap((section) => section.keys).find((c) => this.keyNamesFor(c).includes(name))!;
+      return { name, label: k.label, type: DataKeyType.timeseries, color: k.color, settings: {} };
+    });
 
     const datasources: Datasource[] = [
       {
@@ -489,6 +489,22 @@ export class MetricChartCardComponent implements OnChanges, OnDestroy {
       .subscribe((subscription) => {
         this.subscription = subscription;
       });
+  }
+
+  /** The keys the subscription holds now, as {@link windowKeyNames} gave them (joined): a window needing others re-opens it. */
+  private subscribedKeys = "";
+
+  /** A chart key's names in the current window: its own for the window ({@link MetricChartKey.nameByTimeframe}), its fallback. */
+  private keyNamesFor(k: MetricChartKey): string[] {
+    const keyWindow = this.keyWindow;
+    return [k.nameByTimeframe?.[keyWindow] ?? k.name, ...(k.fallbackName ? [k.fallbackName] : [])];
+  }
+
+  /** Every key the current window draws (a key limited to other windows, {@link MetricChartKey.timeframes}, left out), deduped. */
+  private windowKeyNames(): string[] {
+    const keyWindow = this.keyWindow;
+    const drawn = (k: MetricChartKey) => !k.timeframes || k.timeframes.includes(keyWindow);
+    return [...new Set(this.charts.flatMap((section) => section.keys.filter(drawn).flatMap((k) => this.keyNamesFor(k))))];
   }
 
   private onUpdated(subscription: any): void {
@@ -613,12 +629,7 @@ export class MetricChartCardComponent implements OnChanges, OnDestroy {
     }
     const deviceId = this.deviceId;
     const windowKey = this.windowKey;
-    const keyWindow = this.keyWindow;
-    const keys = [
-      ...new Set(
-        this.charts.flatMap((section) => section.keys.flatMap((k) => [k.nameByTimeframe?.[keyWindow] ?? k.name, ...(k.fallbackName ? [k.fallbackName] : [])]))
-      ),
-    ];
+    const keys = this.windowKeyNames();
     const end = this.custom ? this.range!.end : Date.now();
     const start = end - this.windowMs;
     this.emptyProbe = this.ctx.attributeService

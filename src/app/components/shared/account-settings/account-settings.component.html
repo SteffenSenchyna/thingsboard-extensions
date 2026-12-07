@@ -40,12 +40,6 @@
             <tb-select [options]="unitSystemOptions" formControlName="unitSystem"></tb-select>
           </div>
         </div>
-        <!-- Where the alarms they asked to be told of are posted (a device's Alarms tab picks them): their Google Chat space's webhook, masked. -->
-        <div class="acc-field">
-          <label class="acc-label" for="acc-chat">Google Chat webhook</label>
-          <tb-secret-box inputId="acc-chat" placeholder="None" ariaLabel="Google Chat webhook" [invalid]="!!chatError" formControlName="googleChatUrl"></tb-secret-box>
-          <span *ngIf="chatError" class="acc-hint acc-error">{{ chatError }}</span>
-        </div>
       </div>
 
       <div class="acc-actions">
@@ -54,9 +48,6 @@
       </div>
     </form>
   </tb-collapsible-card>
-
-  <!-- Every alarm notification they've set (a device's Alarms tab › Notifications sets them), in one table. -->
-  <tb-alarm-notifications [ctx]="ctx"></tb-alarm-notifications>
 
   <!-- The dashboard's theme (once the rail's toggle): light, dark, or the device's own setting. -->
   <tb-collapsible-card title="Appearance" icon="contrast" [collapsible]="false">

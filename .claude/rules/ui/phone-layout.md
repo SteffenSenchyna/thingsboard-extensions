@@ -190,10 +190,11 @@ over something scrolled sideways, nor started on a chart or a heat map
 quarter of its width or with a flick, a short drag springing back — a
 tap on the scrim, its close button or Escape; a panel's own content
 never handles that swipe); a page a piece pushes (`tb-bottom-sheet from="right" [page]`: the
-alarms', each dashboard's own — an app's, Home's every one: while an app
-is open, Home's alarms entry is the app's, its count the app's
-`NestedDashboard.nestedAlarmCount`, re-read on
-`DashboardHost.alarmsChanged`, and a tap its `toggleAlarms`) is UniFi's
+alarms', each dashboard's own — an app's, Home's every one: Home's
+alarms entry is Home's everywhere, inside an app too — its count every
+active alarm the user can see and a tap Home's Alarms page (Steffen's pick, 7
+December 2026); `NestedDashboard.nestedAlarmCount` / `toggleAlarms` are
+an app's own, alone) is UniFi's
 System Logs and iOS's push: the whole screen, no scrim, sliding in from
 the right, its own glass title bar (`.bs-pagebar`: a round back button
 at its start, its title centred; its body starting under it and
@@ -205,11 +206,10 @@ The alarms' list there has a search on top (`tb-alarm-list
 [searchBar]`: `tb-search-box [capsule]`) with a round filter button
 showing the severities as pills (`tb-severity-boxes [pills]`) — the app
 picker's search and filters — scrolling with the list. Every severity
-filter on a phone is pills, `[pills]` or not (a device's Alarms and
-Notifications tabs too), centred in their row, filled with no outline,
+filter on a phone is pills, `[pills]` or not (a device's Alarms tab
+too), centred in their row, filled with no outline,
 the picked one black with a blue ring, any number picked at once (each
-on or off by itself; none: every severity — the web's too) — in the Notifications table, on a card, from
-the left and filled black (`--svb-pill-align`, `--svb-pill-fill`); only `readonly` marks keep their boxes. A
+on or off by itself; none: every severity — the web's too); only `readonly` marks keep their boxes. A
 `tb-segmented-control`'s selected box slides to the option picked
 (UniFi's; every group but `tb-timeframe-picker`'s, which has no box), and
 its hover box is a pointer's only (`@media (hover: hover)`) — a tap's
@@ -218,7 +218,7 @@ device page's Insights tab (QC Lab's) has one timeframe picker on a phone,
 floating under its tabs (sticky, centred, a shadow) for every chart card
 under it — the cards' own pickers hidden (`.mcc-tf`). A
 `tbTip` shows no bubble on a tap that lands on a control, its own or
-one inside it (a `tb-round-toggle`'s button): the tap is the control's. A drawer
+one inside it: the tap is the control's. A drawer
 (`tb-bottom-sheet from="right" [headless]`; none uses one now) is
 UniFi's filter drawer over everything, from the screen's top to its foot, its
 content clear of the status bar (`rail.$phone-safe-top` + 12px).

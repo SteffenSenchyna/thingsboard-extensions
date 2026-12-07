@@ -55,6 +55,7 @@ import { FeedbackDialogComponent } from "../../../components/shared/feedback/fee
 import { FEEDBACK_RAIL_ID, FEEDBACK_SECTION, feedbackOf, safeUrl } from "../../../components/shared/feedback/feedback.models";
 import { AlarmListItem } from "../../../components/shared/alarm-list/alarm-list.component";
 import { AlarmPanelComponent } from "../../../components/shared/alarm-panel/alarm-panel.component";
+import { AlarmManagerComponent } from "../../components/alarm-manager/alarm-manager.component";
 import { SidebarLayoutComponent } from "../../../components/shared/sidebar-layout/sidebar-layout.component";
 import { AssetRow, ORGANIZATION_SECTION, lineAncestors, lineWithin, organizationKindOf } from "../../../components/shared/organization/organization.models";
 import { OrganizationStore } from "../../../components/shared/organization/organization-store";
@@ -74,7 +75,6 @@ import { AccessStore } from "../../../components/shared/access/access-store";
 import { managesApp, plantManagementOf } from "../../../components/shared/access/plant-users";
 import { AccessSettingsComponent } from "../../../components/shared/access/access-settings/access-settings.component";
 import { AccessPanelsComponent } from "../../../components/shared/access/access-panels/access-panels.component";
-import { AlarmNotificationPanelComponent } from "../../../components/shared/alarm-subscriptions/alarm-notification-panel.component";
 import { loadIconFont } from "../../../components/shared/cdn-loader";
 import { DashboardHost, NestedDashboard } from "../../../components/shared/dashboard/nested-dashboard";
 import { HOME_APP_APPLICATIONS, HomeAppId } from "../../../components/shared/dashboard/home-apps";
@@ -229,7 +229,7 @@ const NESTED_APPS: (NavRailItem & { id: NestedAppId })[] = [
 ];
 
 /** Rail pages: the apps (Home's own), the nested dashboards; tenant administrators also the Settings (the rail's second group). */
-type HomePage = "home" | EntityPage | "settings" | NestedAppId;
+type HomePage = "home" | "alarms" | EntityPage | "settings" | NestedAppId;
 
 /** The Entities menu's pages (tenant administrators'): the devices, the assets and their profiles — as ThingsBoard's own. */
 type EntityPage = "devices" | "assets" | "deviceProfiles" | "assetProfiles";
@@ -241,7 +241,10 @@ function isEntityPage(page: string): page is EntityPage {
 
 /** The tenant administrators' Entities (above Gateways): its pages, Devices, Assets and their profiles (as ThingsBoard's own), the menu beside it. */
 const ENTITIES_ID = "entities";
-/** The rail's Alarms (under Home): opens the alarms panel — not a page. */
+/**
+ * The rail's Alarms (under Home): the Alarms page — every alarm in a full-page table, with filters — a page of that name, the rail's
+ * Alarms lit on it (inside an app too: it leaves the app). Home's alarm panel stays in the root for the details dialog it holds.
+ */
 const ALARMS_ID = "alarms";
 const ENTITIES_ITEM: NavRailItem = {
   id: ENTITIES_ID,
@@ -318,6 +321,7 @@ interface EntityQueryPage {
     ToastsComponent,
     FeedbackDialogComponent,
     AlarmPanelComponent,
+    AlarmManagerComponent,
     SidebarLayoutComponent,
     SettingsSidebarComponent,
     OrganizationSettingsComponent,
@@ -329,7 +333,6 @@ interface EntityQueryPage {
     FeedbackPanelsComponent,
     AccessSettingsComponent,
     AccessPanelsComponent,
-    AlarmNotificationPanelComponent,
     EntityManagerComponent,
     EntityPanelComponent,
     ProfileManagerComponent,
@@ -760,12 +763,11 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * The alarms button's count: an open app's (none until it hands itself
-   * over), else all the alarms — in the IoTA app, the Alarms tab has those,
-   * so there the button shows only inside an app.
+   * The alarms button's count: every active alarm the user can see — the
+   * same inside an app as on Home (Steffen's pick, 7 December 2026).
    */
   private get railAlarmBadge(): number {
-    return this.appPage ? (this.nested?.nestedAlarmCount ?? 0) : this.alarms.length;
+    return this.alarms.length;
   }
 
   /** Builds the rail again when its alarms count is stale (true when it did). */
@@ -858,10 +860,8 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
   /** A rail page — a new entry in the URL; an app's page from its menu: the app on it (opened first if it isn't). */
   selectPage(id: string): void {
     if (id === ALARMS_ID) {
-      if (this.appPage) {
-        this.nested?.toggleAlarms(); // the open app's alarms page
-      } else {
-        this.alarmPanelOpen = !this.alarmPanelOpen; // a second click closes it
+      if (this.page !== "alarms") {
+        this.openAlarmsPage(); // the Alarms page, not the side panel (the user's pick, 7 December 2026)
       }
       return;
     }
@@ -930,14 +930,10 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
     if (page !== this.page) {
       this.nested = null; // the open app goes (a new one hands itself over once created)
     }
-    const fromApp = this.appPage;
     // Settings and the Entities pages: tenant administrators' alone — but Settings › Account, everyone's; an app, its users' (the rail's).
     const notTheirs = NESTED_APPS.some((a) => a.id === page) && !this.allowedApps?.has(page as NestedAppId);
     const adminOnly = (page === "settings" && this.settingsSection !== ACCOUNT_SECTION.id) || isEntityPage(page);
     this.page = (adminOnly && !this.isTenantAdmin) || notTheirs ? "home" : page;
-    if (this.appPage && !fromApp) {
-      this.alarmPanelOpen = false; // an app's alarms button is its own
-    }
     if (this.railAlarmCount >= 0) {
       this.syncRailAlarms(); // the rail is up: its alarms count, the page's
     }
@@ -1004,7 +1000,7 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
       ? { app: this.appPage }
       : this.page === "settings"
         ? { page: "settings", settingsSection: this.settingsSection }
-        : isEntityPage(this.page)
+        : isEntityPage(this.page) || this.page === "alarms"
           ? { page: this.page }
           : {};
     writeDashboardUrlState(this.ctx, params, replace);
@@ -1017,7 +1013,7 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
     // theirs — until their apps are known it waits on the Home page; one not theirs is the Home page.
     const namedApp = NESTED_APPS.find((a) => a.id === params["app"])?.id;
     const app = namedApp && this.allowedApps?.has(namedApp) ? namedApp : undefined;
-    const named = ["settings", ...ENTITY_PAGES].find((p) => p === params["page"]) as HomePage | undefined;
+    const named = ["settings", "alarms", ...ENTITY_PAGES].find((p) => p === params["page"]) as HomePage | undefined;
     const page: HomePage = app ?? named ?? "home";
     const own = this.ownSettingsSectionIds;
     const section = own.find((id) => id === params["settingsSection"]) ?? own[0];
@@ -1411,9 +1407,11 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
     this.alarmPanelOpen = false;
   }
 
-  get alarmPanelSubtitle(): string {
-    const n = this.alarms.length;
-    return this.alarmsLoading ? "Loading…" : n === 0 ? "No active alarms" : `${n} active alarm${n === 1 ? "" : "s"}`;
+  /** The panel's "Alarms ›": the Alarms page — every alarm, a full-page table with filters (a new entry in the URL). */
+  openAlarmsPage(): void {
+    this.alarmPanelOpen = false;
+    this.showPage("alarms");
+    this.writeUrlState();
   }
 
   clearAlarm(alarm: AlarmListItem): void {

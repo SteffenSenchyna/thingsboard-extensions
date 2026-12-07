@@ -27,19 +27,26 @@ $gap: 8px;
 .svb-box {
   position: relative; // anchors the tooltip
   flex: 0 0 calc((100% - #{3 * $gap}) / 4);
+  // Its quarter however narrow (a 300px filters column): never pushed past it by its bar and padding.
+  min-width: 0;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 9px 12px;
+  padding: 9px 6px;
   border: 1px solid var(--c-border-neutral-normal);
   border-radius: 8px;
   background: var(--c-bg-neutral-min);
   cursor: pointer;
-  transition: border-color 0.1s ease;
+  transition: border-color 0.1s ease, background-color 0.1s ease;
 
-  // Lit (hovered, picked): the brand accent — the full blue in light mode, its lighter tint in dark, as every picked control's.
-  &:hover,
+  // Hovered: a lighter fill (the secondary button's hover), the outline as it is — only a picked box is outlined, so one just
+  // unpicked under the pointer never looks picked (the user's pick, 7 December 2026).
+  &:hover {
+    background: light-dark(var(--c-bg-neutral-light), var(--c-bg-neutral-extralight-hover));
+  }
+
+  // Picked: the brand accent's outline — the full blue in light mode, its lighter tint in dark, as every picked control's.
   &.active {
     border-color: var(--c-brand-accent);
   }
@@ -105,6 +112,7 @@ $gap: 8px;
   &,
   &:hover {
     border-color: var(--c-border-neutral-normal);
+    background: var(--c-bg-neutral-min);
   }
 }
 

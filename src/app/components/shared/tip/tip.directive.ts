@@ -20,6 +20,8 @@ import { ChartTooltipRow, chartTooltipHtml } from "../chart-tooltip";
 import { isPhoneLayout, moveToDashboardRoot } from "../dashboard/dashboard-root.directive";
 import { InfoSheetComponent } from "../info-sheet/info-sheet.component";
 import { textOf } from "../option-page/option-page.component";
+import { TB_TOOLTIP_SHOW_DELAY_MS } from "../tooltip-defaults";
+import { installTipWarmth, isTipWarm, markTipHidden, markTipShown } from "./tip-warm";
 
 /** The icons that mark an info note (an element that's one of them alone is an info icon). */
 const INFO_ICONS = new Set(["info", "info_outline", "help", "help_outline"]);
@@ -196,7 +198,6 @@ export class TipBubbleComponent {
  *
  * ```html
  * <button tbTip="Export CSV" …><mat-icon>download</mat-icon></button>
- * <tb-round-toggle [tbTip]="'Email'" …></tb-round-toggle>
  * <!-- A value cut with "…": its full text, only while it's cut. -->
  * <span class="cut-on-one-line" [tbTip]="name" [tbTipIfCut]="true">{{ name }}</span>
  * <!-- Hovered anywhere on the line, the bubble over its bar: -->
@@ -233,10 +234,23 @@ export class TipDirective implements OnDestroy {
   private removal?: ReturnType<typeof setTimeout>;
   /** Pressed: the bubble stays down until the pointer leaves — the focus a click gives the element doesn't bring it back. */
   private pressed = false;
+  /** The wait before a hovered (or focused) element's bubble shows ({@link TB_TOOLTIP_SHOW_DELAY_MS}). */
+  private showTimer?: ReturnType<typeof setTimeout>;
   private readonly show = () => {
-    if (!this.pressed) {
-      this.open();
+    if (this.pressed) {
+      return;
     }
+    clearTimeout(this.showTimer);
+    // A tooltip is up or just went (the pointer moving along a group of buttons): this one shows at once.
+    if (isTipWarm()) {
+      this.open();
+      return;
+    }
+    this.showTimer = setTimeout(() => {
+      if (!this.pressed) {
+        this.open();
+      }
+    }, TB_TOOLTIP_SHOW_DELAY_MS);
   };
   private readonly hide = () => {
     if (!this.tapped) {
@@ -308,6 +322,7 @@ export class TipDirective implements OnDestroy {
   ) {
     // Outside Angular: a pointer passing over it runs no change detection.
     this.zone.runOutsideAngular(() => {
+      installTipWarmth();
       const host = this.el.nativeElement;
       host.addEventListener("mouseenter", this.show);
       host.addEventListener("focusin", this.show);
@@ -328,6 +343,8 @@ export class TipDirective implements OnDestroy {
     host.removeEventListener("pointerdown", this.press);
     host.removeEventListener("click", this.click);
     this.endTouch();
+    clearTimeout(this.showTimer);
+    markTipHidden(this);
     this.stop();
     this.ref?.location.nativeElement.remove();
     this.ref?.destroy();
@@ -468,6 +485,7 @@ export class TipDirective implements OnDestroy {
   private reveal(): void {
     this.frame = requestAnimationFrame(() => {
       if (this.ref) {
+        markTipShown(this);
         this.ref.instance.shown = true;
         this.ref.changeDetectorRef.detectChanges();
       }
@@ -476,12 +494,14 @@ export class TipDirective implements OnDestroy {
   }
 
   private close(): void {
+    clearTimeout(this.showTimer);
     this.stop();
     const ref = this.ref;
     if (!ref || !ref.instance.shown) {
       ref?.location.nativeElement.remove();
       return;
     }
+    markTipHidden(this);
     ref.instance.shown = false;
     ref.changeDetectorRef.detectChanges();
     // Off the page once it has faded.

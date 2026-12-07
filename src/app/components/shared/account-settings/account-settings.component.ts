@@ -17,7 +17,7 @@
 import { ChangeDetectorRef, Component, DestroyRef, EventEmitter, Input, OnInit, Output } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { AbstractControl, FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from "@angular/forms";
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from "@angular/forms";
 // From the barrel, never a deep path: the bundle may only import what ThingsBoard maps (`@core/public-api`, …) — a deep
 // import (`@core/auth/auth.service`) isn't there, and the whole module fails to load.
 import { AuthService } from "@core/public-api";
@@ -31,11 +31,7 @@ import { TbThemeMode } from "../dashboard/dashboard-preferences";
 import { formatDateTime } from "../time-format";
 import { apiMessage } from "../value-utils";
 import { DashboardLoadingComponent, FirstLoads, firstLoadsOf } from "../dashboard-loading/dashboard-loading.component";
-import { SecretBoxComponent } from "../secret-box/secret-box.component";
-import { GOOGLE_CHAT_WEBHOOK } from "../organization/organization.models";
-import { USER_CHAT_URL_KEY } from "../alarm-chat/alarm-chat.models";
-import { ownProfileOf } from "../alarm-chat/own-profile";
-import { AlarmNotificationsComponent } from "../alarm-subscriptions/alarm-notifications.component";
+import { ownProfileOf } from "../own-profile/own-profile";
 import { ManageActionComponent, ManageCardComponent } from "../manage-card/manage-card.component";
 
 /** The Settings page's Account section (its section menu's last item). */
@@ -67,12 +63,8 @@ export interface AccountNotices {
  * saved the way that page saves it (the user, then ThingsBoard's own state: the user's details, the
  * language, the unit system and the session token) — through the widget's one
  * copy of the record (`ownProfileOf`), only what the form changed, on the
- * record as it now is (a notification saved since the page opened is kept) —
- * and, of the
- * dashboards' own, the user's Google Chat webhook: where the alarms they
- * asked to be told of are posted (a device's Alarms tab picks them; masked,
- * kept in their additional info as `googleChatUrl`). Under it every alarm
- * notification they've set, in one table (`tb-alarm-notifications`), then the Appearance:
+ * record as it now is (a feedback item saved since the page opened is kept).
+ * Under it the Appearance:
  * the dashboard's theme — light, dark or the system's — which the dashboard
  * keeps in the user's settings (its `DashboardTheme`).
  *
@@ -94,8 +86,6 @@ export interface AccountNotices {
     CollapsibleCardComponent,
     SegmentedControlComponent,
     SelectComponent,
-    SecretBoxComponent,
-    AlarmNotificationsComponent,
     ManageCardComponent,
     ManageActionComponent,
   ],
@@ -134,7 +124,6 @@ export class AccountSettingsComponent implements OnInit {
       phone: ["", Validators.pattern(E164)],
       language: [""],
       unitSystem: [""],
-      googleChatUrl: ["", (c: AbstractControl) => (!c.value || GOOGLE_CHAT_WEBHOOK.test(String(c.value).trim()) ? null : { webhook: true })],
     });
   }
 
@@ -155,11 +144,6 @@ export class AccountSettingsComponent implements OnInit {
   get phoneError(): string | null {
     const c = this.form.controls["phone"];
     return c.touched && c.hasError("pattern") ? "Use E.164 format: + and the number, e.g. +15062345678." : null;
-  }
-
-  get chatError(): string | null {
-    const c = this.form.controls["googleChatUrl"];
-    return c.touched && c.hasError("webhook") ? "A Google Chat space's webhook: https://chat.googleapis.com/v1/spaces/…/messages?key=…" : null;
   }
 
   get canSave(): boolean {
@@ -200,7 +184,7 @@ export class AccountSettingsComponent implements OnInit {
    * Save the profile as ThingsBoard's page does, then bring ThingsBoard's own
    * state up to date. Only the fields changed here, set on the newest record
    * (the widget's copy — its saves one at a time): never the copy the page
-   * read as it opened, whose version a notification or a feedback item saved
+   * read as it opened, whose version a feedback item saved
    * since has left behind.
    */
   save(): void {
@@ -210,7 +194,7 @@ export class AccountSettingsComponent implements OnInit {
     const v = this.form.value;
     const changed = (name: string) => this.form.controls[name].dirty;
     const text = (value: unknown) => String(value ?? "").trim();
-    // An additional info key set, or removed when empty ("Auto", no webhook).
+    // An additional info key set, or removed when empty ("Auto").
     const setInfo = (info: Record<string, any>, key: string, value: string) => {
       if (value) {
         info[key] = value;
@@ -240,10 +224,6 @@ export class AccountSettingsComponent implements OnInit {
         }
         if (changed("unitSystem")) {
           setInfo(info, "unitSystem", text(v.unitSystem));
-        }
-        // Where their alarm notifications are posted (none: nowhere).
-        if (changed("googleChatUrl")) {
-          setInfo(info, USER_CHAT_URL_KEY, text(v.googleChatUrl));
         }
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -302,7 +282,6 @@ export class AccountSettingsComponent implements OnInit {
         phone: user.phone ?? "",
         language: info["lang"] || "",
         unitSystem: info["unitSystem"] || "",
-        googleChatUrl: info[USER_CHAT_URL_KEY] || "",
       },
       { emitEvent: false }
     );

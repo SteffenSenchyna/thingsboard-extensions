@@ -19,7 +19,6 @@ paths:
   - "src/app/components/shared/secret-box/**"
   - "src/app/components/shared/form-actions/**"
   - "src/app/components/shared/form-utils.ts"
-  - "src/app/components/shared/round-toggle/**"
   - "src/app/components/shared/styles/_form.scss"
   - "src/app/components/shared/styles/_button.scss"
   - "src/app/**/*-form/**"
