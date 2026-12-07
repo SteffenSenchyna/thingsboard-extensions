@@ -30,7 +30,6 @@ import { formatDateTime } from "../../time-format";
 import {
   AccessHealthDevice,
   AccessHealthItem,
-  AccessGroup,
   AccessScopeType,
   AccessUser,
   accessScopeType,
@@ -40,8 +39,6 @@ import {
   USER_SCOPE_TYPES,
 } from "../access.models";
 import { AccessStore } from "../access-store";
-import { AccessGroupFormComponent } from "../access-group-form/access-group-form.component";
-import { AccessMembersComponent } from "../access-members/access-members.component";
 import { AccessRoleFormComponent } from "../access-role-form/access-role-form.component";
 import { AccessUserFormComponent, AccessUserFormValue } from "../access-user-form/access-user-form.component";
 import { ActivationLinkDialogComponent } from "../activation-link-dialog/activation-link-dialog.component";
@@ -49,7 +46,7 @@ import { OrganizationHelpComponent } from "../../organization/organization-help/
 
 /**
  * The access side panels and dialogs, driven by the {@link AccessStore}: a
- * group's panel (Group | Members), a user's (their details, account and
+ * user's panel (their details, account and
  * access, the Manage actions), a new user, a role's (Access › Roles), the
  * confirmations and the activation link. Place it in the dashboard root, as every side panel — with
  * `(deviceOpen)` bound, a device an Access › Health check lists opens in the dashboard's device panel
@@ -78,8 +75,6 @@ import { OrganizationHelpComponent } from "../../organization/organization-help/
     PanelTrailComponent,
     DetailTableComponent,
     StatusPillComponent,
-    AccessGroupFormComponent,
-    AccessMembersComponent,
     AccessRoleFormComponent,
     AccessUserFormComponent,
     OrganizationHelpComponent,
@@ -88,9 +83,7 @@ import { OrganizationHelpComponent } from "../../organization/organization-help/
 export class AccessPanelsComponent implements DoCheck {
   @Input() store!: AccessStore;
 
-  /** The group panel's tab. */
-  groupTab = "group";
-  /** The open user's form values — rebuilt when the user, their groups, the roles or the plants change (the form resets to them while untouched). */
+  /** The open user's form values — rebuilt when the user, the role groups, the roles or the plants change (the form resets to them while untouched). */
   userValue: AccessUserFormValue | null = null;
   private seen: { role?: unknown; groups?: unknown; users?: unknown } = {};
   private userSeen: unknown[] = [];
@@ -126,10 +119,10 @@ export class AccessPanelsComponent implements DoCheck {
     this.store.openHealthItem(item);
   }
 
-  /** The role panel's tab: the role, its groups, its users. */
+  /** The role panel's tab: the role, its role groups, its users. */
   roleTab = "role";
   /**
-   * The open role's groups (the Groups tab) and their members (the Users tab), compact lists — and its details' counts. Every one of the
+   * The open role's role groups (the Groups tab) and their members (the Users tab), compact lists — and its details' counts. Every one of the
    * role: both grouped by their scope's type ("Plant (40)" — regional first, a plant's last), in the order given within one.
    */
   roleGroupRows: Record<string, any>[] = [];
@@ -156,14 +149,14 @@ export class AccessPanelsComponent implements DoCheck {
       this.healthRows = (items ?? []).map((i) => ({ id: i.id, name: i.name, detail1: i.details?.[0] ?? "", detail2: i.details?.[1] ?? "", group: i.group ?? "", item: i }));
       this.healthClickable = (items ?? []).some((i) => !!i.open || (!!i.device && this.deviceOpen.observed));
     }
-    const userKey = [s.editingUser, s.userResetKey, s.groups, s.roles, s.tenantGroups, s.org.sites.rows, s.org.productLines.rows];
+    const userKey = [s.editingUser, s.userResetKey, s.hierarchy.groups, s.roles, s.tenantGroups, s.org.sites.rows, s.org.productLines.rows];
     if (userKey.some((k, i) => k !== this.userSeen[i])) {
       this.userSeen = userKey;
       this.userValue = this.buildUserValue();
     }
     const role = s.editingRole;
-    if (role !== this.seen.role || s.groups !== this.seen.groups || s.users !== this.seen.users) {
-      // The open role's groups — each with its scope in words and its members — and the users in them.
+    if (role !== this.seen.role || s.hierarchy.groups !== this.seen.groups || s.users !== this.seen.users) {
+      // The open role's role groups — each with its scope in words and its members — and the users in them.
       const names = new Map([...s.org.productLines.rows, ...s.org.markets.rows, ...s.org.sites.rows].map((a) => [a.id, a.label || a.name]));
       const nameOf = (id: string) => names.get(id) ?? "—";
       const groups = role ? s.roleGroups(role) : [];
@@ -172,8 +165,8 @@ export class AccessPanelsComponent implements DoCheck {
           id: g.id,
           group: g,
           name: g.name,
-          scope: g.scope ? scopeLabel(g.scope, nameOf) : "—",
-          ...scopeTypeOf(g.scope ? accessScopeType(g.scope) : null),
+          scope: scopeLabel(g.scope, nameOf),
+          ...scopeTypeOf(accessScopeType(g.scope)),
           members: g.members.length,
         }))
       );
@@ -192,12 +185,7 @@ export class AccessPanelsComponent implements DoCheck {
           .sort((a, b) => a.name.localeCompare(b.name))
       );
     }
-    this.seen = { role, groups: s.groups, users: s.users };
-  }
-
-  /** A row of the role's Groups tab: that group's panel. */
-  openRoleGroup(row: Record<string, any>): void {
-    this.store.openEditGroup(row["group"] as AccessGroup);
+    this.seen = { role, groups: s.hierarchy.groups, users: s.users };
   }
 
   /** A row of the role's Users tab: that user's panel. */
@@ -209,7 +197,7 @@ export class AccessPanelsComponent implements DoCheck {
     return this.store.editingUser;
   }
 
-  /** The open user's form values: their plants those their default groups give them, their role theirs. */
+  /** The open user's form values: their plants and role — their role group's, else their own scope's and level. */
   private buildUserValue(): AccessUserFormValue | null {
     const u = this.user;
     return u

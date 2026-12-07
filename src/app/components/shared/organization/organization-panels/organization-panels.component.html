@@ -17,7 +17,7 @@
         <tb-delete-card *ngIf="store.editing && !store.bulk.length" [disabled]="store.saving" (delete)="store.askDeleteEditing()"></tb-delete-card>
       </tb-asset-form>
     </tb-panel-tab>
-    <!-- Its users: those whose own scope is it (its default groups' members) — a user's scope is set in Access › Users; a row opens that user (the dashboard has Access).
+    <!-- Its users: those whose own scope is it — a user's scope is set in Access › Users; a row opens that user (the dashboard has Access).
          Grouped by role ("Viewer (4)", + / −; their roles read from Access — without it, one list). -->
     <tb-panel-tab tab-content [shown]="tab === 'users'">
       <tb-detail-table *ngIf="store.editing" title="Users" [columns]="userColumns" [rows]="userRows" groupKey="role" [searchKeys]="['name', 'email']"

@@ -26,13 +26,10 @@ import { AccessLevel, AccessScope } from "./access.models";
 import { ORG_CUSTOMER_KEY } from "./org-placement";
 
 /**
- * The customer hierarchy beside the old access groups: Tenant → WCAN (the access owner) → a customer a market → a
- * customer a site. Who sees what comes from where a user lives and the generic "Scope" role of their role group — no
- * sync. A product line (and a pick of plants across markets) is a WCAN group with group-role grants on each of its
- * sites' "All" device and asset groups.
- *
- * Markets move one at a time: WCAN's server attribute `orgMigration` ({"enabledMarkets": ["DEV"]}) names those moved.
- * A user whose plants are all in moved markets is placed here; anyone else keeps the old groups and "Sync all".
+ * The customer hierarchy: Tenant → WCAN (the access owner) → a customer a market → a customer a site. Who sees what
+ * comes from the customer a user belongs to and the generic "Scope" role of their role group — nothing to sync. A
+ * product line (and a pick of plants across markets) is a group with group-role grants on each of its sites' "All"
+ * device and asset groups.
  */
 
 /** The generic role of a role group, by its level (the three roles to start). */
@@ -105,8 +102,6 @@ export interface OrgCheck {
 }
 
 export class OrgStore {
-  /** The market codes moved to the customer hierarchy. */
-  enabledMarkets = new Set<string>();
   customers: OrgCustomer[] = [];
   groups: OrgGroup[] = [];
   /** Role ids by name (the Scope roles, the grant roles). */
@@ -116,7 +111,7 @@ export class OrgStore {
   loaded = false;
   loading = false;
   error: string | null = null;
-  /** Entities at moved sites not owned by their site's customer (Health), as last read. */
+  /** Entities at a site not owned by their site's customer (Health), as last read. */
   misplaced: { id: string; type: "DEVICE" | "ASSET"; name: string; site: string; owner: string; target: string }[] = [];
   private ownerId = "";
 
@@ -129,14 +124,10 @@ export class OrgStore {
 
   // -- loading ---------------------------------------------------------------------------------------
 
-  /** WCAN's migration switch, every customer, the role groups and their grants (a tenant administrator's view). */
+  /** Every customer, the role groups and their grants (a tenant administrator's view). */
   load(ownerId: string): Observable<void> {
     this.ownerId = ownerId;
     this.loading = true;
-    const migration$ = this.get<{ key: string; value: any }[]>(
-      `/api/plugins/telemetry/CUSTOMER/${ownerId}/values/attributes/SERVER_SCOPE`,
-      { keys: "orgMigration" }
-    ).pipe(catchError(() => of([] as { key: string; value: any }[])));
     const customers$ = this.find({
       entityFilter: { type: "entityType", entityType: "CUSTOMER" },
       entityFields: [
@@ -156,11 +147,8 @@ export class OrgStore {
     const roles$ = this.pages<{ id: { id: string }; name: string }>("/api/roles");
     const dashGroups$ = this.get<{ id: { id: string }; name: string }[]>("/api/entityGroups/DASHBOARD").pipe(catchError(() => of([])));
     const homeGroups$ = this.get<{ id: { id: string }; name: string }[]>(`/api/entityGroups/CUSTOMER/${ownerId}/DASHBOARD`).pipe(catchError(() => of([])));
-    return forkJoin([migration$, customers$, groups$, roles$, dashGroups$, homeGroups$]).pipe(
-      switchMap(([migration, customers, groups, roles, dashGroups, homeGroups]) => {
-        const switchValue = migration.find((a) => a.key === "orgMigration")?.value;
-        const parsed = typeof switchValue === "string" ? safeJson(switchValue) : switchValue;
-        this.enabledMarkets = new Set<string>(((parsed?.enabledMarkets as string[]) ?? []).map((c) => String(c).toUpperCase()));
+    return forkJoin([customers$, groups$, roles$, dashGroups$, homeGroups$]).pipe(
+      switchMap(([customers, groups, roles, dashGroups, homeGroups]) => {
         this.roleIds = Object.fromEntries(roles.map((r) => [r.name, r.id.id]));
         this.appsGroupId = dashGroups.find((g) => g.name === ORG_APPS_GROUP)?.id.id ?? null;
         this.homeGroupId = homeGroups.find((g) => g.name === ORG_HOME_GROUP)?.id.id ?? null;
@@ -179,7 +167,7 @@ export class OrgStore {
         this.error = null;
         this.changed();
       }),
-      catchError((err) => {
+      catchError(() => {
         this.loading = false;
         this.error = "Couldn't read the customer hierarchy";
         this.changed();
@@ -204,25 +192,9 @@ export class OrgStore {
     );
   }
 
-  // -- what's moved ----------------------------------------------------------------------------------
+  // -- the customers ---------------------------------------------------------------------------------
 
-  /** A market (by its asset id) has moved to the customer hierarchy. */
-  marketEnabled(marketId: string | null | undefined): boolean {
-    const m = marketId ? this.org.markets.rows.find((x) => x.id === marketId) : null;
-    return !!m && this.enabledMarkets.has(m.name.toUpperCase());
-  }
-
-  /** A site's market has moved. */
-  siteEnabled(siteId: string): boolean {
-    const s = this.org.sites.rows.find((x) => x.id === siteId);
-    return !!s && this.marketEnabled(s.marketId);
-  }
-
-  /** Every plant picked is in a moved market: the user lives in the customer hierarchy. */
-  usesHierarchy(plantIds: string[]): boolean {
-    return this.loaded && plantIds.length > 0 && plantIds.every((id) => this.siteEnabled(id));
-  }
-
+  /** A Market's or Site's customer (by the asset's id). */
   customerOfAsset(assetId: string | null | undefined): OrgCustomer | undefined {
     return assetId ? this.customers.find((c) => c.assetId === assetId) : undefined;
   }
@@ -438,9 +410,9 @@ export class OrgStore {
 
   // -- health ----------------------------------------------------------------------------------------
 
-  /** Re-read the entities at moved sites that aren't owned by their site's customer. */
+  /** Re-read the entities at a site that aren't owned by their site's customer. */
   loadMisplaced(): Observable<void> {
-    const sites = this.org.sites.rows.filter((s) => this.siteEnabled(s.id));
+    const sites = this.org.sites.rows;
     if (!sites.length) {
       this.misplaced = [];
       return of(undefined);
@@ -515,10 +487,10 @@ export class OrgStore {
       items: wrong.map((x) => ({ id: x.s.id, name: x.c!.title, details: [`under ${x.c!.marketCode}`] })),
       fixLabel: "Move them",
       fix: wrong.length
-        ? () => this.run(wrong.filter((x) => this.marketEnabled(x.s.marketId)).map((x) => this.post(`/api/owner/CUSTOMER/${x.m!.id}/CUSTOMER/${x.c!.id}`, [])))
+        ? () => this.run(wrong.map((x) => this.post(`/api/owner/CUSTOMER/${x.m!.id}/CUSTOMER/${x.c!.id}`, [])))
         : undefined,
     });
-    // Entities at moved sites owned by their site's customer.
+    // Entities at a site owned by their site's customer.
     checks.push({
       id: "orgMisplaced",
       label: "Devices and assets not owned by their site's customer",
@@ -657,7 +629,6 @@ export class OrgStore {
         name: c?.title ?? fallback,
         depth,
         kind,
-        moved: kind === "Market" ? this.enabledMarkets.has((c?.code ?? "").toUpperCase()) : kind === "Site" ? this.enabledMarkets.has((c?.marketCode ?? "").toUpperCase()) : false,
         linked: !!c,
         groups: groups.map((g) => `${g.name} (${g.members.length})`).join(", "),
         members: groups.reduce((n, g) => n + g.members.length, 0),

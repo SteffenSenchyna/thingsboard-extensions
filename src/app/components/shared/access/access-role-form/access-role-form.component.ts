@@ -52,12 +52,11 @@ const ICON_OPTIONS: TbSelectOption[] = ACCESS_ROLE_ICONS.map((i) => ({ value: i.
  * A role's form (Access › Roles, its panel): its name, its default groups'
  * name ("Viewers"), its icon and description; what its members may do (the
  * actions grid, editable); and where it applies —
- * regional, and every product line, market and plant, some of them or none:
- * each has a default group of it. Create / Cancel always show for a new
+ * regional, and every product line, market and plant, some of them or none.
+ * Create / Cancel always show for a new
  * role; editing one, Cancel / Apply show once it differs. A default role
  * ({@link AccessRole.default}) shows as it is: every field disabled, no
- * buttons. Save emits the draft; the access store saves the roles and
- * applies this one.
+ * buttons. Save emits the draft; the access store saves the roles.
  */
 @Component({
   selector: "tb-access-role-form",
@@ -89,8 +88,6 @@ export class AccessRoleFormComponent implements OnInit, OnChanges, DoCheck {
   @Input() sites: AssetRow[] = [];
   @Input() resetKey = 0;
   @Input() saving = false;
-  /** Its apply under way ("Applying… 3 / 12"). */
-  @Input() progress: { done: number; total: number } | null = null;
   @Output() submitted = new EventEmitter<AccessRoleDraft>();
   @Output() cancelled = new EventEmitter<void>();
 
@@ -169,7 +166,7 @@ export class AccessRoleFormComponent implements OnInit, OnChanges, DoCheck {
 
   get submitLabel(): string {
     if (this.saving) {
-      return this.progress?.total ? `Applying… ${this.progress.done} / ${this.progress.total}` : "Saving…";
+      return "Saving…";
     }
     return this.creating ? "Create role" : "Apply changes";
   }

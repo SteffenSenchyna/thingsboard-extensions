@@ -24,7 +24,7 @@
   </tb-panel-tab>
 </tb-entity-detail-panel>
 
-<!-- A new user ("Create new"): a user of the access owner, in the default groups of their role at the plants picked. -->
+<!-- A new user ("Create new"): a user of the viewer's customer, in the role groups of their role at the plants picked. -->
 <tb-entity-detail-panel [open]="store.addOpen" icon="person_add" name="New user" [tabs]="tabs" [dismissible]="true" (closed)="store.closePanels()">
   <tb-panel-tab tab-content>
     <tb-access-user-form mode="add" [roles]="store.roles" [productLines]="store.productLineRows" [markets]="store.marketRows" [sites]="store.siteRows"

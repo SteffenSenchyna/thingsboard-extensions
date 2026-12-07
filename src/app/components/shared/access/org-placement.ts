@@ -22,16 +22,15 @@ import { QUIET_REQUEST } from "../value-utils";
 
 /**
  * The customer hierarchy (Tenant → WCAN → market customers → site customers): each Market and Site asset names its
- * customer in the server attribute `customerId`. A place has moved to it ("cut over") once its asset is owned by that
- * customer; its devices and assets then belong to the site's customer too (the "Place owner" step of the Device Site
- * Attributes rule chain keeps them there).
+ * customer in the server attribute `customerId`, and its asset is owned by that customer; a site's devices and assets
+ * belong to the site's customer too (the "Place owner" step of the Device Site Attributes rule chain keeps them there).
  */
 export const ORG_CUSTOMER_KEY = "customerId";
 
 /**
- * The customer an entity made at a site belongs to: the site's own customer once the site has moved to it, else null
- * (the old model: the caller's own choice — the market's owner, WCAN). Read from the site asset itself, so any user
- * who can read the site can tell.
+ * The customer an entity made at a site belongs to: the site's own customer (the one it names and is owned by), else
+ * null — a site without its customer yet (Access › Health lists it): the caller's fallback, the market's owner. Read
+ * from the site asset itself, so any user who can read the site can tell.
  */
 export function siteCustomerTarget(http: HttpClient, siteId: string | null | undefined): Observable<string | null> {
   if (!siteId) {

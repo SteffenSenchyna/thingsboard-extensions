@@ -95,15 +95,15 @@ export interface OrganizationHooks {
 }
 
 /**
- * Who else follows the Organization's edits (the access store: each product
- * line's, market's and site's default access groups). Told once an edit went
+ * Who else follows the Organization's edits (the access store: the customer
+ * hierarchy, read again once a place changes). Told once an edit went
  * through — its own work (and toasts) follow on their own.
  */
 export interface OrganizationFollower {
   /**
    * An asset was created (`before` null) or edited — or a site relinked
    * ("Edit (n)"): its row as it now is; `changed`: a site's market or
-   * product line did — what the groups covering it reach.
+   * product line did.
    */
   saved?(e: { kind: AssetKind; asset: AssetRow; before: AssetRow | null; changed?: boolean }): void;
   /** These assets were deleted. */
@@ -112,15 +112,11 @@ export interface OrganizationFollower {
   deleteNote?(e: { kind: AssetKind; assets: AssetRow[] }): string;
 }
 
-/** The access groups, as an item's panel lists them (the dashboard's `AccessStore`, which sets itself here). */
+/** The users, as an item's panel lists them (the dashboard's `AccessStore`, which sets itself here). */
 export interface OrganizationAccess {
-  /** Changes whenever the groups do (the rows rebuild then). */
-  readonly groupsVersion: unknown;
-  /** The groups are in. */
-  readonly groupsLoaded: boolean;
-  /** The groups are being read (the Sites page's loader waits for them: its Groups column). */
+  /** The users are being read (the Sites page's loader waits for them). */
   readonly groupsLoading: boolean;
-  /** Read the groups, if they weren't yet. */
+  /** Read the users, if they weren't yet. */
   loadAccess(): void;
   /** A user's row: their panel. */
   openUserOf(id: string): void;
@@ -223,7 +219,7 @@ export class OrganizationStore {
    */
   private siteLinksWanted = false;
   private followers: OrganizationFollower[] = [];
-  /** The access groups (set by the dashboard's `AccessStore`): an item's panel then has its Groups tab. */
+  /** The users (set by the dashboard's `AccessStore`): an item's panel then has its Users tab. */
   access: OrganizationAccess | null = null;
   /** The open site's devices (its panel's Devices tab: those stored at it) — null while they're read. */
   panelDevices: SiteDevice[] | null = null;
@@ -719,8 +715,8 @@ export class OrganizationStore {
   }
 
   /**
-   * Where a user of the panel's item is, on its Users tab — a product line's or a market's: their own scope as its default groups name
-   * it ("GVA (RMX)", "Richmond Lab"), none for the item's own scope; a site's users are all its own: none.
+   * Where a user of the panel's item is, on its Users tab — a product line's or a market's: their own scope by its short name
+   * ("GVA (RMX)", "Richmond Lab"), none for the item's own scope; a site's users are all its own: none.
    */
   userPlace(user: ItemUser): string {
     const item = this.editing;

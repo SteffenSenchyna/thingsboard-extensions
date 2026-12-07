@@ -48,11 +48,9 @@ import { ActivationLink, activateAccount, readActivationLink, resendActivationMa
 import type { AccessUserFormValue } from "./access-user-form/access-user-form.component";
 
 // An app's Users page — its Managers' (a role that manages members, at a plant running the app): the users of the plants they
-// manage, made, edited and taken off there. A Manager group's sync grants it (`AccessStore.setPermissions`, "Access · User manager"):
-// on each of its plants' default groups of the roles that don't manage members (Viewers, Operators) — read, create, write, add to and
-// remove from, their attributes. A Manager sees nothing beyond them: not a user's other plants, nor a user only elsewhere.
-// A plant in the customer hierarchy: its role groups belong to the site's customer, as its Managers do (a new user is made
-// there); the Scope roles grant them, no sync. There a Manager may also make another Manager.
+// manage, made, edited and taken off there. A plant's role groups belong to the site's customer, as its Managers do (a new user
+// is made there); the Scope roles grant a Manager its users. A Manager sees nothing beyond them: not a user's other plants, nor a
+// user only elsewhere. A Manager may also make another Manager.
 
 /** A plant a Manager manages users at: its Site (code and label), its market and product line (ids, from its groups' scope) and the apps running there. */
 export interface ManagedPlant {
@@ -67,13 +65,13 @@ export interface ManagedPlant {
   applications: string[];
 }
 
-/** What the viewer manages: the plants, those plants' default groups of the roles they may give, and the roles. */
+/** What the viewer manages: the plants, those plants' role groups, and the roles. */
 export interface PlantManagement {
   /** The access owner (the viewer's customer: "WCAN") — a new user's. */
   ownerId: string;
   roles: AccessRole[];
   plants: ManagedPlant[];
-  /** Each plant's default groups of the roles that don't manage members (a plant's own scope, never a market's or the region's). */
+  /** Each plant's role groups (a plant's own scope, never a market's or the region's). */
   groups: AccessGroup[];
   /** The markets and product lines the viewer may read (the plant tree's markets; the scope attributes' names). */
   markets: NamedAsset[];
@@ -92,8 +90,8 @@ const PLANT_MANAGEMENT = new WeakMap<WidgetContext, Observable<PlantManagement>>
 /**
  * What the viewer manages, read once a widget (a nested app shares Home's):
  * none for a tenant administrator (Settings › Access is theirs) or a user in
- * no group whose role manages members. A Manager's: the plant default groups
- * they may read of the roles that don't manage members — their sync's grant —
+ * no role group whose role manages members. A Manager's: the site role groups
+ * they may read (those with an `access` definition, `OrgStore.ensureGroup`'s) —
  * their plants (each Site's code, label and apps), the roles (the access
  * owner's `accessRoles` when readable, else the three to start).
  */
@@ -149,22 +147,15 @@ function loadPlantManagement(ctx: WidgetContext): Observable<PlantManagement> {
       const groups = (readable ?? [])
         .map((g): AccessGroup | null => {
           const def = parseAccess(g.additionalInfo);
-          return def ? { id: g.id.id, name: g.name, ...def, auto: def.auto || isOrgGroup(g.additionalInfo), members: [], createdTime: null } : null;
+          return def && isOrgGroup(g.additionalInfo) ? { id: g.id.id, name: g.name, ...def, members: [], createdTime: null } : null;
         })
-        .filter((g): g is AccessGroup => !!g && g.auto);
-      const orgGroups = new Set((readable ?? []).filter((g) => isOrgGroup(g.additionalInfo)).map((g) => g.id.id));
-      // A Manager: in a default group of a role that manages members.
+        .filter((g): g is AccessGroup => !!g);
+      // A Manager: in a role group of a role that manages members.
       if (!groups.some((g) => own.has(g.id) && manages(g.level))) {
         return of(NO_PLANT_MANAGEMENT);
       }
-      // Their plants' default groups of the other roles — left out, one they're in that their own role lets them see (its members).
-      const managed = groups.filter(
-        (g) =>
-          accessScopeType(g.scope) === "site" &&
-          g.scope.siteIds.length === 1 &&
-          (orgGroups.has(g.id) || !manages(g.level)) &&
-          !(own.has(g.id) && role(g.level)?.actions.includes("members.view") && !orgGroups.has(g.id))
-      );
+      // Their plants' role groups.
+      const managed = groups.filter((g) => accessScopeType(g.scope) === "site" && g.scope.siteIds.length === 1);
       const siteIds = [...new Set(managed.map((g) => g.scope.siteIds[0]))];
       if (!siteIds.length) {
         return of(NO_PLANT_MANAGEMENT);
@@ -198,7 +189,7 @@ function loadPlantManagement(ctx: WidgetContext): Observable<PlantManagement> {
   );
 }
 
-/** A role group of the customer hierarchy (Users page: "Richmond Lab · Viewers" in the site's customer). */
+/** A role group of the customer hierarchy ("Richmond Lab · Viewers" in the site's customer). */
 function isOrgGroup(info: unknown): boolean {
   const a = info && typeof info === "object" ? (info as Record<string, any>)["access"] : null;
   return !!a && a.org === true;
@@ -261,7 +252,7 @@ export interface PlantUser {
   lastName: string;
   /** "First Last", "" for none. */
   name: string;
-  /** The managed default groups they're in (ids). */
+  /** The managed role groups they're in (ids). */
   groupIds: string[];
   /** Their plants among those managed (ids, in the plants' order). */
   plantIds: string[];
@@ -304,12 +295,12 @@ export interface PlantUsersNotices {
  * run the app, its filters (search, Roles, Sites), the user's panel and a new
  * user's — `tb-plant-users` (the table), `tb-plant-users-panels` (the
  * dashboard root); the dashboard's sidebar binds the filters. A new user is made
- * in the picked plants' default groups of their role (one request, PE's
+ * in the picked plants' role groups of their role (one request, PE's
  * `entityGroupIds`), activated for Google sign-in or sent the activation;
  * an edit moves them among those groups; "Remove access" takes them out of
  * every one the viewer manages — the account stays, never deleted, and so do
  * their other plants. Their scope attributes are written while all their
- * access is at the plants managed (else "Sync all" puts them right).
+ * access is at the plants managed.
  */
 export class PlantUsersStore {
   management: PlantManagement = NO_PLANT_MANAGEMENT;
@@ -319,7 +310,7 @@ export class PlantUsersStore {
   siteRows: AssetRow[] = [];
   marketRows: AssetRow[] = [];
   productLineRows: AssetRow[] = [];
-  /** The roles a Manager gives: those that don't manage members with a default group at the plants. */
+  /** The roles a Manager gives: those with a role group at the plants. */
   roles: AccessRole[] = [];
   loaded = false;
   users: PlantUser[] = [];
@@ -388,13 +379,13 @@ export class PlantUsersStore {
       });
   }
 
-  /** The managed default groups at the app's plants. */
+  /** The managed role groups at the app's plants. */
   private get groups(): AccessGroup[] {
     const plantIds = new Set(this.plants.map((p) => p.id));
     return this.management.groups.filter((g) => plantIds.has(g.scope.siteIds[0]));
   }
 
-  /** The plant's default group of a role (none: undefined). */
+  /** The plant's role group of a role (none: undefined). */
   private groupAt(plantId: string, level: AccessLevel): AccessGroup | undefined {
     return this.groups.find((g) => g.scope.siteIds[0] === plantId && g.level === level);
   }
@@ -606,7 +597,7 @@ export class PlantUsersStore {
     };
   }
 
-  /** The default groups the plants and role picked become (a plant without one of the role: none). */
+  /** The role groups the plants and role picked become (a plant without one of the role: none). */
   private groupsFor(plantIds: string[], level: AccessLevel): { groups: AccessGroup[]; missing: string[] } {
     const groups: AccessGroup[] = [];
     const missing: string[] = [];
@@ -622,7 +613,7 @@ export class PlantUsersStore {
   }
 
   /**
-   * A new user of the access owner, in the picked plants' default groups of
+   * A new user of the viewer's customer, in the picked plants' role groups of
    * their role (made in all at once); their scope and role saved; then —
    * Google — activated at once, else the activation email (or its link).
    */
@@ -762,7 +753,7 @@ export class PlantUsersStore {
     return `${u.name || u.email} loses access to ${plants.join(", ") || "these plants"}. Their account and any access at other plants stay.`;
   }
 
-  /** "Remove access": the user out of every default group managed they're in; their scope cleared when it was all there. */
+  /** "Remove access": the user out of every role group managed they're in; their scope cleared when it was all there. */
   confirmRemove(): void {
     const u = this.removeConfirm;
     this.removeConfirm = null;
@@ -850,8 +841,7 @@ export class PlantUsersStore {
    * keys): a plant scope of the plants picked — written only while all their
    * access is at the app's plants managed (their attributes name no other
    * plant); none left, removed. Else left as they are: the page doesn't touch
-   * the rest, and "Sync all" puts them right from the groups. Never fails:
-   * a write refused is left to "Sync all" too (the console says so).
+   * the rest. Never fails: a write refused is left as it is (the console says so).
    */
   private saveScope(userId: string, plantIds: string[], level: AccessLevel): Observable<unknown> {
     const managed = new Set(this.plants.map((p) => p.id));
@@ -883,7 +873,7 @@ export class PlantUsersStore {
           );
         }),
         catchError((err) => {
-          console.warn(`[access] a user's scope attributes not saved (Sync all puts them right)${apiMessage(err)}`);
+          console.warn(`[access] a user's scope attributes not saved${apiMessage(err)}`);
           return of(null);
         })
       );

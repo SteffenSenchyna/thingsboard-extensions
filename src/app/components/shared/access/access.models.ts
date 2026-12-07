@@ -15,36 +15,27 @@
 ///
 
 import { SectionNavItem } from "../section-nav/section-nav.component";
-import { AssetKind, AssetRow, lineWithin } from "../organization/organization.models";
+import { AssetRow, lineWithin } from "../organization/organization.models";
 import type { DataTableColumn } from "../data-table/data-table.component";
 import { CREATED_ON_COLUMN } from "../time-format";
 
 /**
- * Access: who sees what, by sites alone — the Organization's hierarchy
- * (product line › market › site). An **access group** is a ThingsBoard user
- * group of the access owner ("WCAN") holding its definition — a scope, a
- * level and its other dashboards — in its additional info; syncing it
- * ({@link AccessStore.syncGroup}) keeps three entity groups (every device of
- * its scope's sites, its scope's assets with the Application assets of the
- * apps running there, those apps' dashboards and its own) and the group
- * permissions on them; the default home (Home) opens for every user of the
- * owner through one grant of its own. Applications grant nothing: an app runs
- * at a plant with a device of its device profiles. A user's access is the
- * groups they're in; every user lands on the default home (Home), whatever
- * their groups.
+ * Access: who sees what, by the **customer hierarchy** — the tenant's WCAN
+ * customer, its market customers, their site customers (each Market and Site
+ * asset names its customer, `customerId`). A site's devices and assets belong
+ * to the site's customer; a customer's users see what it and the customers
+ * under it own. Each customer has **role groups** — ThingsBoard user groups
+ * ("Richmond Lab · Viewers"), made on first use (`OrgStore.ensureGroup`) with
+ * the Scope roles' grants; product-line groups sit at WCAN with grants on
+ * their sites' customers. Every user lands on the default home (Home).
  *
- * A **role** (Access › Roles) is a template of access: what its members may
- * do (its actions) and the scope items it applies to. Each item a role
- * applies to —
- * regional, a product line, a market, a plant — has a **default group** of it
- * ("Richmond Lab · Viewers"): made with the item (the Access Lifecycle rule
- * chain, for a role applying to every item of its kind) or when the role is
- * applied, deleted with the item. A user is given a role and the plants they
- * have access to, and is in that role's default groups for them — the
- * region's when it's every plant, a market's when it's all of its plants,
- * else each plant's ({@link plantPickScopes}); a user can be in several
- * default groups. Other groups can be added after. Viewer, Operator and
- * Manager are the roles to start (kept by id).
+ * A **role** (Access › Roles, kept on the access owner's `accessRoles`) is a
+ * template of access: what its members may do (its actions). A user is given
+ * a role and the plants they have access to: every plant places them in
+ * WCAN, all of a market's plants in the market's customer, one plant in the
+ * site's — each in its role group of the role. Their scope and level are kept
+ * as server attributes on the user too. Viewer, Operator and Manager are the
+ * roles to start (kept by id).
  */
 
 /** A group's (and a user's) role: its id among the roles ({@link AccessRole.id}). */
@@ -63,8 +54,8 @@ export interface AccessActionRow {
 }
 
 /**
- * The actions a role can have — the forms' grid (`tb-access-level-actions`)
- * and what a group's sync grants (`setPermissions`): devices (read; edit
+ * The actions a role can have — the forms' grid (`tb-access-level-actions`):
+ * devices (read; edit
  * attributes and settings; send commands), assets (read; edit), dashboards
  * (open), alarms (read; acknowledge and clear) and the group's members (see;
  * add and remove). An edit or a control takes the view with it.
@@ -86,7 +77,7 @@ export interface AccessRoleTargets {
   ids: string[];
 }
 
-/** The scope items a role applies to: each has a default group of it. */
+/** The scope items a role applies to. */
 export interface AccessRoleScope {
   regional: boolean;
   productLines: AccessRoleTargets;
@@ -99,7 +90,7 @@ export interface AccessRole {
   id: string;
   /** One member's name: "Viewer". */
   label: string;
-  /** Its default groups' — several members': "Viewers" ("Richmond Lab · Viewers"). */
+  /** Several members': "Viewers" ("Richmond Lab · Viewers"). */
   plural: string;
   icon: string;
   description: string;
@@ -121,7 +112,7 @@ const EVERY: AccessRoleTargets = { all: true, ids: [] };
 const EVERYWHERE: AccessRoleScope = { regional: true, productLines: EVERY, markets: EVERY, sites: EVERY };
 export const NOWHERE: AccessRoleScope = { regional: false, productLines: { all: false, ids: [] }, markets: { all: false, ids: [] }, sites: { all: false, ids: [] } };
 
-/** The roles to start — each scope item's three default groups before Roles existed (their ids kept: the groups and users name them). */
+/** The roles to start (their ids kept: the groups and users name them). */
 export const BUILT_IN_ROLES: AccessRole[] = [
   {
     id: "viewer",
@@ -241,22 +232,6 @@ export function roleBreadth(role: AccessRole | undefined): number {
   return role?.actions.length ?? 0;
 }
 
-/** Whether a role applies to a scope (its default group of the role belongs there): regional, a product line, a market or a plant picked or every one. */
-export function roleAppliesTo(role: AccessRole, scope: AccessScope): boolean {
-  const t = role.appliesTo;
-  switch (accessScopeType(scope)) {
-    case "site":
-      return scope.siteIds.length === 1 && (t.sites.all || t.sites.ids.includes(scope.siteIds[0]));
-    case "market":
-      // A market filtered to a product line: its market's.
-      return !!scope.marketId && (t.markets.all || t.markets.ids.includes(scope.marketId));
-    case "productLine":
-      return !!scope.productLineId && (t.productLines.all || t.productLines.ids.includes(scope.productLineId));
-    default:
-      return t.regional;
-  }
-}
-
 /** Where a role applies, in words: "Regional, every product line, 3 markets, every plant" ("Nowhere" for none). */
 export function roleScopeText(role: AccessRole): string {
   const t = role.appliesTo;
@@ -284,7 +259,7 @@ export interface AccessScope {
   marketId: string | null;
   /**
    * A plant scope's plants — a group's one (its product line and market then describe it); a user's, every plant they
-   * have access to when that's more than one default group (the product line and market they all share, if any). Empty:
+   * have access to when that's more than one plant (the product line and market they all share, if any). Empty:
    * every site the product line / market allow.
    */
   siteIds: string[];
@@ -306,21 +281,7 @@ export function accessScopeType(scope: AccessScope): AccessScopeType {
   return scope.marketId ? "market" : scope.productLineId ? "productLine" : "all";
 }
 
-/**
- * The entity groups that carry a group's access (ids; "" until first synced).
- * `dashboards` is the tenant's (the apps' dashboards are): a group only holds
- * its owner's entities. The default home is shared once with every user
- * instead (`AccessStore.shareDefaultHome`).
- */
-export interface AccessBlocks {
-  devices: string;
-  assets: string;
-  dashboards: string;
-}
-
-const NO_BLOCKS: AccessBlocks = { devices: "", assets: "", dashboards: "" };
-
-/** An access group: a user group of the access owner, with its definition. */
+/** A role group with its access definition (`additionalInfo.access`: a site's role groups, `OrgStore.ensureGroup`'s) — an app's Users page reads them. */
 export interface AccessGroup {
   /** The user group's id. */
   id: string;
@@ -328,19 +289,11 @@ export interface AccessGroup {
   description: string;
   scope: AccessScope;
   level: AccessLevel;
-  /** Other dashboards it opens, beyond those of the apps running in its scope (ids) — a site's own reports. */
-  dashboardIds: string[];
-  blocks: AccessBlocks;
-  /** One of its scope's three default groups (a level each): made with the scope's item, deleted with it — its scope and level are fixed. */
-  auto: boolean;
   /** Its members (user ids). */
   members: string[];
   /** When its user group was made (null unknown). */
   createdTime: number | null;
 }
-
-/** What the group form saves. */
-export type AccessGroupDraft = Pick<AccessGroup, "name" | "description" | "scope" | "level" | "dashboardIds">;
 
 /**
  * Keys of a user's additional info older access wrote for where they opened — the app Home opened on (`homeStartApp`)
@@ -371,11 +324,11 @@ export interface AccessUser {
    */
   homeOutdated: boolean;
   /**
-   * Their scope (server attributes on the user — the Users table's and its filters'): their one default group's, else
+   * Their scope (server attributes on the user — the Users table's and its filters'): their role group's, else
    * a plant scope listing their plants; null for none set.
    */
   scope: AccessScope | null;
-  /** Their level (a server attribute): the role of their default groups; null for none set. */
+  /** Their level (a server attribute): their role; null for none set. */
   level: AccessLevel | null;
   /**
    * A tenant-level user (the Tenant scope — ThingsBoard's tenant administrators and tenant users): no scope, level or
@@ -493,11 +446,7 @@ export function accessListSwitch(from: string, to: string): boolean {
 
 // -- stored definition ---------------------------------------------------------------------------
 
-/**
- * A group's definition out of its user group's additional info; null: not an access group. Older definitions carry
- * `appIds` (apps granted to the group) and `startApp` / `homeDashboardId` (where its members opened): read past,
- * ignored — a save writes the definition without them.
- */
+/** A group's definition out of its user group's additional info (`access`); null: it has none. */
 export function parseAccess(info: unknown): Omit<AccessGroup, "id" | "name" | "members" | "createdTime"> | null {
   const a = info && typeof info === "object" ? (info as Record<string, any>)["access"] : null;
   if (!a || typeof a !== "object") {
@@ -508,44 +457,14 @@ export function parseAccess(info: unknown): Omit<AccessGroup, "id" | "name" | "m
   const level: AccessLevel = typeof a.level === "string" && a.level ? a.level : "viewer";
   const ids = (x: unknown) => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string" && !!v) : []);
   const id = (x: unknown) => (typeof x === "string" && x ? x : null);
-  const b = a.blocks ?? {};
   return {
     description: typeof (info as any).description === "string" ? (info as any).description : "",
     scope: { productLineId: id(s.productLineId), marketId: id(s.marketId), siteIds: ids(s.siteIds) },
     level,
-    dashboardIds: ids(a.dashboardIds),
-    blocks: { devices: id(b.devices) ?? "", assets: id(b.assets) ?? "", dashboards: id(b.dashboards) ?? "" },
-    auto: a.auto === true,
-  };
-}
-
-/** A group's additional info: the user group's own, its description and its definition. */
-export function accessInfo(base: Record<string, any> | null | undefined, g: AccessGroupDraft & { blocks?: AccessBlocks; auto?: boolean }): Record<string, any> {
-  return {
-    ...(base ?? {}),
-    description: g.description,
-    access: {
-      v: 1,
-      scope: g.scope,
-      level: g.level,
-      dashboardIds: g.dashboardIds,
-      blocks: g.blocks ?? NO_BLOCKS,
-      ...(g.auto ? { auto: true } : {}),
-    },
   };
 }
 
 // -- scopes ----------------------------------------------------------------------------------------
-
-/**
- * Relation types by which a market's entity applies across its sites — its
- * fuel codes (a market's user / vehicle code works at every station of it):
- * it applies at the market's sites an app owning its profile runs at (the
- * Fuel app's), and an access group whose scope holds one of those takes it, a
- * plant's too. (A market's other entities — its trucks — only a scope of the
- * market or wider.) A site's own (a site code) comes with the site.
- */
-export const SITE_WIDE_RELATIONS = ["FuelUser", "FuelVehicle"];
 
 /**
  * The sites a scope covers, out of the Organization's (each with its market
@@ -560,18 +479,6 @@ export function scopeSites(scope: AccessScope, sites: AssetRow[], productLines: 
   return sites.filter(
     (s) => (!scope.productLineId || lineWithin(s.productLineId, scope.productLineId, productLines)) && (!scope.marketId || s.marketId === scope.marketId)
   );
-}
-
-/**
- * The applications running in a scope (their ids): those at one of its sites
- * — an app runs at a plant with a device of its device profiles; the
- * "Application Sites" rule chain keeps an Application → site relation each
- * (`appSites`: `ApplicationStore.sites`, each app's sites). A group's apps:
- * their Application assets and dashboards are shared with it.
- */
-export function appsRunningIn(scope: AccessScope, sites: AssetRow[], productLines: AssetRow[], appSites: ReadonlyMap<string, string[]>): string[] {
-  const inScope = new Set(scopeSites(scope, sites, productLines).map((s) => s.id));
-  return [...appSites.entries()].filter(([, at]) => at.some((id) => inScope.has(id))).map(([id]) => id);
 }
 
 /**
@@ -654,80 +561,6 @@ export function accessUserName(u: { name: string; email: string }): string {
   return u.name || u.email;
 }
 
-// -- scope choices (the scope picker) ---------------------------------------------------------------
-
-/** A scope as the scope picker holds it: its type (an empty pick is still its own type) and the scope. */
-export interface AccessScopeChoice {
-  type: AccessScopeType;
-  scope: AccessScope;
-}
-
-export function scopeChoiceOf(scope: AccessScope | null | undefined): AccessScopeChoice {
-  const sc = scope ?? EVERYTHING;
-  return { type: accessScopeType(sc), scope: { productLineId: sc.productLineId, marketId: sc.marketId, siteIds: [...sc.siteIds] } };
-}
-
-/** The choice's own pick is made: a product line, a market, a plant — with its product line and market (regional needs none). */
-export function scopeChoiceComplete(c: AccessScopeChoice): boolean {
-  switch (c.type) {
-    case "productLine":
-      return !!c.scope.productLineId;
-    case "market":
-      return !!c.scope.marketId;
-    case "site":
-      return c.scope.siteIds.length === 1 && !!c.scope.productLineId && !!c.scope.marketId;
-    default:
-      return true;
-  }
-}
-
-/**
- * A scope (a group's) lies within another (a user's): regional takes any; a
- * product line takes itself or a sub line of it, a market filtered to either,
- * or a plant of either; a market (filtered to a product line or not) takes
- * itself — with any or that filter (or its sub line) — or a plant in it; a
- * plant takes only itself. `sites`: the Organization's, with their market and
- * product line; `productLines`: theirs (the sub lines).
- */
-export function scopeWithin(
-  inner: AccessScope,
-  outer: AccessScope,
-  sites: { id: string; marketId?: string | null; productLineId?: string | null }[],
-  productLines: AssetRow[] = []
-): boolean {
-  const t = accessScopeType(outer);
-  const ti = accessScopeType(inner);
-  if (t === "all") {
-    return true;
-  }
-  if (ti === "all") {
-    return false;
-  }
-  const siteOf = new Map(sites.map((x) => [x.id, x]));
-  const plants = (fits: (x: { marketId?: string | null; productLineId?: string | null }) => boolean) =>
-    inner.siteIds.every((id) => {
-      const x = siteOf.get(id);
-      return !!x && fits(x);
-    });
-  const inLine = (lineId: string | null | undefined) => lineWithin(lineId, outer.productLineId, productLines);
-  if (t === "productLine") {
-    if (ti === "site") {
-      return plants((x) => inLine(x.productLineId));
-    }
-    return inLine(inner.productLineId); // the product line itself (or a sub line), or a market filtered to either
-  }
-  if (t === "market") {
-    if (ti === "market") {
-      return inner.marketId === outer.marketId && (!outer.productLineId || inLine(inner.productLineId));
-    }
-    if (ti === "site") {
-      return plants((x) => x.marketId === outer.marketId && (!outer.productLineId || inLine(x.productLineId)));
-    }
-    return false;
-  }
-  return ti === "site" && inner.siteIds.every((id) => outer.siteIds.includes(id));
-}
-
 /**
  * A scope as server attributes (a group's, a user's) — plain strings, so
  * filters and entity queries can use them: `scopeType`, `scope` (in words),
@@ -767,53 +600,18 @@ export function levelFromAttribute(value: unknown): AccessLevel | null {
   return typeof value === "string" && value ? value : null;
 }
 
-/**
- * An entity group the access sync made (a group's Devices / Assets /
- * Dashboards): flagged `additionalInfo.autoGenerated` — or, one a sync hasn't
- * marked yet, named "Access · … · Devices" (Assets, Dashboards). Lists of an
- * entity's groups leave them out.
- */
-export function isAutoGeneratedGroup(g: { name?: string; additionalInfo?: any }): boolean {
-  return g.additionalInfo?.autoGenerated === true || /^Access · .+ · (Devices|Assets|Dashboards)$/.test(g.name ?? "");
-}
-
 // -- the Groups and Users pages' filters ------------------------------------------------------------
 
 /**
- * The Groups table's columns, in order (all shown until the user picks with
- * "Customize columns" — the store's `groupColumns`). The name capped, cut
- * with "…" past it (the full text in a bubble on hover); the
- * other columns in full — the scope a column per level of the hierarchy
- * (sorted by the scope's breadth, then its words).
+ * The Groups list's columns (the customer hierarchy), in order — all shown
+ * until the user picks with "Customize columns" (the store's `groupColumns`).
  */
-export const ACCESS_GROUP_COLUMNS: DataTableColumn[] = [
-  { key: "name", phone: "title", header: "Name", emphasis: "strong", maxWidth: "260px" },
-  { key: "scope", phone: "sub", header: "Scope", sortValue: (row) => `${row["scopeOrder"]}|${row["scopeText"]}` },
-  // The product line, market and plant by their names (their codes), each label in a bubble on hover.
-  { key: "productLine", phone: "hide", header: "Product line", tooltipKey: "productLineLabel" },
-  { key: "market", phone: "hide", header: "Market", tooltipKey: "marketLabel" },
-  { key: "plant", phone: "hide", header: "Plant", tooltipKey: "plantLabel" },
-  { key: "level", phone: "sub", header: "Role" },
-  { key: "members", phone: "trail", header: "Members" },
-  CREATED_ON_COLUMN,
+export const ACCESS_CUSTOMER_COLUMNS: DataTableColumn[] = [
+  { key: "name", phone: "title", header: "Customer", emphasis: "strong" },
+  { key: "kind", phone: "sub", header: "Level", nowrap: true },
+  { key: "groups", phone: "note", header: "Role groups" },
+  { key: "members", phone: "trail", header: "Members", count: { label: "members" } },
 ];
-
-/**
- * Access › Groups as a matrix: the Groups table's own leading columns (the
- * scope item, its scope a column per level), then a column a role — its key
- * {@link ACCESS_MATRIX_ROLE} + the role's id, its cell the item's default
- * group of the role: its members.
- */
-export const ACCESS_MATRIX_COLUMNS = ["name", "scope", "productLine", "market", "plant"];
-export const ACCESS_MATRIX_ROLE = "role:";
-
-/** The matrix's columns for these roles: {@link ACCESS_MATRIX_COLUMNS} (those of `shown`, the name always), then a count column a role. */
-export function accessMatrixColumns(roles: AccessRole[], shown: string[] = ACCESS_MATRIX_COLUMNS): DataTableColumn[] {
-  return [
-    ...ACCESS_GROUP_COLUMNS.filter((c) => ACCESS_MATRIX_COLUMNS.includes(c.key) && (c.key === "name" || shown.includes(c.key))),
-    ...roles.map((r): DataTableColumn => ({ key: `${ACCESS_MATRIX_ROLE}${r.id}`, header: r.plural, count: { label: "members" }, phone: "meta" })),
-  ];
-}
 
 /** The Roles table's columns, in order (all shown until the user picks — the store's `roleColumns`). */
 export const ACCESS_ROLE_COLUMNS: DataTableColumn[] = [
@@ -844,8 +642,7 @@ export const ACCESS_USER_COLUMNS: DataTableColumn[] = [
 /** What the filters match on (`tb-access-filters`): a scope's type, product line and market and the level — and a role's permissions (`actions`). */
 export type AccessFacet = "scopes" | "productLines" | "markets" | "sites" | "levels" | "actions";
 
-/** The Groups page's facets, and the Users page's — both with the Sites tree in the Market filter's place (the plants a scope covers). */
-export const ACCESS_GROUP_FACETS: AccessFacet[] = ["scopes", "productLines", "sites", "levels"];
+/** The Users page's facets — the Sites tree in the Market filter's place (the plants a scope covers). The Groups list has none: its search alone. */
 export const ACCESS_USER_FACETS: AccessFacet[] = ["scopes", "productLines", "sites", "levels"];
 /** The Roles page's: where a role applies (its kinds of scope item, as a scope's type) and its permissions (the actions grid's rows). */
 export const ACCESS_ROLE_FACETS: AccessFacet[] = ["scopes", "actions"];
@@ -858,8 +655,7 @@ export const NO_SCOPE = "none";
 export const ALL_FACET_VALUES = "";
 
 /**
- * A page's filters (its sidebar column): the search, whether the default
- * groups show (the Groups page), and each facet's picks (none: any). A facet
+ * A page's filters (its sidebar column): the search, and each facet's picks (none: any). A facet
  * value "" is one that takes every one — every product line or market.
  */
 export interface AccessFilter {
@@ -867,13 +663,10 @@ export interface AccessFilter {
   searchText: string;
   /** What the table searches for (the box's terms and its text). */
   search: string[];
-  showDefault: boolean;
-  /** Groups: those with no members hidden. */
-  hideEmpty: boolean;
   scopes: string[];
   productLines: string[];
   markets: string[];
-  /** Users and Groups: the sites picked in the Sites tree (site ids). */
+  /** Users: the sites picked in the Sites tree (site ids). */
   sites: string[];
   levels: string[];
   /** Roles: the actions grid's rows (`AccessActionRow.key`) a role has an action in. */
@@ -884,8 +677,6 @@ export const NO_ACCESS_FILTER: AccessFilter = {
   searchTerms: [],
   searchText: "",
   search: [],
-  showDefault: false,
-  hideEmpty: false,
   scopes: [],
   productLines: [],
   markets: [],
@@ -894,44 +685,12 @@ export const NO_ACCESS_FILTER: AccessFilter = {
   actions: [],
 };
 
-// -- default groups (three a scope item: a level each) ----------------------------------------------
+// -- scope names ------------------------------------------------------------------------------------
 
 /**
- * What identifies a scope (two default groups of one level are the same
- * scope's): its type and item — a plant's own id (its product line and
- * market only describe it), a market's with its product line filter.
- */
-export function scopeKey(scope: AccessScope): string {
-  switch (accessScopeType(scope)) {
-    case "site":
-      return `site:${[...scope.siteIds].sort().join(",")}`;
-    case "market":
-      return `market:${scope.marketId}:${scope.productLineId ?? ""}`;
-    case "productLine":
-      return `productLine:${scope.productLineId}`;
-    default:
-      return "all";
-  }
-}
-
-/**
- * A default group's name: its scope — without its type — and its role's
- * members ({@link AccessRole.plural}): a product line and a market by their
- * names (their codes), a plant by its label: "GVA (RMX) · Viewers", "RMX ·
- * Operators", "Richmond Lab · Viewers", "Regional · Managers". (The Access
- * Lifecycle rule chain names the groups it makes, and renames them, the same
- * way; the description keeps the type: "Product line · RMX: its default
- * operator group.")
- */
-export function defaultGroupName(scope: AccessScope, plural: string, codeOf: (id: string) => string, labelOf: (id: string) => string): string {
-  return `${scopeShortName(scope, codeOf, labelOf)} · ${plural}`;
-}
-
-/**
- * A scope's own name — its default groups' name before the level: a plant's
- * label ("Richmond Lab"), a market's code with its product line's ("GVA
- * (RMX)"), a product line's code ("RMX"), "Regional". The Groups table's
- * similarity grouping names a scope's summary row so.
+ * A scope's own name: a plant's label ("Richmond Lab"), a market's code with
+ * its product line's ("GVA (RMX)"), a product line's code ("RMX"),
+ * "Regional".
  */
 export function scopeShortName(scope: AccessScope, codeOf: (id: string) => string, labelOf: (id: string) => string): string {
   switch (accessScopeType(scope)) {
@@ -946,84 +705,7 @@ export function scopeShortName(scope: AccessScope, codeOf: (id: string) => strin
   }
 }
 
-/** An Organization item's own scope: a product line's, a market's, a plant's (with its product line and market). */
-export function itemScope(kind: AssetKind, item: AssetRow): AccessScope {
-  switch (kind) {
-    case "productLine":
-      return { productLineId: item.id, marketId: null, siteIds: [] };
-    case "market":
-      return { productLineId: null, marketId: item.id, siteIds: [] };
-    default:
-      return { productLineId: item.productLineId ?? null, marketId: item.marketId ?? null, siteIds: [item.id] };
-  }
-}
-
-/**
- * The Organization items a scope stands on — deleting one takes the groups of
- * this scope with it: a plant's own (its product line and market only
- * describe it), a market's and its product line filter, a product line's.
- */
-export function scopeItems(scope: AccessScope): string[] {
-  switch (accessScopeType(scope)) {
-    case "site":
-      return [...scope.siteIds];
-    case "market":
-      return [scope.marketId!, ...(scope.productLineId ? [scope.productLineId] : [])];
-    case "productLine":
-      return [scope.productLineId!];
-    default:
-      return [];
-  }
-}
-
 // -- a user's plants (the user form's tree) ----------------------------------------------------------
-
-/**
- * The default groups' scopes a user's plants and role become — each the
- * broadest the role applies to: every plant ticked, the region's; else every
- * plant of a market ticked, that market's (no product line); every other
- * plant, its own (with its product line and market). Plants not in `sites`
- * are left out; none ticked: none. A plant or market added later then comes
- * with the region's or the market's group.
- */
-export function plantPickScopes(plantIds: string[], role: AccessRole | undefined, sites: AssetRow[], markets: AssetRow[]): AccessScope[] {
-  const picked = new Set(plantIds);
-  const chosen = sites.filter((s) => picked.has(s.id));
-  if (!chosen.length) {
-    return [];
-  }
-  const applies = (scope: AccessScope) => !role || roleAppliesTo(role, scope);
-  if (chosen.length === sites.length && applies(EVERYTHING)) {
-    return [EVERYTHING];
-  }
-  const scopes: AccessScope[] = [];
-  const covered = new Set<string>();
-  for (const m of markets) {
-    const own = sites.filter((s) => s.marketId === m.id);
-    const scope: AccessScope = { productLineId: null, marketId: m.id, siteIds: [] };
-    if (own.length && own.every((s) => picked.has(s.id)) && applies(scope)) {
-      scopes.push(scope);
-      own.forEach((s) => covered.add(s.id));
-    }
-  }
-  for (const s of chosen) {
-    if (!covered.has(s.id)) {
-      scopes.push({ productLineId: s.productLineId ?? null, marketId: s.marketId ?? null, siteIds: [s.id] });
-    }
-  }
-  return scopes;
-}
-
-/**
- * The plants some groups give (ids, in the sites' order): each one's scope's
- * sites — a regional group's every plant; a market's its plants (of its
- * product line, when it names one); a product line's, its sub lines' too; a
- * plant's, the plant. A user's default groups: the plants their form ticks.
- */
-export function plantsOfGroups(groups: AccessGroup[], sites: AssetRow[], productLines: AssetRow[]): string[] {
-  const ids = new Set(groups.flatMap((g) => scopeSites(g.scope, sites, productLines).map((s) => s.id)));
-  return sites.filter((s) => ids.has(s.id)).map((s) => s.id);
-}
 
 /** A plant scope of several plants (a user's scope attributes): those of `plantIds` in the list, and the product line and market they all share, if any. */
 export function plantsScope(plantIds: string[], sites: AssetRow[]): AccessScope {
