@@ -27,7 +27,9 @@ showing °F has its thresholds in °F) — from what the **"QC compliance"
 calculated fields** store as each reading comes in, never the raw
 readings (a month's took 64 s: 526 reads, 12.8 MB, six timing out —
 29 November 2026). One SCRIPT field a channel on the four QC profiles
-("QC compliance · Channel 1 / 2", "· Temperature / Humidity"; a channel
+("QC compliance · Channel 1 / 2", the TS302-V2's "· Channel 1 / 2 humidity"
+— a temperature-and-humidity probe's `humidityChnN`, its range the shared
+`humidityChnNAlarmConfig`, sent down as the temperature ones — and "· Temperature / Humidity"; a channel
 that never reports stops only its own), its rolling argument the
 channel's last 600 readings over a year (~22 KB of state, under
 ThingsBoard's 32 KB): a gap is always seen, and a History replay up to

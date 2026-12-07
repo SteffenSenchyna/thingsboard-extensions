@@ -22,7 +22,9 @@ once (the pointer along the severity boxes, the rail, a button group) —
 transition ending (the shown mixin marks it `--tb-tip-shown: 1`), and while
 warm the root's `--tb-tip-delay: 0s` zeroes the mixin's delay; `matTooltip`
 always waits. A tap and a chart's tooltip, which follows the pointer, show
-at once) (and hide with a
+at once — and so does **an info icon's** (the "i" in a circle: `tb-info-icon`,
+a label's, any `tbTip` on an `info` / `help` icon alone, `isInfoIcon`), with no
+wait ever: the note is all the icon is for — the user's pick, 7 December 2026) (and hide with a
 quick fade), in all dashboards. Timing is central — no per-dashboard setting:
 - `matTooltip`: `provideTbTooltipDefaults()` (`components/shared/tooltip-defaults.ts`)
   is registered once on `ThingsboardExtensionWidgetsModule`, so every widget

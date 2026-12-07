@@ -126,6 +126,25 @@ function cachedRailExpanded(): boolean {
   }
 }
 
+/** The app whose page was last shown, by its entry's id: this browser's, so a reload on the Alarms keeps its pages open. */
+const RAIL_LAST_APP_CACHE_KEY = "tb-ext-rail-last-app";
+
+function cachedLastApp(): string | null {
+  try {
+    return window.localStorage.getItem(RAIL_LAST_APP_CACHE_KEY);
+  } catch {
+    return null; // storage blocked: the page shown's app alone
+  }
+}
+
+function cacheLastApp(id: string): void {
+  try {
+    window.localStorage.setItem(RAIL_LAST_APP_CACHE_KEY, id);
+  } catch {
+    // storage blocked: kept for this page only
+  }
+}
+
 function cacheRailExpanded(expanded: boolean): void {
   try {
     window.localStorage.setItem(RAIL_EXPANDED_CACHE_KEY, expanded ? "1" : "0");
@@ -146,7 +165,7 @@ function cacheRailExpanded(expanded: boolean): void {
  * top) — the active one marked, a click opens it; the item is active while
  * it or one of them is. Expanded (the toggle first at its foot — the user's pick, kept in their settings: {@link ctx}) it's a
  * list: each entry's icon and name, the page shown on the brand tint, an app's pages folding open under it (its own open to
- * start), no bubbles — its width easing open and shut, the list look kept until it has eased shut (nothing jumps). An entry
+ * start; kept open on the Alarms, shut once another app's page shows), no bubbles — its width easing open and shut, the list look kept until it has eased shut (nothing jumps). An entry
  * pressed puts its bubble down until the pointer leaves it. On a phone (the dashboard root's `tb-phone`, `tbDashboardRoot`) it's
  * no column but a title bar over the page's top, UniFi's — glass, the page scrolling up under it: the app picker's capsule at its
  * start (the app shown, its page muted; `tb-app-picker`: the apps, or every page) — on Home's own page the user's initials (the
@@ -418,16 +437,34 @@ export class NavRailComponent implements OnChanges, AfterViewInit {
     this.zone.runOutsideAngular(() => entry.addEventListener("mouseleave", () => entry.classList.remove("nr-pressed"), { once: true }));
   }
 
-  /** Expanded: the apps whose pages the user folded open, and those they folded shut (the page shown's own starts open). */
-  private readonly pagesOpened = new Set<string>();
-  private readonly pagesFolded = new Set<string>();
+  /**
+   * Expanded: the app whose page was last shown ({@link lastApp}) has its pages open — kept open while the page shown is none of
+   * an app's (the Alarms, Entities, Settings), shut once another app's page shows — and the user's own folds over that, by id,
+   * each dropped as its app is left.
+   */
+  private lastApp: string | null = cachedLastApp();
+  private readonly folds = new Map<string, boolean>();
 
-  /** An app's pages show under it (expanded): folded open by the user, or its page is the one shown and they haven't shut it. */
+  /** An app's pages show under it (expanded): as the user folded them, else while it's the app last shown. */
   pagesShown(item: NavRailItem): boolean {
     if (!item.children?.length) {
       return false;
     }
-    return this.pagesOpened.has(item.id) || (this.isActive(item) && !this.pagesFolded.has(item.id));
+    return this.folds.get(item.id) ?? item.id === this.lastApp;
+  }
+
+  /** Another app's page shown: it becomes the app last shown, and the one before folds shut (its fold, if any, forgotten). */
+  private followActiveApp(): void {
+    const app = this.items.find((i) => i.children?.length && this.isActive(i));
+    if (!app || app.id === this.lastApp) {
+      return;
+    }
+    if (this.lastApp) {
+      this.folds.delete(this.lastApp);
+    }
+    this.folds.delete(app.id);
+    this.lastApp = app.id;
+    cacheLastApp(app.id);
   }
 
   /** An app's pages folded open as shown: in the list look as picked (collapsing, they fold shut as the width eases). */
@@ -476,13 +513,7 @@ export class NavRailComponent implements OnChanges, AfterViewInit {
 
   /** An app's row (expanded): its pages folded open or shut (nothing opened). */
   togglePages(item: NavRailItem): void {
-    if (this.pagesShown(item)) {
-      this.pagesOpened.delete(item.id);
-      this.pagesFolded.add(item.id);
-    } else {
-      this.pagesFolded.delete(item.id);
-      this.pagesOpened.add(item.id);
-    }
+    this.folds.set(item.id, !this.pagesShown(item));
   }
 
   /**
@@ -561,6 +592,7 @@ export class NavRailComponent implements OnChanges, AfterViewInit {
       ...[...this.bottomItems, ...this.footItems].map((item) => ({ item, bottom: true })),
     ];
     this.headerEntries = entries.filter((e) => e.item.phoneTitleButton);
+    this.followActiveApp();
     this.syncShell();
   }
 

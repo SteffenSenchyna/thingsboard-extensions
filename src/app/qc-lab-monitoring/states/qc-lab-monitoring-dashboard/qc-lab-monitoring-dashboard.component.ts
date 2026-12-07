@@ -113,10 +113,12 @@ import { WidgetContext } from "@home/models/widget-component.models";
 import { QUIET_REQUEST, apiMessage, parseDescription, parseNumber } from "../../../components/shared/value-utils";
 import { ProfileIcons, profileIconsOf } from "../../../components/shared/profile-icons/profile-icons";
 import {
-  MONITORED_ASSETS,
+  HUMIDITY_PROBE_TYPE,
   MONITORED_ASSET_KEY,
   MONITORED_ASSET_NONE,
   MONITORED_ASSET_OPTIONS,
+  AMBIENCE_MONITORED_ASSET_OPTIONS,
+  PROBE_MONITORED_ASSETS,
   monitoredAssetOf,
 } from "../../../components/shared/profile-icons/monitored-asset";
 import { TimeMachineState } from "../../../components/shared/time-machine/time-machine-state";
@@ -233,6 +235,14 @@ interface DeviceRow {
   description: string;
   /** What it monitors (its `monitoredAsset` server attribute: a freezer, an oven, …; {@link MONITORED_ASSET_NONE} none). */
   monitoredAsset: string;
+  /** A probe's channel with a temperature-and-humidity probe (`sensorChnNType` "SHT4X"; channel 1 first), else null — such a
+   *  probe is an ambience sensor. */
+  humidityChannel: 1 | 2 | null;
+  /**
+   * Where its ambience readings come from — an ambience sensor's `temperature` / `humidity`, a probe with a humidity probe that
+   * channel's `temperatureChnN` / `humidityChnN` — and the threshold alarm configs over them ("" none).
+   */
+  ambienceKeys: AmbienceKeys;
   /** Sensor-channel server attributes. */
   sensorChannel1: string;
   sensorChannel2: string;
@@ -244,6 +254,33 @@ interface DeviceRow {
   syncState: boolean;
   /** SERVER attr: number of config downlinks queued but not yet acked. */
   downlinkQueue: number;
+}
+
+/** An ambience reading's keys: its two readings and the threshold alarm configs over them ("" none). */
+interface AmbienceKeys {
+  temperature: string;
+  humidity: string;
+  temperatureConfig: string;
+  humidityConfig: string;
+}
+
+/** An ambience sensor's own keys (AM102, EM320-TH). */
+const AMBIENCE_SENSOR_KEYS: AmbienceKeys = {
+  temperature: "temperature",
+  humidity: "humidity",
+  temperatureConfig: "temperatureAlarmConfig",
+  humidityConfig: "humidityAlarmConfig",
+};
+
+/** A probe with a humidity probe: that channel's readings and threshold alarms — the channel's shared `temperatureChnNAlarmConfig`
+ *  and `humidityChnNAlarmConfig`, both sent down to the sensor (the TS302-V2's codec encodes them). */
+function humidityProbeKeys(channel: 1 | 2): AmbienceKeys {
+  return {
+    temperature: `temperatureChn${channel}`,
+    humidity: `humidityChn${channel}`,
+    temperatureConfig: `temperatureChn${channel}AlarmConfig`,
+    humidityConfig: `humidityChn${channel}AlarmConfig`,
+  };
 }
 
 @Component({
@@ -751,12 +788,26 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
 
   /** A row's icon: what a temperature probe monitors (a freezer's snowflake, an oven's), else its profile's. */
   rowIcon(row: DeviceRow | null | undefined): string {
-    const asset = row?.kind === "probe" ? monitoredAssetOf(row.monitoredAsset) : null;
+    const asset = row && this.isProbeType(row) ? monitoredAssetOf(row.monitoredAsset) : null;
     return asset?.icon ?? this.deviceIcon(row?.type);
+  }
+
+  /** A TS302 / TS302-V2 (its settings, channels, history replay and downlinks) — on the Ambience list too with a humidity probe. */
+  isProbeType(row: DeviceRow | null | undefined): boolean {
+    return !!row && this.probeTypes.includes(row.type);
   }
 
   /** The Settings tab's "Asset type" select (the identity card's; the bulk editor's own card): what the sensor monitors. */
   readonly monitoredAssetSelects: AttributeSelect[] = [{ key: MONITORED_ASSET_KEY, label: "Asset type", options: MONITORED_ASSET_OPTIONS }];
+  /** A probe with a humidity probe (an ambience sensor): the ambience kinds (a room). */
+  readonly ambienceAssetSelects: AttributeSelect[] = [
+    { key: MONITORED_ASSET_KEY, label: "Asset type", options: AMBIENCE_MONITORED_ASSET_OPTIONS },
+  ];
+
+  /** A device's Asset type select: a temperature probe's kinds, or with a humidity probe on a channel the ambience kinds. */
+  assetSelectsFor(row: DeviceRow | null | undefined): AttributeSelect[] {
+    return row?.humidityChannel ? this.ambienceAssetSelects : this.monitoredAssetSelects;
+  }
   /** No identity selects (the bulk editor on the Ambience list) — one array, never a fresh one a check. */
   readonly noSelects: AttributeSelect[] = [];
 
@@ -768,11 +819,11 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   /** Tabs for the single-device detail panel — the Alarms (bell) tab carries a
    *  live count badge of the selected device's active alarms. */
   get detailTabs(): SegmentOption[] {
-    if (this.selectedDevice?.kind === "ambience") {
-      // No channel settings or history replay on ambience sensors.
+    if (!this.isProbeType(this.selectedDevice)) {
+      // No channel settings or history replay on ambience sensors (a probe with a humidity probe keeps its own).
       return [
         INSIGHTS_TAB,
-        alarmsTab(this.selectedDevice.alarmCount ?? 0),
+        alarmsTab(this.selectedDevice?.alarmCount ?? 0),
         SETTINGS_TAB,
       ];
     }
@@ -817,7 +868,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   /** All SHARED_SCOPE object/flat attribute keys the settings cards can read
    *  (for prefetch), across both hardware versions — deduped. */
   private get objectAttributeKeys(): string[] {
-    const cards = [...this.cardsWithReporting(this.reportingCard("v1")), this.reportingCard("v2")];
+    const cards = [...this.cardsWithReporting(this.reportingCard("v1")), this.reportingCard("v2"), this.humidityThresholdCards[1], this.humidityThresholdCards[2]];
     const keys = cards.flatMap((c) => c.groups.flatMap((g) => g.objects.flatMap((o) => [o.key, ...(o.fields.map((f) => f.flatKey).filter(Boolean) as string[])])));
     return [...new Set(keys)];
   }
@@ -1339,9 +1390,12 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
    */
   private timeMachineDevice(row: DeviceRow): TimeMachineDevice {
     const ambience = row.kind === "ambience";
-    const sections = ambience ? this.ambienceCharts : this.metricsCharts;
+    const keys = row.ambienceKeys;
+    const sections = ambience ? this.ambienceSections(keys) : this.metricsCharts;
     const thresholds = ambience
-      ? this.ambienceAlarmKeys.map((key, i) => this.buildThresholds(row.objectValues, [key], sections[i]?.unit ?? ""))
+      ? [keys.temperatureConfig, keys.humidityConfig].map((key, i) =>
+          key ? this.buildThresholds(row.objectValues, [key], sections[i]?.unit ?? "") : [],
+        )
       : [this.buildThresholds(row.objectValues, ["temperatureChn1AlarmConfig", "temperatureChn2AlarmConfig"], this.tempUnit(row.deviceSettings))];
     const minutes = parseNumber(row.deviceSettings["reportInterval"]);
     return {
@@ -1350,7 +1404,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
       detail: row.label,
       site: row.siteCode ? this.siteText(row) : "",
       charts: sections.map((section, i) => ({ ...section, thresholds: thresholds[i] ?? [] })),
-      readingKeys: [...(ambience ? ["temperature", "humidity"] : ["temperatureChn1", "temperatureChn2"]), "battery", "rssi"],
+      readingKeys: [...(ambience ? [keys.temperature, keys.humidity] : ["temperatureChn1", "temperatureChn2"]), "battery", "rssi"],
       reportInterval: minutes ? minutes * MINUTE : undefined,
     };
   }
@@ -1424,7 +1478,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
       .filter((r) => this.locationPasses(r))
       .forEach((r) => monitoring.set(r.monitoredAsset, (monitoring.get(r.monitoredAsset) ?? 0) + 1));
     this.assetFilterOptions = [
-      ...MONITORED_ASSETS.map((a) => ({ id: a.id, label: a.label, count: monitoring.get(a.id) ?? 0 })),
+      ...PROBE_MONITORED_ASSETS.map((a) => ({ id: a.id, label: a.label, count: monitoring.get(a.id) ?? 0 })),
       { id: MONITORED_ASSET_NONE, label: "None", count: monitoring.get(MONITORED_ASSET_NONE) ?? 0 },
     ];
     this.scopedRows = this.devicesRows.filter((r) => this.locationPasses(r) && this.assetPasses(r));
@@ -1637,7 +1691,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
 
   /** A device's channels' keys: a probe's two, an ambience sensor's temperature and humidity. */
   private reportKeysOf(r: DeviceRow): string[] {
-    return r.kind === "ambience" ? ["temperature", "humidity"] : ["temperatureChn1", "temperatureChn2"];
+    return r.kind === "ambience" ? [r.ambienceKeys.temperature, r.ambienceKeys.humidity] : ["temperatureChn1", "temperatureChn2"];
   }
 
   /**
@@ -1856,7 +1910,8 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
       previousPoints: read?.prev[key] ?? [],
     });
     if (r.kind === "ambience") {
-      return [channel("temperature", "Temperature", "temperature", "temperatureAlarmConfig"), channel("humidity", "Humidity", "humidity", "humidityAlarmConfig")];
+      const k = r.ambienceKeys;
+      return [channel(k.temperature, "Temperature", "temperature", k.temperatureConfig), channel(k.humidity, "Humidity", "humidity", k.humidityConfig)];
     }
     return ([1, 2] as const)
       .filter((n) => {
@@ -1928,9 +1983,17 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
         // Ambience sensors' readings.
         { type: EntityKeyType.TIME_SERIES, key: "temperature" },
         { type: EntityKeyType.TIME_SERIES, key: "humidity" },
+        // A probe's temperature-and-humidity probe: its humidity, and which probe is on each channel (a Room's readings).
+        { type: EntityKeyType.TIME_SERIES, key: "humidityChn1" },
+        { type: EntityKeyType.TIME_SERIES, key: "humidityChn2" },
+        { type: EntityKeyType.TIME_SERIES, key: "sensorChn1Type" },
+        { type: EntityKeyType.TIME_SERIES, key: "sensorChn2Type" },
         // Ambience alarm flags (calculated fields on the ambience profiles).
         { type: EntityKeyType.TIME_SERIES, key: "temperatureAlarm" },
         { type: EntityKeyType.TIME_SERIES, key: "humidityAlarm" },
+        // A humidity probe's alarm flags (a calculated field a channel on the TS302-V2 profile).
+        { type: EntityKeyType.TIME_SERIES, key: "humidityChn1Alarm" },
+        { type: EntityKeyType.TIME_SERIES, key: "humidityChn2Alarm" },
         // Latest battery level shown in the detail panel.
         { type: EntityKeyType.TIME_SERIES, key: "battery" },
         // Settings → Sensor channels (server attributes), pre-fetched here.
@@ -1969,27 +2032,37 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
               const label = fields["label"]?.value ?? "";
               const batt = ts["battery"];
               const type = fields["type"]?.value ?? "";
+              const monitoredAsset = monitoredAssetOf(attrs[MONITORED_ASSET_KEY]?.value)?.id ?? MONITORED_ASSET_NONE;
+              // A probe's humidity channel: the one its sensor reports a temperature-and-humidity probe on, channel 1 first.
+              const humidityChannel = ([1, 2] as const).find((n) => ts[`sensorChn${n}Type`]?.value === HUMIDITY_PROBE_TYPE) ?? null;
+              // A probe with a humidity probe on a channel is an ambience sensor: that channel's readings.
+              const room = this.probeTypes.includes(type) && humidityChannel !== null;
+              const ambienceKeys = room && humidityChannel ? humidityProbeKeys(humidityChannel) : AMBIENCE_SENSOR_KEYS;
+              const ambience = room || this.ambienceTypes.includes(type);
+              const channelAlarms = this.deviceChannelAlarms.get(deviceId);
+              const roomAlarm = room && (humidityChannel === 2 ? channelAlarms?.chn2 : channelAlarms?.chn1);
               return {
                 deviceId,
                 name: label || name || "Unknown device",
                 label: name,
                 type,
-                kind: (this.ambienceTypes.includes(type) ? "ambience" : "probe") as DeviceKind,
+                kind: (ambience ? "ambience" : "probe") as DeviceKind,
+                monitoredAsset,
+                humidityChannel,
+                ambienceKeys,
                 ...this.locate(String(attrs[LOCATION_KEYS.site]?.value ?? ""), String(attrs[LOCATION_KEYS.market]?.value ?? "")),
-                temperature: this.formatTemp(ts["temperature"]?.value),
-                humidity: this.formatHumidity(ts["humidity"]?.value),
-                // Booleans arrive stringified ("true" / "false").
-                temperatureAlarm: String(ts["temperatureAlarm"]?.value) === "true",
-                humidityAlarm: String(ts["humidityAlarm"]?.value) === "true",
+                temperature: this.formatTemp(ts[ambienceKeys.temperature]?.value),
+                humidity: this.formatHumidity(ts[ambienceKeys.humidity]?.value),
+                // Booleans arrive stringified ("true" / "false"); a humidity probe's temperature alarm its channel's.
+                temperatureAlarm: room ? !!roomAlarm : String(ts["temperatureAlarm"]?.value) === "true",
+                humidityAlarm: String(ts[room ? `humidityChn${humidityChannel}Alarm` : "humidityAlarm"]?.value) === "true",
                 chn1Value: parseNumber(ts["temperatureChn1"]?.value),
                 chn2Value: parseNumber(ts["temperatureChn2"]?.value),
-                temperatureValue: parseNumber(ts["temperature"]?.value),
-                humidityValue: parseNumber(ts["humidity"]?.value),
-                readingValue: parseNumber(
-                  this.ambienceTypes.includes(type) ? ts["temperature"]?.value : ts["temperatureChn1"]?.value,
-                ),
+                temperatureValue: parseNumber(ts[ambienceKeys.temperature]?.value),
+                humidityValue: parseNumber(ts[ambienceKeys.humidity]?.value),
+                readingValue: parseNumber(ambience ? ts[ambienceKeys.temperature]?.value : ts["temperatureChn1"]?.value),
                 readingTs: Object.fromEntries(
-                  ["temperatureChn1", "temperatureChn2", "temperature", "humidity"]
+                  ["temperatureChn1", "temperatureChn2", "temperature", "humidity", "humidityChn1", "humidityChn2"]
                     .filter((k) => Number(ts[k]?.ts) > 0 && ts[k]?.value !== undefined && ts[k]?.value !== "")
                     .map((k) => [k, Number(ts[k].ts)]),
                 ),
@@ -2003,7 +2076,6 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
                 deviceName: name,
                 deviceLabel: label,
                 description: parseDescription(fields["additionalInfo"]?.value),
-                monitoredAsset: monitoredAssetOf(attrs[MONITORED_ASSET_KEY]?.value)?.id ?? MONITORED_ASSET_NONE,
                 sensorChannel1: attrs["sensorChannel1"]?.value ?? "none",
                 sensorChannel2: attrs["sensorChannel2"]?.value ?? "none",
                 // Absent syncState = nothing ever queued -> treat as synced (true).
@@ -2093,8 +2165,25 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     return { title: "Alarm reporting", flatFields: true, groups: [{ objects: [object] }] };
   }
 
-  private cardsWithReporting(reporting: DeviceSettingObjectCard): DeviceSettingObjectCard[] {
-    return [this.calibrationCard, reporting, this.thresholdCard, this.mutationCard];
+  private cardsWithReporting(reporting: DeviceSettingObjectCard, humidityChannel: 1 | 2 | null = null): DeviceSettingObjectCard[] {
+    const threshold = humidityChannel ? this.humidityThresholdCards[humidityChannel] : this.thresholdCard;
+    return [this.calibrationCard, reporting, threshold, this.mutationCard];
+  }
+
+  /** The Threshold alarm card of a probe with a humidity probe: its channels', then that channel's humidity (shared: sent down). */
+  private readonly humidityThresholdCards: Record<1 | 2, DeviceSettingObjectCard> = {
+    1: this.thresholdCardWithHumidity(1),
+    2: this.thresholdCardWithHumidity(2),
+  };
+
+  private thresholdCardWithHumidity(channel: 1 | 2): DeviceSettingObjectCard {
+    return {
+      ...this.thresholdCard,
+      groups: [
+        ...this.thresholdCard.groups,
+        { objects: [thresholdAlarmObject(`humidityChn${channel}AlarmConfig`, `Channel ${channel} humidity`, { min: 0, max: 100, unit: "%" })] },
+      ],
+    };
   }
 
   // -- data -------------------------------------------------------------------
@@ -2110,8 +2199,11 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     // Swap the Alarm reporting card to match the selected device's hardware
     // version (only rebuild on an actual change, to avoid form re-populates).
     const version = d?.type === this.v2Type ? "v2" : "v1";
-    const wanted = this.cardsWithReporting(this.reportingCard(version));
-    if (this.detailObjectCards[1]?.groups[0]?.objects[0]?.key !== wanted[1].groups[0].objects[0].key) {
+    const wanted = this.cardsWithReporting(this.reportingCard(version), d?.humidityChannel ?? null);
+    if (
+      this.detailObjectCards[1]?.groups[0]?.objects[0]?.key !== wanted[1].groups[0].objects[0].key ||
+      this.detailObjectCards[2] !== wanted[2]
+    ) {
       this.detailObjectCards = wanted;
     }
     this.syncChartThresholds();
@@ -2122,7 +2214,58 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
    * "Threshold alarm" configs. Only rebuilds the section when the lines actually
    * change, so live attribute updates don't force a chart re-render.
    */
+  /** The Insights charts of the selected device: a probe's, an ambience sensor's, a humidity probe's (its channel's keys). */
+  panelCharts: MetricChartSection[] = [];
+  /** The ambience charts over a humidity probe's keys (cached a channel). */
+  private roomCharts = new Map<string, MetricChartSection[]>();
+
+  /** The ambience charts over a device's keys: the ambience sensors' own, or a humidity probe's channel's. */
+  private ambienceSections(keys: AmbienceKeys): MetricChartSection[] {
+    if (keys === AMBIENCE_SENSOR_KEYS) {
+      return this.ambienceCharts;
+    }
+    let charts = this.roomCharts.get(keys.temperature);
+    if (!charts) {
+      const names = [keys.temperature, keys.humidity];
+      charts = this.ambienceCharts.map((section, i) => ({
+        ...section,
+        thresholds: [],
+        keys: section.keys.map((k) => ({ ...k, name: names[i] })),
+      }));
+      this.roomCharts.set(keys.temperature, charts);
+    }
+    return charts;
+  }
+
   private syncChartThresholds(): void {
+    this.syncChartThresholdsFor();
+    const d = this.selectedDevice;
+    const next = d?.kind === "ambience" ? (d.ambienceKeys === AMBIENCE_SENSOR_KEYS ? this.ambienceCharts : this.roomPanelCharts) : this.metricsCharts;
+    if (next !== this.panelCharts) {
+      this.panelCharts = next;
+    }
+  }
+
+  /** A humidity probe's panel charts with its channel's threshold lines (kept while they hold). */
+  private roomPanelCharts: MetricChartSection[] = [];
+
+  private syncChartThresholdsFor(): void {
+    const room = this.selectedDevice?.kind === "ambience" && this.selectedDevice.ambienceKeys !== AMBIENCE_SENSOR_KEYS ? this.selectedDevice : null;
+    if (room) {
+      const keys = room.ambienceKeys;
+      const base = this.ambienceSections(keys);
+      const thresholds = this.buildThresholds(this.objectValues, [keys.temperatureConfig], this.tempUnit());
+      const humidity = this.buildThresholds(this.objectValues, [keys.humidityConfig], base[1].unit ?? "");
+      const current = this.roomPanelCharts;
+      const same =
+        current[0]?.keys[0]?.name === keys.temperature &&
+        JSON.stringify(current[0]?.thresholds ?? []) === JSON.stringify(thresholds) &&
+        JSON.stringify(current[1]?.thresholds ?? []) === JSON.stringify(humidity);
+      if (!same) {
+        this.roomPanelCharts = [{ ...base[0], thresholds }, { ...base[1], thresholds: humidity }];
+      }
+      return;
+    }
     if (this.selectedDevice?.kind === "ambience") {
       // Temperature chart ← temperatureAlarmConfig, humidity chart ← humidityAlarmConfig.
       const next = this.ambienceCharts.map((section, i) => {
@@ -2208,7 +2351,21 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
       this.destroyRef,
       {
         entityFilter: this.deviceFilter,
-        timeseries: ["temperatureChn1", "temperatureChn2", "temperature", "humidity", "temperatureAlarm", "humidityAlarm", "battery"],
+        timeseries: [
+          "temperatureChn1",
+          "temperatureChn2",
+          "temperature",
+          "humidity",
+          "humidityChn1",
+          "humidityChn2",
+          "sensorChn1Type",
+          "sensorChn2Type",
+          "temperatureAlarm",
+          "humidityAlarm",
+          "humidityChn1Alarm",
+          "humidityChn2Alarm",
+          "battery",
+        ],
         attributes: [
           "sensorChannel1",
           "sensorChannel2",

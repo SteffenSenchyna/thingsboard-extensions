@@ -57,12 +57,14 @@ reading (an hour average stored a second after its rate went missing),
 and no box at a time where no series has one (the hover line alone, never
 a time with no rows — the user's pick, 1 December 2026: the formatter
 returns "", which ECharts hides) —
-its title the pointer's own time: the hover line follows the pointer,
-never snapping to a reading (the x axis' `axisPointer.snap: false` —
-snapped, it hopped and eased from reading to reading, a stutter, each
-chart of a group at its own reading's time), its text redrawn as the
-pointer moves (ECharts redraws only when the nearest reading changes:
-its cached content, `_lastDataByCoordSys`, dropped on each move), and the
+its title the reading's time: the hover line snaps to the reading nearest
+the pointer (the x axis' `axisPointer: { snap: true, animation: false }` —
+a jump, never eased), its text redrawn only as the readings under the
+pointer change (`tooltipKey`, plain numbers, no date formatting a move:
+ECharts' cached content, `_lastDataByCoordSys`, dropped then alone; and
+ECharts' item-tooltip handler, `_tryShow`, kept from dropping and hiding
+the hovered chart's box on every move — `tooltipView` — else its HTML and
+style were rewritten and measured on the page each move), and the
 box kept with it, no glide (`transitionDuration: 0`, every chart's) — a
 synced chart's box beside its line, at its first series' reading then
 (`placeRelayed`), never pinned to one height — a hairline and

@@ -122,6 +122,22 @@ shows its icons, alike or not (`DataTableColumn.iconAlways` — the user's
 pick, 7 December 2026). The Temperature list's filters have an
 "Asset types" `tb-check-filter`: every kind, then "None", counted under
 the other filters. A new kind is a new `MONITORED_ASSETS` entry.
+**A TS302-V2 with a temperature-and-humidity probe is an ambience
+sensor by its hardware** (the user's pick, 7 December 2026: no ChirpStack
+profile of its own, no asset type needed — ambience assets other than
+rooms may come): its `sensorChn1Type` / `sensorChn2Type` time series says
+"SHT4X" (channel 1 first; `humidityChannel`) → the Ambience list, its
+readings and threshold that channel's (`humidityChnN`, `temperatureChnN`,
+`temperatureChnNAlarmConfig`: `humidityProbeKeys`,
+`DeviceRow.ambienceKeys`; its humidity alarm `humidityChnNAlarmConfig`, a
+shared attribute sent down to the sensor (the TS302-V2 codec's own key) — the Threshold alarm card's "Channel N humidity",
+`humidityThresholdCards` — and `humidityChnNAlarm`, the TS302-V2
+profile's "HumidityAlarmChannelN" field), keeping a probe's Settings, History and
+downlinks (`isProbeType`). Its Asset type offers the ambience kinds
+(`humidityProbe`: Room; `AMBIENCE_MONITORED_ASSET_OPTIONS`,
+`assetSelectsFor`), a plain probe the others. ThingsBoard's client
+attribute `sensorType` (a ChirpStack tag) says only "temperature" — never
+read it for this.
 
 ## Where a device is
 

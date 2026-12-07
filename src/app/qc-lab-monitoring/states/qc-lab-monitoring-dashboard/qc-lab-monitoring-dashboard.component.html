@@ -279,7 +279,7 @@
                           [subtitle]="selectedDevice?.site || ''" [tabs]="detailTabs" [(timeframe)]="insightsTimeframe" (closed)="closeDetail()"
                           (afterClosed)="onDetailAfterClosed()">
     <!-- Settings sync pill (probes only — ambience sensors take no config downlinks). -->
-    <tb-status-pill header-actions *ngIf="selectedDevice?.kind === 'probe'" size="md" icon="settings"
+    <tb-status-pill header-actions *ngIf="isProbeType(selectedDevice)" size="md" icon="settings"
                     [tone]="settingsQueued ? 'neutral' : 'success'">
       {{ settingsQueued ? "Queued (" + selectedDevice.downlinkQueue + ")" : "Synced" }}
     </tb-status-pill>
@@ -294,7 +294,7 @@
       <!-- The Time Machine's picked time: its pointer here too. -->
       <tb-metric-chart-card [ctx]="ctx" [deviceId]="selectedDevice.deviceId" title="Metrics" [dark]="darkMode"
                             [timeframe]="insightsTimeframe" [showTimeframePicker]="false" [pointerTime]="tm.time"
-                            [charts]="selectedDevice.kind === 'ambience' ? ambienceCharts : metricsCharts"></tb-metric-chart-card>
+                            [charts]="panelCharts"></tb-metric-chart-card>
 
       <!-- Signal: standalone reusable LoRaWAN widget (RSSI + SNR). -->
       <tb-lorawan-signal-card [ctx]="ctx" [deviceId]="selectedDevice.deviceId" [timeframe]="insightsTimeframe"
@@ -309,11 +309,11 @@
 
     <!-- Settings tab: device name/note (+ groups read-only) and sensor channels.
          Values are pre-fetched in the devices query, so no per-click lookup. -->
-    <!-- Probes: identity + sensor channels, device settings, alarm configs. -->
-    <tb-device-settings-card [notices]="toasts" settings *ngIf="selectedDevice?.kind === 'probe'" [ctx]="ctx" [deviceId]="selectedDevice.deviceId"
+    <!-- Probes (one with a humidity probe too, on the Ambience list — still a TS302-V2): identity + Asset type, sensor channels, device settings, alarm configs. -->
+    <tb-device-settings-card [notices]="toasts" settings *ngIf="isProbeType(selectedDevice)" [ctx]="ctx" [deviceId]="selectedDevice.deviceId"
                              [hostname]="selectedDevice.deviceName" [label]="selectedDevice.deviceLabel"
                              [description]="selectedDevice.description" attributeCardTitle="Sensor channels"
-                             [identitySelects]="monitoredAssetSelects"
+                             [identitySelects]="assetSelectsFor(selectedDevice)"
                              [attributeSelects]="sensorChannelSelects" [attributeValues]="sensorChannelValues"
                              deviceSettingsTitle="Device settings" [deviceSettings]="deviceSettingControls"
                              [deviceSettingsValues]="deviceSettingsValues" [objectCards]="detailObjectCards"
@@ -322,7 +322,7 @@
                              (saved)="loadDevices()"></tb-device-settings-card>
     <!-- Ambience sensors: identity + temperature / humidity threshold alarms
          (SERVER_SCOPE objects — evaluated in ThingsBoard, so no downlink queue). -->
-    <tb-device-settings-card [notices]="toasts" settings *ngIf="selectedDevice?.kind === 'ambience'" [ctx]="ctx"
+    <tb-device-settings-card [notices]="toasts" settings *ngIf="selectedDevice?.kind === 'ambience' && !isProbeType(selectedDevice)" [ctx]="ctx"
                              [deviceId]="selectedDevice.deviceId" [hostname]="selectedDevice.deviceName"
                              [label]="selectedDevice.deviceLabel" [description]="selectedDevice.description"
                              [objectCards]="ambienceObjectCards" [objectValues]="objectValues"

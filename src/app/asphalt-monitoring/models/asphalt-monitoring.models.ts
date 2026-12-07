@@ -117,13 +117,14 @@ export const asphaltDashboardDefaultSettings: AsphaltDashboardSettings = {
  * ThingsBoard's own tank widgets read.
  */
 /**
- * A tank's chart key (tankLevel, temperature, tonnage) by window: its readings for 1D, 3D and 1W; over 2W and 1M the averages the
- * AsphaltTank profile's calculated fields keep of it ("Level and temperature hourly / daily averages", "Tonnage hourly / daily
- * averages": `<key>AvgHr`, `<key>AvgDay`, each at its hour's or day's start, Edmonton time) — a month's chart reads 30 stored
- * points, never ThingsBoard's AVG over a month of readings (seconds a tank).
+ * A tank's chart key (tankLevel, temperature, tonnage) by window: its readings for 1D and 3D; over 1W, 2W and 1M the averages the
+ * AsphaltTank profile's calculated fields keep of it ("Level and temperature 30-min / hourly / daily averages", "Tonnage 30-min /
+ * hourly / daily averages": `<key>Avg30m`, `<key>AvgHr`, `<key>AvgDay`, each at its interval's start, Edmonton time) — a week's
+ * chart reads 336 stored points (a week's plot is about 30 minutes a pixel wide anyway), a month's 30, never a week of readings
+ * (about 24,000 a tank, ~900 KB) nor ThingsBoard's AVG over a month of them (seconds a tank).
  */
 export function tankAveragedKey(key: string): Pick<MetricChartKey, "name" | "nameByTimeframe"> {
-  return { name: key, nameByTimeframe: { "2W": `${key}AvgHr`, "1M": `${key}AvgDay` } };
+  return { name: key, nameByTimeframe: { "1W": `${key}Avg30m`, "2W": `${key}AvgHr`, "1M": `${key}AvgDay` } };
 }
 
 export const TANK_SHAPE = "Vertical Cylinder";

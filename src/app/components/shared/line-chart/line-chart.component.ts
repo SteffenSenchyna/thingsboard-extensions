@@ -630,16 +630,16 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
         const value = e?.axesInfo?.[0]?.value;
         const ts = typeof value === "number" && isFinite(value) ? value : null;
         this.axisTime = ts;
-        // ECharts redraws a tooltip's text only when its nearest reading changes (it keeps its last content, `_lastDataByCoordSys`):
-        // the pointer's time moves on between readings, so that is dropped and the title and rows follow the pointer — but only when
-        // what the box would say has changed (its time label or a series' nearest reading). Dropped on every move, each move
-        // rebuilt every synced chart's box and measured it again on the page (a layout of the whole page each time): the hover
-        // stuttered.
+        // ECharts redraws a tooltip's text only when its own nearest reading changes (it keeps its last content,
+        // `_lastDataByCoordSys`); the box lists each series' reading by `readingAt`, which can move on apart from ECharts' pick, so
+        // that is dropped — but only when what the box would say has changed (a series' reading under the pointer). Dropped on every
+        // move, each move rebuilt every synced chart's box and measured it again on the page (a layout of the whole page each
+        // time): the hover stuttered.
         if (ts != null) {
+          const tip = this.tooltipView();
           const key = this.tooltipKey(ts);
           if (key !== this.lastTooltipKey) {
             this.lastTooltipKey = key;
-            const tip = this.chart?._componentsViews?.find((v: any) => v?.type === "tooltip");
             if (tip) {
               tip._lastDataByCoordSys = null;
             }
@@ -1157,14 +1157,39 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
     return best;
   }
 
-  /** What the tooltip box says at a time, in short: its time label and each series' nearest reading's time. */
+  /**
+   * What the tooltip box says at a time, in short: the reading it snaps to and each series' reading then (their times — the box's
+   * title and rows follow from them). Plain numbers: worked out on every move of every chart of a group, so no date formatting.
+   */
   private tooltipKey(at: number): string {
     const ts = this.snapTime(at);
-    let key = this.formatTooltipDate(ts);
+    let key = String(ts);
     for (const s of this.plotted) {
       key += "|" + (this.readingAt(s, ts)?.[0] ?? "");
     }
     return key;
+  }
+
+  /**
+   * ECharts' tooltip view of this chart, made to rebuild its box only as the readings under the pointer change. Its own handler
+   * of the pointer's moves (`_tryShow`, there for item tooltips — a hovered point's) drops the box's content and hides it on every
+   * move over a chart with an axis tooltip, the axis pointer showing it again straight after: the hovered chart's box was written
+   * anew (its HTML and its whole style) and measured on the page on every move, though it snaps to readings and changes only from
+   * one to the next. Here only the axis pointer's shows reach it (they carry `dataByCoordSys`); leaving the plot or the chart
+   * still hides it (the axis pointer's `hideTip`, ECharts' "leave", {@link hideChartTooltipOnLeave}).
+   */
+  private tooltipView(): any {
+    const tip = this.chart?._componentsViews?.find((v: any) => v?.type === "tooltip");
+    if (tip && !tip.__tbAxisOnly && typeof tip._tryShow === "function") {
+      const tryShow = tip._tryShow;
+      tip._tryShow = function (e: any, dispatchAction: unknown) {
+        if (e?.dataByCoordSys) {
+          return tryShow.call(this, e, dispatchAction);
+        }
+      };
+      tip.__tbAxisOnly = true;
+    }
+    return tip;
   }
 
   private formatTooltipDate(ts: number): string {

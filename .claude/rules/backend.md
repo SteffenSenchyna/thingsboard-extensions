@@ -97,7 +97,7 @@ described with the feature they serve. Read that file before changing one.
 | "Fuel Code Transfer" / RequestCodeTransfer | the claim-then-send pattern for an RPC | this file › Backend logic |
 | "QC compliance" calculated fields, "QC out of range", "QC devices out of range" | `qcState_*`, `qcOut_*`, `qcHour_*`, `qcOutOfRange`, `qcDevicesOut` | `domains/qc-lab.md` |
 | "Tonnage 10-min / 30-min / hourly / daily averages" calculated fields | `tonnageAvg10m` … `tonnageAvgDay` | `domains/asphalt.md` › Asphalt inventory |
-| "Level and temperature hourly / daily averages" calculated fields (AsphaltTank) | `tankLevelAvgHr`, `temperatureAvgHr`, `tankLevelAvgDay`, `temperatureAvgDay` | `domains/asphalt.md` › Asphalt tank charts |
+| "Level and temperature 30-min / hourly / daily averages" calculated fields (AsphaltTank) | `tankLevelAvg30m` … `temperatureAvgDay` | `domains/asphalt.md` › Asphalt tank charts |
 | The ESF connector (gateway Request connector) and its twin polls | `request_<call>` RPCs, the `esf.*` client attributes | `domains/esf.md` |
 
 Gotchas written down with their feature:

@@ -241,8 +241,9 @@ export class TipDirective implements OnDestroy {
       return;
     }
     clearTimeout(this.showTimer);
-    // A tooltip is up or just went (the pointer moving along a group of buttons): this one shows at once.
-    if (isTipWarm()) {
+    // An info icon ("i" in a circle — its note is all it's for), or a tooltip up or just gone (the pointer moving along a group
+    // of buttons): this one shows at once.
+    if (isInfoIcon(this.el.nativeElement) || isTipWarm()) {
       this.open();
       return;
     }
