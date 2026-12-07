@@ -913,9 +913,10 @@ export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
           axisTick: { show: false },
           splitLine: { show: false },
           // The hover line snaps to the reading nearest the pointer, so the tooltip only ever shows a real reading's time and
-          // values (an hourly sensor: 3:00, 4:00 — never 3:41). Not eased between readings (`animation` off): it jumps, as the
-          // pointer does, never trailing. (Set on the axis: ECharts overrides a tooltip's own `snap`.)
-          axisPointer: { snap: true, animation: false },
+          // values (an hourly sensor: 3:00, 4:00 — never 3:41). Readings far apart (over 15px), it glides to the next, as
+          // ThingsBoard's own charts' does (ECharts' `animation: "auto"`); close together, it steps. (Set on the axis: ECharts
+          // overrides a tooltip's own `snap`.)
+          axisPointer: { snap: true },
         },
         yAxis: {
           type: "value",

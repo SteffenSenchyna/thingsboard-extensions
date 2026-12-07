@@ -131,7 +131,8 @@ readings and threshold that channel's (`humidityChnN`, `temperatureChnN`,
 `temperatureChnNAlarmConfig`: `humidityProbeKeys`,
 `DeviceRow.ambienceKeys`; its humidity alarm `humidityChnNAlarmConfig`, a
 shared attribute sent down to the sensor (the TS302-V2 codec's own key) — the Threshold alarm card's "Channel N humidity",
-`humidityThresholdCards` — and `humidityChnNAlarm`, the TS302-V2
+`humidityCards`, which also add "Channel N humidity" to Calibration and Mutation
+alarm: `humidityChnNCalibrationSettings`, `humidityChnNMutationAlarmConfig` — and `humidityChnNAlarm`, the TS302-V2
 profile's "HumidityAlarmChannelN" field), keeping a probe's Settings, History and
 downlinks (`isProbeType`). Its Asset type offers the ambience kinds
 (`humidityProbe`: Room; `AMBIENCE_MONITORED_ASSET_OPTIONS`,

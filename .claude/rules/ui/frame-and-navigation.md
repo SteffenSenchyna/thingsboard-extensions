@@ -93,10 +93,9 @@ entry's icon where it stands collapsed and its name, the page shown on
 the brand tint, its icon and name in the accent, an app's pages folding open under it on a line — with the
 collapsible cards' motion (a grid row 0fr → 1fr, the shared expand timing) — (its
 row's click — its chevron at the row's end; the page shown's app open
-to start; the last app shown keeps its pages open while the page shown is none
-of an app's (the Alarms, Entities, Settings — the user's pick, 7 December
-2026; kept in this browser for a reload, `tb-ext-rail-last-app`) and folds
-them shut once another app's page shows; collapsed, an app's click opens its first page), no bubbles — its
+to start; every app's pages fold shut once a page not its own shows (the Alarms
+too), one folded open by hand too (the user's pick, 7 December 2026);
+collapsed, an app's click opens its first page), no bubbles — its
 pages and second group scrolling on their own when taller than the room
 above the foot, which stays put, a divider over it once they reach it
 (less room left between them than the divider takes, or scrolling; its

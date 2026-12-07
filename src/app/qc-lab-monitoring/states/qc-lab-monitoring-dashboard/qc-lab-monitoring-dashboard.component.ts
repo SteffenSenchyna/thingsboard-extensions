@@ -868,7 +868,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   /** All SHARED_SCOPE object/flat attribute keys the settings cards can read
    *  (for prefetch), across both hardware versions — deduped. */
   private get objectAttributeKeys(): string[] {
-    const cards = [...this.cardsWithReporting(this.reportingCard("v1")), this.reportingCard("v2"), this.humidityThresholdCards[1], this.humidityThresholdCards[2]];
+    const cards = [...this.cardsWithReporting(this.reportingCard("v1")), this.reportingCard("v2"), ...this.cardsWithReporting(this.reportingCard("v2"), 1), ...this.cardsWithReporting(this.reportingCard("v2"), 2)];
     const keys = cards.flatMap((c) => c.groups.flatMap((g) => g.objects.flatMap((o) => [o.key, ...(o.fields.map((f) => f.flatKey).filter(Boolean) as string[])])));
     return [...new Set(keys)];
   }
@@ -2166,23 +2166,42 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
   }
 
   private cardsWithReporting(reporting: DeviceSettingObjectCard, humidityChannel: 1 | 2 | null = null): DeviceSettingObjectCard[] {
-    const threshold = humidityChannel ? this.humidityThresholdCards[humidityChannel] : this.thresholdCard;
-    return [this.calibrationCard, reporting, threshold, this.mutationCard];
+    const cards = humidityChannel ? this.humidityCards[humidityChannel] : this.temperatureCards;
+    return [cards.calibration, reporting, cards.threshold, cards.mutation];
   }
 
-  /** The Threshold alarm card of a probe with a humidity probe: its channels', then that channel's humidity (shared: sent down). */
-  private readonly humidityThresholdCards: Record<1 | 2, DeviceSettingObjectCard> = {
-    1: this.thresholdCardWithHumidity(1),
-    2: this.thresholdCardWithHumidity(2),
-  };
+  /** A probe's Calibration, Threshold alarm and Mutation alarm cards: its two channels'. */
+  private get temperatureCards(): { calibration: DeviceSettingObjectCard; threshold: DeviceSettingObjectCard; mutation: DeviceSettingObjectCard } {
+    return { calibration: this.calibrationCard, threshold: this.thresholdCard, mutation: this.mutationCard };
+  }
 
-  private thresholdCardWithHumidity(channel: 1 | 2): DeviceSettingObjectCard {
+  /**
+   * The same for a probe with a temperature-and-humidity probe: its channels', then that channel's humidity — the TS302-V2 codec's
+   * own keys (`humidityChnNCalibrationSettings`, `humidityChnNAlarmConfig`, `humidityChnNMutationAlarmConfig`), shared: sent down.
+   */
+  private readonly humidityCards = { 1: this.cardsWithHumidity(1), 2: this.cardsWithHumidity(2) };
+
+  private cardsWithHumidity(channel: 1 | 2): { calibration: DeviceSettingObjectCard; threshold: DeviceSettingObjectCard; mutation: DeviceSettingObjectCard } {
+    const label = `Channel ${channel} humidity`;
+    const unit = { unit: "%", unitFrom: undefined };
+    const withGroup = (card: DeviceSettingObjectCard, object: DeviceSettingObject): DeviceSettingObjectCard => ({
+      ...card,
+      groups: [...card.groups, { objects: [object] }],
+    });
     return {
-      ...this.thresholdCard,
-      groups: [
-        ...this.thresholdCard.groups,
-        { objects: [thresholdAlarmObject(`humidityChn${channel}AlarmConfig`, `Channel ${channel} humidity`, { min: 0, max: 100, unit: "%" })] },
-      ],
+      calibration: withGroup(this.calibrationCard, {
+        key: `humidityChn${channel}CalibrationSettings`,
+        label,
+        gateKey: "enable",
+        fields: this.calibrationFields.map((f) => (f.kind === "slider" ? { ...f, ...unit } : f)),
+      }),
+      threshold: withGroup(this.thresholdCard, thresholdAlarmObject(`humidityChn${channel}AlarmConfig`, label, { min: 0, max: 100, unit: "%" })),
+      mutation: withGroup(this.mutationCard, {
+        key: `humidityChn${channel}MutationAlarmConfig`,
+        label,
+        gateKey: "enable",
+        fields: this.mutationFields.map((f) => (f.kind === "slider" ? { ...f, ...unit } : f)),
+      }),
     };
   }
 
@@ -2202,7 +2221,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     const wanted = this.cardsWithReporting(this.reportingCard(version), d?.humidityChannel ?? null);
     if (
       this.detailObjectCards[1]?.groups[0]?.objects[0]?.key !== wanted[1].groups[0].objects[0].key ||
-      this.detailObjectCards[2] !== wanted[2]
+      wanted.some((card, i) => i !== 1 && this.detailObjectCards[i] !== card)
     ) {
       this.detailObjectCards = wanted;
     }

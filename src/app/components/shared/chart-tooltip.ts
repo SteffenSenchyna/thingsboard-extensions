@@ -29,8 +29,10 @@ export function chartTooltipStyle(styles: CSSStyleDeclaration): Record<string, u
   const text = cssVar("--c-tooltip-rich-text");
   return {
     appendTo: "body",
-    // Kept with the pointer as it moves (ECharts eases the box to each new place over 0.4 s: it trails, then jumps).
-    transitionDuration: 0,
+    // Glides after the pointer to each new place, as ThingsBoard's own charts' tooltips do (ECharts' default, 0.4 s). Keep it:
+    // at 0 the box jumps from spot to spot (a choppy hover), and ECharts' own writing of the box's style is never patched — it
+    // sets this glide only from the box's second show (.claude/rules/ui/charts.md, "A chart tooltip's motion").
+    transitionDuration: 0.4,
     backgroundColor: cssVar("--c-tooltip-rich-bg"),
     borderColor: cssVar("--c-tooltip-rich-border") || hexToRgba(text, 0.14),
     borderWidth: 1,

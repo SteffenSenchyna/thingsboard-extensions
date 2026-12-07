@@ -58,14 +58,17 @@ and no box at a time where no series has one (the hover line alone, never
 a time with no rows — the user's pick, 1 December 2026: the formatter
 returns "", which ECharts hides) —
 its title the reading's time: the hover line snaps to the reading nearest
-the pointer (the x axis' `axisPointer: { snap: true, animation: false }` —
-a jump, never eased), its text redrawn only as the readings under the
-pointer change (`tooltipKey`, plain numbers, no date formatting a move:
-ECharts' cached content, `_lastDataByCoordSys`, dropped then alone; and
-ECharts' item-tooltip handler, `_tryShow`, kept from dropping and hiding
-the hovered chart's box on every move — `tooltipView` — else its HTML and
-style were rewritten and measured on the page each move), and the
-box kept with it, no glide (`transitionDuration: 0`, every chart's) — a
+the pointer (the x axis' `axisPointer: { snap: true }`, ECharts' own
+"auto" animation: gliding between readings over 15px apart, stepping
+between closer ones — ThingsBoard's own charts' feel), its text redrawn
+only as the readings under the pointer change (`tooltipKey`, plain
+numbers, no date formatting a move: ECharts' cached content,
+`_lastDataByCoordSys`, dropped then alone; ECharts' item-tooltip handler,
+`_tryShow`, kept from dropping and hiding the hovered chart's box on every
+move — `tooltipView`), and the box gliding after
+the pointer as ThingsBoard's own charts' tooltips do (`transitionDuration:
+0.4`, ECharts' default, every chart's — the user's pick, 7 December 2026,
+side by side with ThingsBoard's Home charts) — a
 synced chart's box beside its line, at its first series' reading then
 (`placeRelayed`), never pinned to one height — a hairline and
 the stack's Total — the line, bar, trend and doughnut charts all through
@@ -206,6 +209,32 @@ period before (`rankChange`); how fresh a strip's figure is
 settings-style section menu: `tb-section-nav` (a group or an entry may
 show a logo in its icon's place — `logo`, an SVG's markup drawn as a mask
 in the icon's colour, lit with it).
+
+## A chart tooltip's motion: leave it as it is
+
+The user's pick (7 December 2026, side by side with ThingsBoard's Home
+charts, after the hover turned choppy three times). Before touching a
+chart's tooltip, hover line or `updateAxisPointer` handler, keep all of
+these:
+
+- The box glides: `transitionDuration: 0.4` in `chartTooltipStyle`
+  (ECharts' default, ThingsBoard's own). Never 0 (it jumps from spot to
+  spot), never a per-chart value.
+- The hover line's `axisPointer` is `{ snap: true }` with ECharts' own
+  animation. Never `animation: false`.
+- ECharts' tooltip box (`TooltipHTMLContent`: `show`, `moveTo`, its
+  `cssText`) is never patched or skipped: it writes the glide's
+  `transition` only from the box's second show, so a `show` held back
+  leaves the box with no glide at all.
+- Nothing rebuilds the box on every pointer move: `_lastDataByCoordSys` is
+  dropped only when `tooltipKey` changes, `_tryShow` takes the axis
+  pointer's shows alone (`tooltipView`), and no date is formatted, no
+  layout read (`offsetWidth`, `getBoundingClientRect`, `getComputedStyle`)
+  and no `detectChanges` runs a move outside a `requestAnimationFrame`.
+- A change to any of it is checked in the user's browser on a live
+  dashboard beside ThingsBoard's Home chart, never called done from a
+  type-check: a hovered box's `style.cssText` must carry
+  `transition: … transform 0.4s`.
 
 ## A time picked elsewhere on a chart
 
