@@ -3,6 +3,7 @@
  */
 const fse = require("fs-extra");
 const path = require("path");
+const zlib = require("zlib");
 const { execSync } = require("child_process");
 
 // The bundle's build, in this placeholder's place (src/app/components/shared/feedback/feedback.models.ts, appBuild — what
@@ -20,7 +21,7 @@ let _projectRoot = null;
   const target = targetDir();
   await fse.ensureDir(target);
   for (const old of await fse.readdir(target)) {
-    if (old.startsWith(ENTRY_NAME) && (old.endsWith(".js") || old.endsWith(".js.map"))) {
+    if (old.startsWith(ENTRY_NAME) && (old.endsWith(".js") || old.endsWith(".js.map") || old.endsWith(".js.gz"))) {
       await fse.remove(path.join(target, old));
     }
   }
@@ -35,6 +36,14 @@ let _projectRoot = null;
   }
   if (!stamped) {
     console.warn("Build stamp: placeholder not found");
+  }
+  // Each chunk's gzipped copy (<chunk>.js.gz): ThingsBoard sends resources uncompressed, so the entry's loader reads a chunk
+  // from its copy and unzips it in the browser (src/chunk-loader.js) — a quarter of the bytes on a phone's cellular network.
+  for (const file of files.filter((f) => f !== `${ENTRY_NAME}.js`)) {
+    const source = await fse.readFile(path.join(target, file));
+    const zipped = zlib.gzipSync(source, { level: 9 });
+    await fse.writeFile(path.join(target, `${file}.gz`), zipped);
+    console.log(`Gzipped: ${file}.gz (${Math.round(source.length / 1024)} KB → ${Math.round(zipped.length / 1024)} KB)`);
   }
 })();
 

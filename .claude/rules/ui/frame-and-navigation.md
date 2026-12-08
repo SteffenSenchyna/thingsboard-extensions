@@ -192,6 +192,10 @@ barrel or component, or the app is back in the entry (`@defer` doesn't
 split here: local compilation keeps its dependencies eager). A new app
 does the same. How the chunks load on ThingsBoard: `src/chunk-loader.js`
 (put before the entry by the build, `patches/ng-packagr+*.patch`).
+ThingsBoard sends resources uncompressed, so `install.js` writes each
+chunk's gzipped copy (`<chunk>.js.gz`), `yarn upload` uploads it beside the
+chunk, and the loader reads the copy and unzips it (`DecompressionStream`),
+falling back to the plain chunk where it can't.
 
 ## Unapplied edits warn before they're lost
 

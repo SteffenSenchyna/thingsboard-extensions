@@ -93,7 +93,7 @@ ENTRY = "thingsboard-extension-widgets.js"
 CHUNK_PREFIX = "thingsboard-extension-widgets-"
 TARGET_DIR = "target/generated-resources"
 # A chunk's name as the entry and the chunks import it ("./thingsboard-extension-widgets-core-x.js").
-CHUNK_REF = re.compile(r"\./(thingsboard-extension-widgets-[A-Za-z0-9_.-]+\.js)")
+CHUNK_REF = re.compile(r"\./(thingsboard-extension-widgets-[A-Za-z0-9_.-]+?\.js)\b")
 
 
 def live_chunks(base_url, token):
@@ -124,7 +124,7 @@ def upload_js_resource(base_url, token, file_path, existing):
     js_content = f.read()
   filename = os.path.basename(file_path)
   payload = {
-    "title": filename[:-len('.js')],
+    "title": filename[:-len('.js')] if filename.endswith('.js') else filename,
     "resourceType": "JS_MODULE",
     "resourceSubType": "EXTENSION",
     "resourceKey": filename,
@@ -158,7 +158,8 @@ async def main():
   # resource of its own keyed by its file name. The chunks go first and the entry last, so a page never loads an entry whose
   # chunks aren't there yet; the chunks of the build this replaces stay (a page open on it still loads its apps' chunks), older
   # ones are deleted.
-  files = sorted(f for f in os.listdir(TARGET_DIR) if f.endswith(".js") and (f == ENTRY or f.startswith(CHUNK_PREFIX)))
+  # A chunk's gzipped copy (<chunk>.js.gz) goes up beside it: the entry's loader reads it where the browser can unzip it.
+  files = sorted(f for f in os.listdir(TARGET_DIR) if (f.endswith(".js") or f.endswith(".js.gz")) and (f == ENTRY or f.startswith(CHUNK_PREFIX)))
   if ENTRY not in files:
     raise FileNotFoundError(f"{TARGET_DIR}/{ENTRY} not found: run yarn build first")
   chunks = [f for f in files if f != ENTRY]
@@ -183,8 +184,8 @@ async def main():
       upload_js_resource(base_url, token, os.path.join(TARGET_DIR, chunk), existing)
     result = upload_js_resource(base_url, token, os.path.join(TARGET_DIR, ENTRY), existing)
 
-    keep = set(files) | previous
-    stale = [r for key, r in existing.items() if key and key.startswith(CHUNK_PREFIX) and key.endswith(".js") and key not in keep]
+    keep = set(files) | previous | {f"{chunk}.gz" for chunk in previous}
+    stale = [r for key, r in existing.items() if key and key.startswith(CHUNK_PREFIX) and (key.endswith(".js") or key.endswith(".js.gz")) and key not in keep]
     if stale:
       print(f"\nDeleting {len(stale)} chunk(s) of older builds:")
       for resource in stale:
