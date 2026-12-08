@@ -33,7 +33,8 @@ export function injectCss(id: string, href: string): void {
 /**
  * The icons' font (Material Symbols Rounded), loaded once by every dashboard: only the axes the styles use — size 24, weight
  * 400, filled or not, grade 0 — ~0.55 MB where the whole variable font is ~5.4 MB. A style asking for another size, weight or
- * grade (the rail's `"opsz" 20`) draws at the one there is.
+ * grade (the rail's `"opsz" 20`) draws at the one there is. The bundle's entry fetches it early, as the first chunk comes in
+ * (src/chunk-loader.js: the same URL and link id — change both together).
  */
 export const ICON_FONT_CSS = "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0";
 
