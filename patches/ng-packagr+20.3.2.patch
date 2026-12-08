@@ -25,7 +25,7 @@ index 634d8c0..5c516a8 100644
      cacheDirectory?: string | false;
      fileCache: OutputFileCache;
 diff --git a/node_modules/ng-packagr/src/lib/flatten/rollup.js b/node_modules/ng-packagr/src/lib/flatten/rollup.js
-index 81d96de..828e105 100644
+index 81d96de..01ed053 100644
 --- a/node_modules/ng-packagr/src/lib/flatten/rollup.js
 +++ b/node_modules/ng-packagr/src/lib/flatten/rollup.js
 @@ -40,9 +40,15 @@ exports.rollupBundleFile = rollupBundleFile;
@@ -72,7 +72,7 @@ index 81d96de..828e105 100644
          cache: (_a = opts.cache) !== null && _a !== void 0 ? _a : (cacheDirectory ? await (0, cache_1.readCacheEntry)(cacheDirectory, opts.cacheKey) : undefined),
          input: opts.entry,
          plugins,
-@@ -85,16 +104,48 @@ async function rollupBundleFile(opts) {
+@@ -85,16 +104,49 @@ async function rollupBundleFile(opts) {
          // see: https://github.com/angular/angular/pull/32069
          treeshake: false,
      });
@@ -121,11 +121,12 @@ index 81d96de..828e105 100644
 +        entryFileNames: opts.entryName + (opts.entryExt || outExtension),
 +        compact: true,
 +        banner: chunk => (chunk.isEntry ? chunkLoader : ''),
-+        manualChunks: systemChunks ? manualChunks : undefined,
++        // Only with the loader: a checkout without src/chunk-loader.js builds as one file, as before.
++        manualChunks: chunkLoader ? manualChunks : undefined,
          sourcemap: opts.sourcemap,
      });
      if (cacheDirectory) {
-@@ -126,13 +177,16 @@ async function ensureRollup() {
+@@ -126,13 +178,16 @@ async function ensureRollup() {
          log.debug(`rollup using wasm version.`);
      }
  }
