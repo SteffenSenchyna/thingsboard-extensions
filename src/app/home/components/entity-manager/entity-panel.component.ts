@@ -382,21 +382,33 @@ export class EntityPanelComponent implements OnInit {
   save(draft: EntityDraft): void {
     const kind = this.kind;
     const editing = this.editing;
-    const before = this.editingEntity;
+    const cached = this.editingEntity;
     const profileId = kind === "device" ? { entityType: EntityType.DEVICE_PROFILE, id: draft.profileId } : { entityType: EntityType.ASSET_PROFILE, id: draft.profileId };
-    const body: any = {
-      ...(before ?? {}),
-      name: draft.name,
-      label: draft.label,
-      ...(kind === "device" ? { deviceProfileId: profileId } : { assetProfileId: profileId }),
-      additionalInfo: { ...(before?.additionalInfo ?? {}), description: draft.description },
-    };
-    delete body.type; // the profile id names it
     this.saving = true;
-    const save$: Observable<any> = kind === "device" ? this.ctx.deviceService.saveDevice(body, undefined, QUIET_REQUEST) : this.ctx.assetService.saveAsset(body, undefined, QUIET_REQUEST);
-    save$
+    // An edited one read again first: the copy shown may be stale (a Site move or another tab can move its owner),
+    // and ThingsBoard refuses a save whose ownerId or version differs from what it holds.
+    const fresh$: Observable<any> = !cached?.id?.id
+      ? of(cached)
+      : kind === "device"
+        ? this.ctx.deviceService.getDevice(cached.id.id, QUIET_REQUEST)
+        : this.ctx.assetService.getAsset(cached.id.id, QUIET_REQUEST);
+    let before: any = cached;
+    fresh$
       .pipe(
-        switchMap((saved) => this.moveOwner(kind, saved.id.id, draft.ownerId, before).pipe(map(() => saved))),
+        switchMap((current) => {
+          before = current;
+          const body: any = {
+            ...(current ?? {}),
+            name: draft.name,
+            label: draft.label,
+            ...(kind === "device" ? { deviceProfileId: profileId } : { assetProfileId: profileId }),
+            additionalInfo: { ...(current?.additionalInfo ?? {}), description: draft.description },
+          };
+          delete body.type; // the profile id names it
+          return kind === "device" ? this.ctx.deviceService.saveDevice(body, undefined, QUIET_REQUEST) : this.ctx.assetService.saveAsset(body, undefined, QUIET_REQUEST);
+        }),
+        // The owner only through the owner API, and only when the Owner field was changed: the save above keeps the one it holds.
+        switchMap((saved: any) => (cached?.id?.id && draft.ownerId === customerOf(cached) ? of(saved) : this.moveOwner(kind, saved.id.id, draft.ownerId, before).pipe(map(() => saved)))),
         // A device's Site, when it changed: the relations moved — the backend derives its place.
         switchMap((saved) => this.moveSite(saved.id.id, draft.siteId).pipe(map(() => saved))),
         takeUntilDestroyed(this.destroyRef)
@@ -572,7 +584,7 @@ export class EntityPanelComponent implements OnInit {
   /** The entity to this owner (ThingsBoard PE) — when it isn't its owner already. */
   private moveOwner(kind: EntityKind, id: string, ownerId: string, before: any): Observable<unknown> {
     // A new one is the tenant's; an edited one, its customer's or the tenant's.
-    const current = before?.ownerId?.entityType === "CUSTOMER" ? String(before.ownerId.id) : "";
+    const current = customerOf(before);
     if (ownerId === current) {
       return of(null);
     }
@@ -580,4 +592,9 @@ export class EntityPanelComponent implements OnInit {
     const url = ownerId ? `/api/owner/CUSTOMER/${ownerId}/${ENTITY_TYPE_OF[kind]}/${id}` : `/api/owner/TENANT/${tenantId}/${ENTITY_TYPE_OF[kind]}/${id}`;
     return this.ctx.http.post(url, [], defaultHttpOptionsFromConfig(QUIET_REQUEST));
   }
+}
+
+/** Its owning customer's id, or "" when the tenant owns it. */
+function customerOf(entity: any): string {
+  return entity?.ownerId?.entityType === "CUSTOMER" ? String(entity.ownerId.id) : "";
 }
