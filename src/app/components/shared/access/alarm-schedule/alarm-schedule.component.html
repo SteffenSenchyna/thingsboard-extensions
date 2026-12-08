@@ -5,13 +5,12 @@
   <p *ngIf="store.ready && !store.plants.length" class="sch-note">No sites to schedule</p>
 
   <div *ngIf="store.ready && store.site" class="sch-card">
-    <!-- The head, as a table card's compact title: the icon, "Alarm schedule" over the site; at the right the month's count, then the
+    <!-- The head, as a table card's compact title: the icon, "Alarm schedule" (the site is the sidebar's); at the right the month's count, then the
          month: first / previous, year and month, next / last, Today; on a phone an editor's "Add schedule" last. -->
     <div class="sch-head">
       <mat-icon class="sch-head-icon">calendar_month</mat-icon>
       <span class="sch-heading">
         <span class="sch-title">Alarm schedule</span>
-        <span class="sch-subtitle">{{ store.site.label }}</span>
       </span>
       <span *ngIf="!store.alarmsLoading" class="sch-summary">{{ summary }}</span>
       <div class="sch-nav">

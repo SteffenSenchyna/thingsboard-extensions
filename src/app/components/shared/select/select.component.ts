@@ -291,38 +291,51 @@ export class SelectComponent implements ControlValueAccessor, OnChanges, OnDestr
 
   /**
    * A floating panel's place: under the box, its width the box's (a select in a table's cell is sized for its longest option —
-   * its column's least width), or above it when the window has
-   * less room below than the panel's most (260px) and more above; set again once drawn, should an ancestor's transform shift it.
+   * its column's least width), or above it when the window has less room below than the panel's most (260px) and more above.
    * Anything scrolling (but the panel's own list) or the window resizing closes it.
    */
   private placeFloating(): void {
     const box = this.host.nativeElement.getBoundingClientRect();
     const PANEL_MAX = 272;
     this.floatUp = window.innerHeight - box.bottom < PANEL_MAX && box.top > window.innerHeight - box.bottom;
-    this.floatTop = this.floatUp ? box.top - 6 : box.bottom + 6;
-    this.floatLeft = Math.min(box.left, Math.max(0, window.innerWidth - box.width - 8));
+    const top = this.floatUp ? box.top - 6 : box.bottom + 6;
+    const left = Math.min(box.left, Math.max(0, window.innerWidth - box.width - 8));
+    const offset = this.fixedOrigin(top, left, box.width);
+    this.floatTop = top - offset.y;
+    this.floatLeft = left - offset.x;
     this.floatWidth = box.width;
+    // On the element at once too: the bindings write only a value that changed since their last, and the measuring above wrote
+    // over theirs.
+    const wrap = this.panelWrap?.nativeElement;
+    if (wrap) {
+      wrap.style.top = `${this.floatTop}px`;
+      wrap.style.left = `${this.floatLeft}px`;
+    }
     this.zone.runOutsideAngular(() => {
       document.addEventListener("scroll", this.onFloatingScroll, true);
       window.addEventListener("resize", this.onFloatingScroll);
-      requestAnimationFrame(() => {
-        const wrap = this.panelWrap?.nativeElement;
-        if (!wrap || !this.open) {
-          return;
-        }
-        // A transformed ancestor makes `fixed` relative to it: move by what's off.
-        const drawn = wrap.getBoundingClientRect();
-        const dx = drawn.left - this.floatLeft;
-        const dy = (this.floatUp ? drawn.bottom : drawn.top) - this.floatTop;
-        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
-          this.zone.run(() => {
-            this.floatLeft -= dx;
-            this.floatTop -= dy;
-            this.cd.detectChanges();
-          });
-        }
-      });
     });
+  }
+
+  /**
+   * Where the floating panel's `fixed` coordinates start on the window: (0, 0), unless an ancestor (a transform, a filter) makes
+   * itself their origin. Measured on the spot: the panel is put where it should be, and what it's drawn off by is that origin.
+   * Never measured a frame later against the bound values: the view may not have been checked by then, and the panel's old place
+   * (its last opening's) was read as an offset, putting it off by the box's own place every other time (at the window's left
+   * edge, under the rail).
+   */
+  private fixedOrigin(top: number, left: number, width: number): { x: number; y: number } {
+    const wrap = this.panelWrap?.nativeElement;
+    if (!wrap) {
+      return { x: 0, y: 0 };
+    }
+    wrap.style.top = `${top}px`;
+    wrap.style.left = `${left}px`;
+    wrap.style.width = `${width}px`;
+    const drawn = wrap.getBoundingClientRect();
+    // `tbs-up` (translateY(-100%)) lifts it by its own height, as drawn now.
+    const up = wrap.classList.contains("tbs-up") ? drawn.height : 0;
+    return { x: drawn.left - left, y: drawn.top + up - top };
   }
 
   private readonly onFloatingScroll = (event: Event): void => {

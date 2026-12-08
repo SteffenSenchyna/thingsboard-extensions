@@ -26,6 +26,10 @@ import type { FilterListOption } from "../filter-list/filter-list.component";
 import type { AlarmService } from "@core/http/alarm.service";
 import { DashboardAlarm, alarmSeverityRank, clearDashboardAlarm, toDashboardAlarm, uniqueAlarms } from "../dashboard/dashboard-alarms";
 import { ManagedPlant, PlantUser, PlantUsersNotices, PlantUsersStore, ScheduleManagement } from "./plant-users";
+import { readUserSettings, saveUserSettings } from "../dashboard/dashboard-preferences";
+
+/** The user's settings key of the site last picked on the Schedule page: shown again when the page opens (the URL's wins). */
+export const ALARM_SCHEDULE_SITE_SETTING = "alarmScheduleSite";
 
 // An app's Schedule page: one site's month as a calendar — who handles its alarms when (its on-call shifts), and the alarms raised
 // there each day. Days are Mountain time; the shifts are kept on the Site asset (server attribute `alarmOnCall`, a list of
@@ -298,6 +302,9 @@ export class AlarmScheduleStore {
   private scheduleRead: Subscription | null = null;
   /** The site the URL named before the sites were in. */
   private wantedSite = "";
+  /** The user's settings have been read (their last site, {@link ALARM_SCHEDULE_SITE_SETTING}): the first site waits on them. */
+  private savedRead = false;
+  private savedReading = false;
 
   constructor(
     private readonly ctx: WidgetContext,
@@ -340,12 +347,29 @@ export class AlarmScheduleStore {
   start(): void {
     this.users.start();
     this.started = true;
+    this.readSavedSite();
     this.refresh();
   }
 
-  /** Once the sites and users are in (or again after they change): the site (the URL's, else the first), its options. */
+  /** Once: the site last picked (the user's settings) — the page opens on it, unless the URL names one. */
+  private readSavedSite(): void {
+    if (this.savedRead || this.savedReading) {
+      return;
+    }
+    this.savedReading = true;
+    readUserSettings(this.ctx, this.destroyRef, (settings) => {
+      const saved = typeof settings[ALARM_SCHEDULE_SITE_SETTING] === "string" ? settings[ALARM_SCHEDULE_SITE_SETTING] : "";
+      if (saved && !this.wantedSite && !this.siteId) {
+        this.wantedSite = saved;
+      }
+      this.savedRead = true;
+      this.refresh();
+    });
+  }
+
+  /** Once the sites and users are in (or again after they change): the site (the URL's, else the last picked, else the first), its options. */
   refresh(): void {
-    if (!this.started || !this.users.loaded) {
+    if (!this.started || !this.users.loaded || !this.savedRead) {
       return;
     }
     this.siteOptions = this.plants.map((p): TbSelectOption => ({ value: p.id, label: p.code && p.code !== p.label ? `${p.label} (${p.code})` : p.label }));
@@ -385,6 +409,7 @@ export class AlarmScheduleStore {
     this.siteId = id;
     this.loadSite();
     this.siteChanged(id);
+    saveUserSettings(this.ctx, this.destroyRef, { [ALARM_SCHEDULE_SITE_SETTING]: id });
   }
 
   // -- the month ----------------------------------------------------------------------------------------

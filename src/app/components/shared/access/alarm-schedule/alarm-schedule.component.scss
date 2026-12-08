@@ -65,13 +65,6 @@
   color: var(--c-text-neutral-heavy);
 }
 
-.sch-subtitle {
-  margin-top: 2px;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--c-text-neutral-light);
-}
-
 .sch-summary {
   font-size: table.$table-text-size;
   color: var(--c-text-neutral-light);
@@ -217,7 +210,9 @@
   gap: 2px;
   padding: 4px 6px 8px;
 
-  &.sch-out {
+  // Outside the month, its chips and "+N more" fainter, not the day itself: the "+N more" list it opens stays opaque.
+  &.sch-out > .sch-chip,
+  &.sch-out .sch-more {
     opacity: 0.6;
   }
 }

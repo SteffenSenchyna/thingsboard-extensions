@@ -101,12 +101,15 @@ function paintSiteTheme(): void {
   meta.content = dark ? THEME_COLOR.dark : THEME_COLOR.light;
 }
 
-/** Reads the user's saved settings once and hands them to `apply` (which sets the dashboard's fields and runs change detection). */
+/**
+ * Reads the user's saved settings once and hands them to `apply` (which sets the dashboard's fields and runs change detection);
+ * should the read fail, `apply` gets none ({}), so what waits on them still starts, on its defaults.
+ */
 export function readUserSettings(ctx: WidgetContext, destroyRef: DestroyRef, apply: (settings: Record<string, any>) => void): void {
   ctx.userSettingsService
     .loadUserSettings()
     .pipe(takeUntilDestroyed(destroyRef))
-    .subscribe((settings: any) => apply(settings ?? {}));
+    .subscribe({ next: (settings: any) => apply(settings ?? {}), error: () => apply({}) });
 }
 
 /**
