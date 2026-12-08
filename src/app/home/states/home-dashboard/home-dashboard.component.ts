@@ -38,6 +38,7 @@ import {
   isTenantAdmin,
   readUserSettings,
 } from "../../../components/shared/dashboard/dashboard-preferences";
+import { inMobileShell } from "../../../components/shared/dashboard/mobile-app";
 import { byNamePageLink, removeSubscriptions, subscribeLatestChanges } from "../../../components/shared/dashboard/dashboard-subscriptions";
 import { readDashboardUrlState, watchDashboardUrlState, writeDashboardUrlState } from "../../../components/shared/dashboard/dashboard-url-state";
 import { SettingsSidebarComponent, settingsHasFilters, settingsSidebarWidth } from "../../../components/shared/settings-sidebar/settings-sidebar.component";
@@ -192,6 +193,8 @@ type NestedAppId = HomeAppId;
 
 /** A nested app's page in its rail menu: `<app>/<its page>`. */
 const PAGE_SEPARATOR = "/";
+/** The Users section's menu (a Manager of more than one app's): its id in the rail. */
+const USERS_ID = "users";
 
 /**
  * A nested app's rail entry — its pages (the dashboard's static `nestedPages`) the menu beside it; none: its tooltip. Its icon a
@@ -228,14 +231,14 @@ const SITE_APPLICATIONS_KEY = "applications";
 /** How many sites the rail's one query reads (every Site asset the user can read: a few hundred at most). */
 const SITE_APPS_PAGE_SIZE = 2000;
 
-/** The apps after Gateways, QC Lab first (the divider before it), each its pages as its menu; Aria has one page, by its own mark. */
+/** The apps after Gateways, in the order QC Lab, Asphalt, Aria, Fuel, Marine (the divider before QC Lab), each its pages as its menu; Aria has one page, by its own mark. */
 const NESTED_APPS: (NavRailItem & { id: NestedAppId })[] = [
   appItem("gateways", "Gateways", "router", GATEWAY_NESTED_PAGES),
   appItem("qc", "QC Lab", "science", QC_PAGES, true),
-  appItem("marine", "Marine", "directions_boat", MARINE_VIEWS),
-  appItem("fuel", "Fuel", "local_gas_station", FUEL_NESTED_PAGES),
   appItem("asphalt", "Asphalt", "oil_barrel", ASPHALT_PAGES),
   appItem("aria", "Aria", "conveyor_belt", [], false, ARIA_LOGO_SVG),
+  appItem("fuel", "Fuel", "local_gas_station", FUEL_NESTED_PAGES),
+  appItem("marine", "Marine", "directions_boat", MARINE_VIEWS),
 ];
 
 /** Rail pages: the apps (Home's own), the nested dashboards; tenant administrators also the Settings (the rail's second group). */
@@ -368,6 +371,11 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
   railItems: NavRailItem[] = [{ id: "home", icon: "home", label: "Home" }];
   /** The rail's apps (Gateways, then — after a divider — the others), as the user may open them ({@link applyRailApps}). */
   private railApps: NavRailItem[] = [];
+  /**
+   * The Users section (a Manager's): the Users pages of the apps they manage users at, in a group of their own after the apps —
+   * not in the apps' menus. One app: its Users page itself; more: a Users menu of the apps.
+   */
+  private railUsers: NavRailItem[] = [];
   /** Each app's tally ({@link buildRailStats}): on a phone, the app picker's cards, and Home's own page — their grid ({@link gridApps}). */
   railStats: Record<string, AppStats> | null = null;
   /** A phone's Home: the apps with a tally, as their cards. */
@@ -694,11 +702,29 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
     this.allowedApps = allowed;
     const visible = NESTED_APPS.filter((a) => allowed?.has(a.id));
     const firstApp = visible.find((a) => a.id !== "gateways");
-    // Each app's menu: its pages — its Managers' (`managersOnly`: QC Lab's Users) only where the viewer manages users.
+    // Each app's menu: its pages, but its Managers' (`managersOnly`: Users) — those go to the Users section below the apps. In the
+    // IoTA app they stay with the app's pages (its pills: the app's title bar has no place for a section of the rail's own).
+    const inApp = inMobileShell();
     this.railApps = visible.map((a) => {
-      const children = a.children ? railPagesFor(a.children, this.managedApps.has(a.id)) : undefined;
+      const children = a.children ? railPagesFor(a.children, inApp && this.managedApps.has(a.id)) : undefined;
       return { ...a, divider: a === firstApp, children: children?.length ? children : undefined };
     });
+    const managed = inApp ? [] : visible.filter((a) => this.managedApps.has(a.id) && a.children?.some((p) => p.managersOnly));
+    const usersPage = (a: NavRailItem): string => a.children?.find((p) => p.managersOnly)?.id ?? a.id;
+    this.railUsers =
+      managed.length === 1
+        ? [{ id: usersPage(managed[0]), icon: "group", label: "Users", divider: true }]
+        : managed.length
+          ? [
+              {
+                id: USERS_ID,
+                icon: "group",
+                label: "Users",
+                divider: true,
+                children: managed.map((a) => ({ id: usersPage(a), icon: a.icon, label: a.label, ...(a.logo ? { logo: a.logo } : {}) })),
+              },
+            ]
+          : [];
     this.buildRail();
     if (wasUnknown) {
       const named = readDashboardUrlState(this.ctx);
@@ -773,6 +799,7 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
       { id: ALARMS_ID, icon: "notifications", label: "Alarms", badge: this.railAlarmCount, phoneTitleButton: true },
       ...(this.isTenantAdmin ? [ENTITIES_ITEM] : []),
       ...this.railApps,
+      ...this.railUsers,
       ...(this.isTenantAdmin ? this.settingsRailItems.map((i) => (i.id === FEEDBACK_SECTION.id ? { ...i, badge: this.railFeedbackCount } : i)) : []),
     ];
     this.setRailStats(); // the apps shown may have changed
@@ -912,6 +939,9 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
 
   /** A rail page — a new entry in the URL; an app's page from its menu: the app on it (opened first if it isn't). */
   selectPage(id: string): void {
+    if (id === USERS_ID) {
+      id = this.railUsers[0]?.children?.[0]?.id ?? "home"; // the Users menu itself: its first app's Users page
+    }
     if (id === ALARMS_ID) {
       if (this.page !== "alarms") {
         this.openAlarmsPage(); // the Alarms page, not the side panel (the user's pick, 7 December 2026)

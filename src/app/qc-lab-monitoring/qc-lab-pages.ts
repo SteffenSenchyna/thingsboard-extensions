@@ -11,7 +11,7 @@ import type { NavRailItem } from "../components/shared/nav-rail/nav-rail.compone
  * (`managersOnly`) — the Users page — its own rail's, and nested, QC Lab's menu in Home's rail.
  */
 export const QC_PAGES: NavRailItem[] = [
-  { id: "devices", label: "Devices", icon: "device_thermostat" },
+  { id: "devices", label: "Devices", icon: "sensors" },
   { id: "reports", label: "Reports", icon: "analytics" },
   // Its Managers' alone, last and apart (a divider over it).
   { id: "users", label: "Users", icon: "group", managersOnly: true, divider: true },

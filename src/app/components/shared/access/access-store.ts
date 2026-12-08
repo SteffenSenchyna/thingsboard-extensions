@@ -2194,7 +2194,7 @@ export class AccessStore {
 
   get deleteUserMessage(): string {
     const u = this.deleteUserConfirm;
-    return u ? `${u.email} loses access to every app. The account and its history are removed from ThingsBoard.` : "";
+    return u ? `Are you sure you want to delete ${u.email}?` : "";
   }
 
   confirmDeleteUser(): void {
