@@ -12,9 +12,14 @@
 
 <!-- The page's sheets, up from the foot as the filters': the assignee's pick, and a comment's whole-screen box. -->
 <ng-container *ngIf="asPage">
-  <tb-bottom-sheet [tall]="true" icon="person" title="Assignee" [subtitle]="alarm?.type || ''" [open]="assigneeOpen"
-                   (closed)="assigneeOpen = false">
+  <!-- As the comment's: the whole screen, its top corners rounded, closed by its X (a pick closes it too). -->
+  <tb-bottom-sheet [tall]="true" [full]="true" [fixed]="true" icon="person" title="Assignee" [subtitle]="alarm?.type || ''"
+                   [open]="assigneeOpen" (closed)="assigneeOpen = false">
     <div class="adt-sheet">
+      <div class="adt-compose-bar">
+        <button type="button" class="adt-compose-close" aria-label="Close" (click)="assigneeOpen = false"><mat-icon>close</mat-icon></button>
+        <div class="adt-compose-title">Assignee</div>
+      </div>
       <input class="adt-sheet-search" type="search" name="assigneeSearch" placeholder="Search" autocomplete="off" data-1p-ignore
              [(ngModel)]="assigneeSearch" />
       <div class="adt-pick-list">
