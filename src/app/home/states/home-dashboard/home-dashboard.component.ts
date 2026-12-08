@@ -84,12 +84,18 @@ import { DashboardHost, NestedDashboard } from "../../../components/shared/dashb
 import { HOME_APP_APPLICATIONS, HomeAppId } from "../../../components/shared/dashboard/home-apps";
 import { AppCardApp, AppStats } from "../../../components/shared/app-card/app-card.models";
 import { AppGridComponent } from "../../../components/shared/app-grid/app-grid.component";
-import { GatewayDashboardComponent } from "../../../gateway-management/states/gateway-dashboard/gateway-dashboard.component";
-import { MarineDashboardComponent } from "../../../marine-monitoring/states/marine-dashboard/marine-dashboard.component";
-import { FuelManagementDashboardComponent } from "../../../fuel-management/states/fuel-management-dashboard/fuel-management-dashboard.component";
-import { QcLabMonitoringDashboardComponent } from "../../../qc-lab-monitoring/states/qc-lab-monitoring-dashboard/qc-lab-monitoring-dashboard.component";
-import { AsphaltDashboardComponent } from "../../../asphalt-monitoring/states/asphalt-dashboard/asphalt-dashboard.component";
-import { AriaDashboardComponent } from "../../../aria-monitoring/states/aria-dashboard/aria-dashboard.component";
+// The apps' stand-ins and their pages: each app's code is a chunk of its own, loaded as the app opens (lazy-dashboard.ts).
+import { GatewayDashboardLazyComponent } from "../../../gateway-management/gateway-dashboard.lazy";
+import { MarineDashboardLazyComponent } from "../../../marine-monitoring/marine-dashboard.lazy";
+import { FuelManagementDashboardLazyComponent } from "../../../fuel-management/fuel-management-dashboard.lazy";
+import { QcLabMonitoringDashboardLazyComponent } from "../../../qc-lab-monitoring/qc-lab-monitoring-dashboard.lazy";
+import { AsphaltDashboardLazyComponent } from "../../../asphalt-monitoring/asphalt-dashboard.lazy";
+import { AriaDashboardLazyComponent } from "../../../aria-monitoring/aria-dashboard.lazy";
+import { GATEWAY_NESTED_PAGES } from "../../../gateway-management/gateway-pages";
+import { MARINE_VIEWS } from "../../../marine-monitoring/marine-pages";
+import { FUEL_NESTED_PAGES } from "../../../fuel-management/fuel-pages";
+import { QC_PAGES } from "../../../qc-lab-monitoring/qc-lab-pages";
+import { ASPHALT_PAGES } from "../../../asphalt-monitoring/asphalt-pages";
 import { ARIA_LOGO_SVG } from "../../../aria-monitoring/models/aria-monitoring.models";
 import { EntityManagerComponent } from "../../components/entity-manager/entity-manager.component";
 import { EntityPanelComponent } from "../../components/entity-manager/entity-panel.component";
@@ -224,12 +230,12 @@ const SITE_APPS_PAGE_SIZE = 2000;
 
 /** The apps after Gateways, QC Lab first (the divider before it), each its pages as its menu; Aria has one page, by its own mark. */
 const NESTED_APPS: (NavRailItem & { id: NestedAppId })[] = [
-  appItem("gateways", "Gateways", "router", GatewayDashboardComponent.nestedPages),
-  appItem("qc", "QC Lab", "science", QcLabMonitoringDashboardComponent.nestedPages, true),
-  appItem("marine", "Marine", "directions_boat", MarineDashboardComponent.nestedPages),
-  appItem("fuel", "Fuel", "local_gas_station", FuelManagementDashboardComponent.nestedPages),
-  appItem("asphalt", "Asphalt", "oil_barrel", AsphaltDashboardComponent.nestedPages),
-  appItem("aria", "Aria", "conveyor_belt", AriaDashboardComponent.nestedPages, false, ARIA_LOGO_SVG),
+  appItem("gateways", "Gateways", "router", GATEWAY_NESTED_PAGES),
+  appItem("qc", "QC Lab", "science", QC_PAGES, true),
+  appItem("marine", "Marine", "directions_boat", MARINE_VIEWS),
+  appItem("fuel", "Fuel", "local_gas_station", FUEL_NESTED_PAGES),
+  appItem("asphalt", "Asphalt", "oil_barrel", ASPHALT_PAGES),
+  appItem("aria", "Aria", "conveyor_belt", [], false, ARIA_LOGO_SVG),
 ];
 
 /** Rail pages: the apps (Home's own), the nested dashboards; tenant administrators also the Settings (the rail's second group). */
@@ -342,12 +348,12 @@ interface EntityQueryPage {
     EntityManagerComponent,
     EntityPanelComponent,
     ProfileManagerComponent,
-    GatewayDashboardComponent,
-    MarineDashboardComponent,
-    FuelManagementDashboardComponent,
-    QcLabMonitoringDashboardComponent,
-    AsphaltDashboardComponent,
-    AriaDashboardComponent,
+    GatewayDashboardLazyComponent,
+    MarineDashboardLazyComponent,
+    FuelManagementDashboardLazyComponent,
+    QcLabMonitoringDashboardLazyComponent,
+    AsphaltDashboardLazyComponent,
+    AriaDashboardLazyComponent,
   ],
 })
 export class HomeDashboardComponent implements OnInit, OnDestroy {

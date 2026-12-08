@@ -153,7 +153,8 @@ import { FuelReportsComponent } from "../../components/fuel-reports/fuel-reports
 import { CodeActivityComponent } from "../../components/code-activity/code-activity.component";
 import { CodeFormChange, CodeFormComponent } from "../../components/code-form/code-form.component";
 import { CodeMapComponent } from "../../components/code-map/code-map.component";
-import { FUEL_LIMITS_SECTION, FuelLimitsSettingsComponent } from "../../components/fuel-limits/fuel-limits-settings.component";
+import { FuelLimitsSettingsComponent } from "../../components/fuel-limits/fuel-limits-settings.component";
+import { FUEL_LIMITS_SECTION, FUEL_NESTED_PAGES, FUEL_PAGES } from "../../fuel-pages";
 import { FuelLimitsFormComponent } from "../../components/fuel-limits/fuel-limits-form.component";
 import { FuelLimitsTarget, FuelUseRow, fuelUseRows } from "../../components/fuel-limits/fuel-limits.models";
 import {
@@ -413,16 +414,6 @@ const STATION_STATUS_COLORS: Record<PlcStatus, string> = {
 };
 const STATION_STATUS_MARKS: Record<PlcStatus, SummaryMarkTone> = { online: "success", updating: "warning", offline: "neutral" };
 
-/** The rail's pages. */
-const FUEL_PAGES: NavRailItem[] = [
-  { id: "stations", label: "Stations", icon: "local_gas_station" },
-  { id: "codes", label: "Codes", icon: "key" },
-  { id: "activity", label: "Activity", icon: "history" },
-  { id: "reports", label: "Reports", icon: "analytics" },
-  // Its Managers' alone (a user in a site role group whose role manages members, at a plant running Fuel): the users there.
-  { id: "users", label: "Users", icon: "group", managersOnly: true, divider: true },
-];
-
 /** Fuel's Application: the plants running it (its Users page's). */
 const FUEL_APPLICATION = homeAppApplication("fuel");
 
@@ -573,14 +564,8 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
   pages: NavRailItem[] = railPagesFor(FUEL_PAGES, false);
   /** The Users page (a Manager's: the users of the Fuel plants they manage) — made in ngOnInit. */
   users!: PlantUsersStore;
-  /** Nested in the Home dashboard: its pages — the menu beside its app in Home's rail (its Settings sections are all Home's). */
   /** Nested in the Home dashboard: its pages, then its own Settings section (Fuel limits) — the menu beside its app in Home's rail. */
-  static readonly nestedPages: NavRailItem[] = [
-    ...FUEL_PAGES.filter((p) => p.id !== "users"),
-    { id: FUEL_LIMITS_SECTION.id, label: FUEL_LIMITS_SECTION.label, icon: FUEL_LIMITS_SECTION.icon },
-    // The Users page last, apart (its divider).
-    ...FUEL_PAGES.filter((p) => p.id === "users"),
-  ];
+  static readonly nestedPages: NavRailItem[] = FUEL_NESTED_PAGES;
   /** A page's lists — the button tab group at the top of its sidebar (Stations and Reports show one: none). */
   readonly codeViews: SegmentOption[] = [
     { id: "userCodes", label: "Users", icon: "person", tooltip: "Users" },

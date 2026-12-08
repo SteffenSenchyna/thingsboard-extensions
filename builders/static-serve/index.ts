@@ -93,12 +93,19 @@ export function createServer(options: StaticServeOptions, context: BuilderContex
   const staticServeConfig: StaticServeConfig = require(resolve(context.workspaceRoot, options.staticServeConfig));
   for (const path of Object.keys(staticServeConfig)) {
     const route = staticServeConfig[path];
-    app.get(path, (req, res) => {
+    // Fork change: a path ending in "*" serves the target + the rest of the URL (the bundle's chunks). Express 5 names its
+    // wildcards ("*rest"), and the rest may not leave the target's folder.
+    const wildcard = path.endsWith("*");
+    app.get(wildcard ? `${path.slice(0, -1)}*rest` : path, (req, res) => {
       res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader("Access-Control-Allow-Headers", "origin, content-type, accept");
-      if (path.endsWith("*")) {
-        const target = req.params[0];
-        res.sendFile(resolve(context.workspaceRoot, route.target + target));
+      if (wildcard) {
+        const rest = ([] as string[]).concat((req.params as Record<string, string | string[]>)["rest"]).join("/");
+        if (rest.includes("..")) {
+          res.sendStatus(404);
+          return;
+        }
+        res.sendFile(resolve(context.workspaceRoot, route.target + rest));
       } else {
         res.sendFile(resolve(context.workspaceRoot, route.target));
       }

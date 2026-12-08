@@ -20,11 +20,7 @@ import { SharedModule } from "@shared/public-api";
 import { DataTableColumn, DataTableComponent } from "../../../components/shared/data-table/data-table.component";
 import { TableManage } from "../../../components/shared/data-table/table-manage";
 import { TableLinksComponent } from "../../../components/shared/table-links/table-links.component";
-import { SectionNavItem } from "../../../components/shared/section-nav/section-nav.component";
-import { ORGANIZATION_SECTION } from "../../../components/shared/organization/organization.models";
-import { ACCOUNT_SECTION } from "../../../components/shared/account-settings/account-settings.component";
-import { ACCESS_SECTION } from "../../../components/shared/access/access.models";
-import { APPLICATIONS_SECTION } from "../../../components/shared/applications/applications.models";
+import { GATEWAY_SETTINGS_SECTION_IDS, GATEWAY_SETTINGS_SECTIONS } from "../../gateway-pages";
 import {
   connectorTypeLabel,
   DeviceTemplate,
@@ -34,22 +30,7 @@ import {
   gatewayDashboardDefaultSettings,
 } from "../../models/gateway-management.models";
 
-/**
- * The settings page's sections (the sidebar menu): the Organization (a group of
- * its pages — the shared `tb-organization-settings`), the applications (the
- * shared `tb-application-settings`), the access (the shared `tb-access-settings`: groups and users), the
- * templates and the Account (the shared `tb-account-settings`: the user's profile and the light / dark theme).
- */
-export const GATEWAY_SETTINGS_SECTIONS: SectionNavItem[] = [
-  APPLICATIONS_SECTION,
-  ORGANIZATION_SECTION,
-  ACCESS_SECTION,
-  { id: "templates", label: "Templates", icon: "bookmarks" },
-  ACCOUNT_SECTION,
-];
-
-/** The sections a page shows (a group's are its children), in menu order — the first is the default. */
-export const GATEWAY_SETTINGS_SECTION_IDS: string[] = GATEWAY_SETTINGS_SECTIONS.flatMap((s) => (s.children ? s.children.map((c) => c.id) : [s.id]));
+export { GATEWAY_SETTINGS_SECTIONS, GATEWAY_SETTINGS_SECTION_IDS };
 
 /**
  * The Settings page's gateway section: the device templates, kept by the

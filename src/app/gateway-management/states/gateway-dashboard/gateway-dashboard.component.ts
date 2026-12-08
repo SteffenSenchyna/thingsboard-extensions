@@ -117,7 +117,8 @@ import { esfInterfacePanelTabs } from "../../models/esf-interface-tabs.models";
 import { EUROTECH_LOGO_SVG, THINGSBOARD_LOGO_SVG } from "../../models/brand-logos";
 import { EsfConfirm } from "../../models/esf-api.models";
 import { ESF_CONFIG_HELP, esfConnectorOf, esfConnectorPreset } from "../../models/esf.models";
-import { GATEWAY_SETTINGS_SECTION_IDS, GATEWAY_SETTINGS_SECTIONS, GatewaySettingsComponent } from "../../components/gateway-settings/gateway-settings.component";
+import { GatewaySettingsComponent } from "../../components/gateway-settings/gateway-settings.component";
+import { GATEWAY_NESTED_PAGES, GATEWAY_PAGES, GATEWAY_SETTINGS_SECTION_IDS, GATEWAY_SETTINGS_SECTIONS } from "../../gateway-pages";
 import { GatewayStatisticsComponent } from "../../components/gateway-statistics/gateway-statistics.component";
 import { AssetDraft, countSiteTree, organizationKindOf, siteFilterTree, siteOptionLabel } from "../../../components/shared/organization/organization.models";
 import { OrganizationStore } from "../../../components/shared/organization/organization-store";
@@ -190,7 +191,6 @@ import {
   dashboardWidgetSettings,
   nestedSettingsSections,
   nestedUrlParams,
-  ownSettingsSections,
   ownsUrlState,
 } from "../../../components/shared/dashboard/nested-dashboard";
 import { QUIET_REQUEST, apiMessage, fmtNumber, parseDescription, parseNumber, parseObject } from "../../../components/shared/value-utils";
@@ -274,7 +274,6 @@ type GatewaySection = "overview" | "connectors" | "logs" | "rpc" | "stats" | "al
 /** The Logs section's Source filter: the gateway's channels, then its connectors' and converters' logs. */
 
 /** The rail's pages (Settings is at its foot — see railBottomItems). */
-const GATEWAY_PAGES: NavRailItem[] = [{ id: "gateways", label: "Gateways", icon: "router" }];
 
 
 
@@ -403,10 +402,7 @@ export class GatewayDashboardComponent implements OnInit, OnDestroy, NestedDashb
   /** The rail's pages (Settings is at its foot — see railBottomItems). */
   readonly pages = GATEWAY_PAGES;
   /** Nested in the Home dashboard: its pages, then its own settings sections (Templates) — the menu beside its app in Home's rail. */
-  static readonly nestedPages: NavRailItem[] = [
-    ...GATEWAY_PAGES,
-    ...ownSettingsSections(GATEWAY_SETTINGS_SECTIONS).map((x) => ({ id: x.id, label: x.label, icon: x.icon })),
-  ];
+  static readonly nestedPages: NavRailItem[] = GATEWAY_NESTED_PAGES;
   page: DashboardPage = "gateways";
   view: DashboardView = "gateways";
   sidebarOpen = true;

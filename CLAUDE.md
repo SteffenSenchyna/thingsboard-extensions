@@ -95,7 +95,7 @@ spacing) goes in only where a page already describes that look.
 
 ### How This Integrates with ThingsBoard
 
-ThingsBoard loads this library as a JS_MODULE EXTENSION resource. `yarn build` compiles to `dist/widget-extension-build/` (`src/ng-package.build.json`) and `install.js` moves the bundle to `target/generated-resources/`. ThingsBoard's UI then loads this module, which registers custom widget components.
+ThingsBoard loads this library as JS_MODULE EXTENSION resources: an entry (`thingsboard-extension-widgets.js`) and its chunks (the core it imports, each app's dashboard — loaded as the app opens; see `rules/ui/frame-and-navigation.md` › Each app loads as it opens). `yarn build` compiles to `dist/widget-extension-build/` (`src/ng-package.build.json`) and `install.js` moves every file of the bundle to `target/generated-resources/`; `yarn upload` uploads each as a resource of its own. ThingsBoard's UI then loads the entry, which registers custom widget components.
 
 The dev server (`yarn start` / `yarn dev`, usually left running) compiles to a **separate** folder, `dist/widget-extension/` (`src/ng-package.json`), and serves the bundle straight from disk there. Keep the two apart: a build that writes to or moves files out of `dist/widget-extension/` leaves the running dev server with nothing to serve. For quick checks, prefer the no-emit type check / lint over a full build.
 

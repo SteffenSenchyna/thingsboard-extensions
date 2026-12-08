@@ -179,6 +179,20 @@ sections of its own (`nestedSettingsSections` — the shared ones are on
 Home's), and writes its URL state with its app (`nestedUrlParams`),
 ignoring another app's (`ownsUrlState`). A new dashboard does the same.
 
+**Each app loads as it opens.** The bundle's entry is Home and the shared
+code (one "core" chunk); each app's dashboard is a chunk of its own. An
+app's selector (its widget type's, Home's) is a stand-in —
+`<app>/<app>-dashboard.lazy.ts`, extending `LazyDashboard`
+(`components/shared/dashboard/lazy-dashboard.ts`), same selector, a
+dynamic `import()` of the dashboard — exported from `public-api.ts` and
+imported by the root module and Home in the dashboard's place; its static
+`nestedPages` come from a light `<app>/<app>-pages.ts` that Home reads.
+Home, the shared code and `public-api.ts` never import an app's module,
+barrel or component, or the app is back in the entry (`@defer` doesn't
+split here: local compilation keeps its dependencies eager). A new app
+does the same. How the chunks load on ThingsBoard: `src/chunk-loader.js`
+(put before the entry by the build, `patches/ng-packagr+*.patch`).
+
 ## Unapplied edits warn before they're lost
 
 (`components/shared/dashboard/

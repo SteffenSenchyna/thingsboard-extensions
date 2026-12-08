@@ -25,7 +25,6 @@ import { SharedModule } from "@shared/public-api";
 import { DataTableCellDirective, DataTableColumn, DataTableComponent } from "../../../components/shared/data-table/data-table.component";
 import { DashboardLoadingComponent, FirstLoad } from "../../../components/shared/dashboard-loading/dashboard-loading.component";
 import { StatusPillComponent } from "../../../components/shared/status-pill/status-pill.component";
-import { SectionNavItem } from "../../../components/shared/section-nav/section-nav.component";
 import { QUIET_REQUEST, parseStringList } from "../../../components/shared/value-utils";
 import {
   FUEL_LIMIT_KEYS,
@@ -39,9 +38,9 @@ import {
   parseFuelUse,
 } from "../../models/fuel-management.models";
 import { FuelLimitsTarget, FuelUseRow, fuelUseRow } from "./fuel-limits.models";
+import { FUEL_LIMITS_SECTION } from "../../fuel-pages";
 
-/** The Settings section's id (its entry in the fuel dashboard's Settings menu, and — nested in Home — its app's page). */
-export const FUEL_LIMITS_SECTION: SectionNavItem = { id: "fuelLimits", label: "Fuel limits", icon: "data_thresholding" };
+export { FUEL_LIMITS_SECTION };
 
 /** A row of the table: a market, a site under it, or a pump under its site. */
 interface FuelLimitsRow extends FuelLimitsTarget {

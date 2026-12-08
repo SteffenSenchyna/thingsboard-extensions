@@ -56,6 +56,7 @@ import { tableManageOf } from "../../../components/shared/data-table/table-manag
 import { DataTableCellDirective, DataTableColumn, DataTableComponent } from "../../../components/shared/data-table/data-table.component";
 import { SidebarLayoutComponent } from "../../../components/shared/sidebar-layout/sidebar-layout.component";
 import { NavRailComponent, NavRailItem, railPagesFor } from "../../../components/shared/nav-rail/nav-rail.component";
+import { QC_PAGES } from "../../qc-lab-pages";
 import { PlantUsersStore, managesApp, plantManagementOf } from "../../../components/shared/access/plant-users";
 import { PlantUsersComponent } from "../../../components/shared/access/plant-users/plant-users.component";
 import { PlantUsersPanelsComponent } from "../../../components/shared/access/plant-users-panels/plant-users-panels.component";
@@ -152,16 +153,6 @@ const REPORT_READS_AT_ONCE = 12;
 /** A piece read this recently is reused: the page opened again, or a window picked again, comes at once. */
 const REPORT_PIECE_CACHE_MS = 2 * 60 * 1000;
 
-/**
- * Its pages: the devices (Temperature | Ambience, a button group atop the sidebar), the Reports page and — its Managers' alone
- * (`managersOnly`) — the Users page — its own rail's, and nested, QC Lab's menu in Home's rail.
- */
-const QC_PAGES: NavRailItem[] = [
-  { id: "devices", label: "Devices", icon: "device_thermostat" },
-  { id: "reports", label: "Reports", icon: "analytics" },
-  // Its Managers' alone, last and apart (a divider over it).
-  { id: "users", label: "Users", icon: "group", managersOnly: true, divider: true },
-];
 /** QC Lab's Application: the plants it runs at (its Users page's). */
 const QC_APPLICATION = homeAppApplication("qc");
 const MINUTE = 60_000;

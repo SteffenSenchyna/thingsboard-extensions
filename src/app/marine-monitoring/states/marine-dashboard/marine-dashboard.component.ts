@@ -44,6 +44,7 @@ import { ColumnPickerComponent } from "../../../components/shared/column-picker/
 import { IconBadgeComponent } from "../../../components/shared/icon-badge/icon-badge.component";
 import { byNamePageLink, removeSubscriptions, subscribeLatestChanges } from "../../../components/shared/dashboard/dashboard-subscriptions";
 import { NavRailComponent, NavRailItem, railPagesFor } from "../../../components/shared/nav-rail/nav-rail.component";
+import { MARINE_VIEWS } from "../../marine-pages";
 import { PlantUsersStore, managesApp, plantManagementOf } from "../../../components/shared/access/plant-users";
 import { PlantUsersComponent } from "../../../components/shared/access/plant-users/plant-users.component";
 import { PlantUsersPanelsComponent } from "../../../components/shared/access/plant-users-panels/plant-users-panels.component";
@@ -341,14 +342,6 @@ const SIDEBAR_WIDTH = 300;
 
 /** The Vessels table's sort until the user picks one. */
 const DEFAULT_VESSEL_SORT: DataTableSort = { key: "name", direction: "asc" };
-
-/** The rail's views. */
-const MARINE_VIEWS: NavRailItem[] = [
-  { id: "vessels", label: "Vessels", icon: "directions_boat" },
-  { id: "map", label: "Map", icon: "map" },
-  // Its Managers' alone (a user in a site role group whose role manages members, at a plant running Marine): the users there.
-  { id: "users", label: "Users", icon: "group", managersOnly: true, divider: true },
-];
 
 /** Marine's Application: the plants running it (its Users page's). */
 const MARINE_APPLICATION = homeAppApplication("marine");

@@ -1,5 +1,5 @@
 diff --git a/node_modules/ng-packagr/src/lib/flatten/file-loader-plugin.js b/node_modules/ng-packagr/src/lib/flatten/file-loader-plugin.js
-index 3126ecb..d604d29 100644
+index 3126ecb..26999df 100644
 --- a/node_modules/ng-packagr/src/lib/flatten/file-loader-plugin.js
 +++ b/node_modules/ng-packagr/src/lib/flatten/file-loader-plugin.js
 @@ -67,7 +67,8 @@ function fileLoaderPlugin(fileCache, resolutionExtensions) {
@@ -25,7 +25,7 @@ index 634d8c0..5c516a8 100644
      cacheDirectory?: string | false;
      fileCache: OutputFileCache;
 diff --git a/node_modules/ng-packagr/src/lib/flatten/rollup.js b/node_modules/ng-packagr/src/lib/flatten/rollup.js
-index 81d96de..1f4fa79 100644
+index 81d96de..828e105 100644
 --- a/node_modules/ng-packagr/src/lib/flatten/rollup.js
 +++ b/node_modules/ng-packagr/src/lib/flatten/rollup.js
 @@ -40,9 +40,15 @@ exports.rollupBundleFile = rollupBundleFile;
@@ -72,7 +72,40 @@ index 81d96de..1f4fa79 100644
          cache: (_a = opts.cache) !== null && _a !== void 0 ? _a : (cacheDirectory ? await (0, cache_1.readCacheEntry)(cacheDirectory, opts.cacheKey) : undefined),
          input: opts.entry,
          plugins,
-@@ -88,12 +107,13 @@ async function rollupBundleFile(opts) {
+@@ -85,16 +104,48 @@ async function rollupBundleFile(opts) {
+         // see: https://github.com/angular/angular/pull/32069
+         treeshake: false,
+     });
++    // SystemJS (the ThingsBoard extension): the entry holds nothing but its exports, everything it imports statically goes into
++    // one "core" chunk, and each dynamic import() into chunks of their own. ThingsBoard deletes the entry from SystemJS's
++    // registry once it has loaded it, so a chunk importing from the entry would load it again: none does, they import the core.
++    // The entry starts with the chunk loader (src/chunk-loader.js), which lets ThingsBoard's SystemJS load the chunks.
++    const systemChunks = opts.format === 'system';
++    let coreIds = null;
++    const manualChunks = (id, { getModuleIds, getModuleInfo }) => {
++        if (!coreIds) {
++            coreIds = new Set();
++            const stack = [];
++            for (const moduleId of getModuleIds()) {
++                const info = getModuleInfo(moduleId);
++                if (info && info.isEntry) {
++                    stack.push(...info.importedIds);
++                }
++            }
++            while (stack.length) {
++                const moduleId = stack.pop();
++                const info = getModuleInfo(moduleId);
++                if (coreIds.has(moduleId) || !info || info.isExternal || info.isEntry) {
++                    continue;
++                }
++                coreIds.add(moduleId);
++                stack.push(...info.importedIds);
++            }
++        }
++        return coreIds.has(id) ? 'core' : undefined;
++    };
++    const chunkLoaderPath = path.join(__dirname, '../../../../../src/chunk-loader.js');
++    const chunkLoader = systemChunks && fs.existsSync(chunkLoaderPath) ? fs.readFileSync(chunkLoaderPath, 'utf8') : '';
      // Output the bundle to disk
      const output = await bundle.write({
          name: opts.moduleName,
@@ -83,13 +116,16 @@ index 81d96de..1f4fa79 100644
          hoistTransitiveImports: false,
 -        chunkFileNames: `${opts.entryName}-[name]-[hash]${outExtension}`,
 -        entryFileNames: opts.entryName + outExtension,
+-        banner: '',
 +        chunkFileNames: `${opts.entryName}-[name]-[hash]${opts.entryExt || outExtension}`,
 +        entryFileNames: opts.entryName + (opts.entryExt || outExtension),
 +        compact: true,
-         banner: '',
++        banner: chunk => (chunk.isEntry ? chunkLoader : ''),
++        manualChunks: systemChunks ? manualChunks : undefined,
          sourcemap: opts.sourcemap,
      });
-@@ -126,13 +146,16 @@ async function ensureRollup() {
+     if (cacheDirectory) {
+@@ -126,13 +177,16 @@ async function ensureRollup() {
          log.debug(`rollup using wasm version.`);
      }
  }
@@ -107,6 +143,7 @@ index 81d96de..1f4fa79 100644
      return true;
  }
  //# sourceMappingURL=rollup.js.map
+\ No newline at end of file
 diff --git a/node_modules/ng-packagr/src/lib/ng-package/entry-point/entry-point.d.ts b/node_modules/ng-packagr/src/lib/ng-package/entry-point/entry-point.d.ts
 index a62d84e..34b7fb9 100644
 --- a/node_modules/ng-packagr/src/lib/ng-package/entry-point/entry-point.d.ts

@@ -58,6 +58,7 @@ import { parseThresholdAlarm, thresholdAlarmLines, thresholdAlarmObject } from "
 import { MetricChartCardComponent, MetricChartSection } from "../../../components/shared/metric-chart-card/metric-chart-card.component";
 import { FigureCardComponent } from "../../../components/shared/figure-card/figure-card.component";
 import { NavRailComponent, NavRailItem, railPagesFor } from "../../../components/shared/nav-rail/nav-rail.component";
+import { ASPHALT_PAGES } from "../../asphalt-pages";
 import { PlantUsersStore, managesApp, plantManagementOf } from "../../../components/shared/access/plant-users";
 import { PlantUsersComponent } from "../../../components/shared/access/plant-users/plant-users.component";
 import { PlantUsersPanelsComponent } from "../../../components/shared/access/plant-users-panels/plant-users-panels.component";
@@ -120,14 +121,6 @@ import {
 type DashboardPage = "devices" | "reports" | "users" | "settings";
 /** Tanks or Burners: the Devices page's tables; Reports: the inventory over a window; Settings: its sections. */
 type DashboardView = "tanks" | "burners" | "reports" | "users" | "settings";
-
-/** Its pages — its own rail's (with Settings after them), and nested in Home, Asphalt's menu in Home's rail (as Fuel's). */
-const ASPHALT_PAGES: NavRailItem[] = [
-  { id: "devices", label: "Devices", icon: "oil_barrel" },
-  { id: "reports", label: "Reports", icon: "analytics" },
-  // Its Managers' alone (a user in a site role group whose role manages members, at a plant running Asphalt): the users there.
-  { id: "users", label: "Users", icon: "group", managersOnly: true, divider: true },
-];
 
 /** Asphalt's Application: the plants running it (its Users page's). */
 const ASPHALT_APPLICATION = homeAppApplication("asphalt");
