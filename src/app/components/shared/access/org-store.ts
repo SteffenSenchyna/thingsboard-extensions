@@ -50,6 +50,8 @@ export const ORG_USER_MANAGER_ROLE = "Access · User manager";
 /** The tenant's dashboard group of every app, and the access owner's of Home: every role group may open both. */
 export const ORG_APPS_GROUP = "Apps";
 export const ORG_HOME_GROUP = "Access · Home";
+/** The access owner's asset group of the Application assets: every role group reads them (the profile icons' mirror). */
+export const ORG_APPLICATIONS_GROUP = "Applications";
 /** The access owner's own name, in its role groups' names ("Western Canada · Viewers"). */
 export const ORG_REGION_LABEL = "Western Canada";
 
@@ -107,6 +109,7 @@ export class OrgStore {
   roleIds: Record<string, string> = {};
   appsGroupId: string | null = null;
   homeGroupId: string | null = null;
+  applicationsGroupId: string | null = null;
   loaded = false;
   loading = false;
   error: string | null = null;
@@ -146,11 +149,13 @@ export class OrgStore {
     const roles$ = this.pages<{ id: { id: string }; name: string }>("/api/roles");
     const dashGroups$ = this.get<{ id: { id: string }; name: string }[]>("/api/entityGroups/DASHBOARD").pipe(catchError(() => of([])));
     const homeGroups$ = this.get<{ id: { id: string }; name: string }[]>(`/api/entityGroups/CUSTOMER/${ownerId}/DASHBOARD`).pipe(catchError(() => of([])));
-    return forkJoin([customers$, groups$, roles$, dashGroups$, homeGroups$]).pipe(
-      switchMap(([customers, groups, roles, dashGroups, homeGroups]) => {
+    const assetGroups$ = this.get<{ id: { id: string }; name: string }[]>(`/api/entityGroups/CUSTOMER/${ownerId}/ASSET`).pipe(catchError(() => of([])));
+    return forkJoin([customers$, groups$, roles$, dashGroups$, homeGroups$, assetGroups$]).pipe(
+      switchMap(([customers, groups, roles, dashGroups, homeGroups, assetGroups]) => {
         this.roleIds = Object.fromEntries(roles.map((r) => [r.name, r.id.id]));
         this.appsGroupId = dashGroups.find((g) => g.name === ORG_APPS_GROUP)?.id.id ?? null;
         this.homeGroupId = homeGroups.find((g) => g.name === ORG_HOME_GROUP)?.id.id ?? null;
+        this.applicationsGroupId = assetGroups.find((g) => g.name === ORG_APPLICATIONS_GROUP)?.id.id ?? null;
         this.customers = customers.map((row) => toCustomer(row, ownerId));
         const orgGroups = groups
           .map((row) => toGroup(row))
@@ -285,7 +290,41 @@ export class OrgStore {
     return this.org.sites.rows.filter((s) => !!s.productLineId && lines.has(s.productLineId));
   }
 
-  /** The target's group, found or made (made: its additional info, its generic role or its grants, Apps and Home). */
+  /** A site's role group of a role: in the site's customer, "<site> · <plural>" (as `targetFor` names one plant's). */
+  siteTarget(site: AssetRow, level: AccessLevel): OrgTarget | null {
+    const customer = this.customerOfAsset(site.id);
+    if (!customer) {
+      return null;
+    }
+    return {
+      kind: "site",
+      ownerId: customer.id,
+      name: `${site.label || site.name} · ${ROLE_PLURALS[level] ?? `${level}s`}`,
+      level,
+      scope: { productLineId: site.productLineId ?? null, marketId: site.marketId ?? null, siteIds: [site.id] },
+      siteIds: [site.id],
+    };
+  }
+
+  /** The role groups the sites' customers lack, one a role (levels: the roles' ids); a site without its customer is skipped. */
+  missingSiteGroups(levels: string[], sites: AssetRow[] = this.org.sites.rows): OrgTarget[] {
+    return sites.flatMap((site) =>
+      levels
+        .map((level) => this.siteTarget(site, level))
+        .filter(
+          (t): t is OrgTarget =>
+            !!t && !this.groups.some((g) => g.ownerId === t.ownerId && (g.name === t.name || (g.kind === "site" && g.level === t.level)))
+        )
+    );
+  }
+
+  /** Each site's missing role groups made (`ensureGroup`, one after another); how many. */
+  ensureSiteGroups(levels: string[], sites?: AssetRow[]): Observable<number> {
+    const missing = this.missingSiteGroups(levels, sites);
+    return missing.length ? this.run(missing.map((t) => this.ensureGroup(t))) : of(0);
+  }
+
+  /** The target's group, found or made (made: its additional info, its generic role or its grants, Apps, Home and Applications). */
   ensureGroup(t: OrgTarget): Observable<OrgGroup> {
     const found = this.groups.find((g) => g.ownerId === t.ownerId && g.name === t.name);
     if (found) {
@@ -307,7 +346,7 @@ export class OrgStore {
     );
   }
 
-  /** A new role group's permissions: its generic role (or the grant base and its sites' grants), Apps and Home. */
+  /** A new role group's permissions: its generic role (or the grant base and its sites' grants), Apps, Home and Applications. */
   private grantFor(g: OrgGroup, t: OrgTarget): Observable<number> {
     const calls: Observable<unknown>[] = [];
     const generic = (role: string) => {
@@ -333,6 +372,7 @@ export class OrgStore {
     generic(grantOnly ? ORG_GRANT_BASE_ROLE : ORG_SCOPE_ROLES[t.level] ?? ORG_SCOPE_ROLES["viewer"]);
     onGroup("Access · Viewer", this.appsGroupId, "DASHBOARD");
     onGroup("Access · Viewer", this.homeGroupId, "DASHBOARD");
+    onGroup("Access · Viewer", this.applicationsGroupId, "ASSET");
     const sites$ = grantOnly ? this.siteGrantCalls(g.id, t.siteIds, t.level) : of([] as Observable<unknown>[]);
     return sites$.pipe(
       switchMap((more) => from([...calls, ...more]).pipe(concatMap((c) => c), toArray())),
@@ -457,7 +497,7 @@ export class OrgStore {
   }
 
   /** The customer hierarchy's checks (Access › Health), with what fixes each. */
-  checks(): OrgCheck[] {
+  checks(levels: string[] = Object.keys(ORG_SCOPE_ROLES)): OrgCheck[] {
     if (!this.loaded) {
       return [];
     }
@@ -498,6 +538,21 @@ export class OrgStore {
       fixLabel: "Move to site customer",
       fix: this.misplaced.length ? () => this.run(this.misplaced.map((e) => this.post(`/api/owner/CUSTOMER/${e.target}/${e.type}/${e.id}`, []))) : undefined,
     });
+    // Every site's customer has a role group of each role (an app's Users page offers only those).
+    const missing = this.missingSiteGroups(levels);
+    const bySite = new Map<string, OrgTarget[]>();
+    missing.forEach((t) => bySite.set(t.siteIds[0], [...(bySite.get(t.siteIds[0]) ?? []), t]));
+    checks.push({
+      id: "orgSiteGroups",
+      label: "Sites missing role groups",
+      severity: "warning",
+      items: [...bySite.entries()].map(([siteId, ts]) => {
+        const site = org.sites.rows.find((s) => s.id === siteId);
+        return { id: siteId, name: site ? `${site.label || site.name} (${site.name})` : siteId, details: ts.map((t) => t.name) };
+      }),
+      fixLabel: "Create their role groups",
+      fix: missing.length ? () => this.ensureSiteGroups(levels) : undefined,
+    });
     // A grant-only group holds its role on exactly its sites' "All" groups.
     checks.push(this.grantCheck());
     return checks;
@@ -510,7 +565,7 @@ export class OrgStore {
     for (const g of lineGroups) {
       const sites = g.kind === "line" && g.scope.productLineId ? this.lineSites(g.scope.productLineId).map((s) => s.id) : g.scope.siteIds;
       const expected = new Set(sites.map((id) => this.customerOfAsset(id)?.id).filter(Boolean) as string[]);
-      const have = g.grants.length / 2;
+      const have = g.grants.filter((x) => (x.entityGroupType === "DEVICE" || x.entityGroupType === "ASSET") && x.entityGroupId !== this.applicationsGroupId).length / 2;
       if (expected.size !== have) {
         items.push({ id: g.id, name: g.name, details: [`${have} of ${expected.size} sites granted`] });
       }
@@ -536,7 +591,7 @@ export class OrgStore {
       switchMap((all) => {
         const want = new Set(all.map((a) => a.id));
         const add = all.filter((a) => !g.grants.some((x) => x.entityGroupId === a.id && x.roleId === role));
-        const drop = g.grants.filter((x) => managed.has(x.roleId) && (x.entityGroupType === "DEVICE" || x.entityGroupType === "ASSET") && !want.has(x.entityGroupId));
+        const drop = g.grants.filter((x) => managed.has(x.roleId) && (x.entityGroupType === "DEVICE" || x.entityGroupType === "ASSET") && x.entityGroupId !== this.applicationsGroupId && !want.has(x.entityGroupId));
         const calls = [
           ...add.map((a) =>
             this.post("/api/groupPermission", {

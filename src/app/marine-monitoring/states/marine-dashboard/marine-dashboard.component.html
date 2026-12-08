@@ -9,10 +9,14 @@
   <div class="marine-main">
     <!-- The Vessels table's sidebar (the gateway and fuel dashboards'): its edge tab opens / closes it; it widens to hold the column
          picker while that's open. The map and a vessel's page have none. -->
-    <tb-sidebar-layout [(open)]="sidebarOpen" [width]="sidebarWidth" [collapseToggle]="true" [hasSidebar]="view === 'vessels'">
+    <tb-sidebar-layout [(open)]="sidebarOpen" [width]="sidebarWidth" [collapseToggle]="true" [hasSidebar]="view === 'vessels' || view === 'users'">
       <div sidebar class="marine-sidebar">
         <!-- The table's search, then its filters ("Hide empty filters" on top), and the links at the foot. -->
-        <div class="marine-filters">
+        <!-- The Users page (a Manager's): its search, Roles and Sites. -->
+        <div *ngIf="view === 'users'" class="marine-filters">
+          <tb-plant-users-filters [store]="users"></tb-plant-users-filters>
+        </div>
+        <div *ngIf="view !== 'users'" class="marine-filters">
           <!-- In the IoTA app on a phone the title bar's search — over the Vessels table only (the map and a vessel's page have none). -->
           <tb-search-box [titleSearch]="view === 'vessels' ? 'Search Vessels' : ''" [(terms)]="vesselSearchTerms" [(text)]="vesselSearchText" (searchChange)="vesselSearch = $event"></tb-search-box>
           <tb-filter-sections>
@@ -28,6 +32,11 @@
         <tb-column-picker *ngIf="columnPickerShown" [columns]="vesselColumnChoice.columns" [visible]="vesselColumnChoice.keys"
                           [defaults]="vesselColumnChoice.defaults" [sort]="vesselSort"
                           (visibleChange)="onVesselColumnsChange($event)" (done)="columnPickerOpen = false"></tb-column-picker>
+      </div>
+
+      <!-- Users (a Manager's): the users of the Marine plants they manage — a row opens their panel (tb-plant-users-panels, below). -->
+      <div *ngIf="view === 'users'" class="marine-view">
+        <tb-plant-users [store]="users"></tb-plant-users>
       </div>
 
       <!-- Vessels: one row per tug; a click opens the detail panel. -->
@@ -234,6 +243,9 @@
                      (clear)="clearAlarm($event)"></tb-alarm-list>
     </div>
   </tb-entity-detail-panel>
+
+  <!-- The Users page's panels (a user's, a new user's) and its dialogs — in the dashboard root, as every side panel. -->
+  <tb-plant-users-panels *ngIf="users" [store]="users"></tb-plant-users-panels>
 
   <!-- Send feedback (the rail's): its dialog — nested, Home's. -->
   <tb-feedback-dialog *ngIf="!host" [ctx]="ctx" [notices]="toasts"></tb-feedback-dialog>

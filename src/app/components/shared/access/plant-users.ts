@@ -109,8 +109,11 @@ export function plantManagementOf(ctx: WidgetContext): Observable<PlantManagemen
   return pm.pipe(observeOn(asapScheduler));
 }
 
-/** The plants of `pm` running an app (its Application's name, any case). */
+/** The plants of `pm` running an app (its Application's name, any case); no app (""): every plant. */
 export function appPlants(pm: PlantManagement, application: string): ManagedPlant[] {
+  if (!application) {
+    return pm.plants;
+  }
   const app = application.toLowerCase();
   return pm.plants.filter((p) => p.applications.some((a) => a.toLowerCase() === app));
 }
@@ -190,6 +193,192 @@ function loadPlantManagement(ctx: WidgetContext): Observable<PlantManagement> {
   );
 }
 
+// -- an app's Schedule page: who sees which plants, who edits --------------------------------------------------------------
+
+/** A Schedule page's plants: {@link PlantManagement}'s, and whether the viewer picks the week's users (else reads them). */
+export interface ScheduleManagement extends PlantManagement {
+  editor: boolean;
+}
+
+const NO_SCHEDULE: ScheduleManagement = { ...NO_PLANT_MANAGEMENT, editor: false };
+const SCHEDULE_MANAGEMENT = new WeakMap<WidgetContext, Observable<ScheduleManagement>>();
+
+/**
+ * The Schedule page's plants, read once a widget (a nested app shares Home's). An editor — a tenant administrator (every Site),
+ * or a user in a role group, of a role that manages members, of the region (every Site), a market (its Sites) or a site (that
+ * Site): those Sites, with their site role groups (the week's users are picked from them). Anyone else reads: the Sites they
+ * can read, no groups (the week's users named from the Site's `alarmOnCallNames`). The Users page's {@link plantManagementOf}
+ * is untouched by it.
+ */
+export function scheduleManagementOf(ctx: WidgetContext): Observable<ScheduleManagement> {
+  let sm = SCHEDULE_MANAGEMENT.get(ctx);
+  if (!sm) {
+    sm = loadScheduleManagement(ctx).pipe(
+      catchError(() => of(NO_SCHEDULE)),
+      shareReplay(1)
+    );
+    SCHEDULE_MANAGEMENT.set(ctx, sm);
+  }
+  return sm.pipe(observeOn(asapScheduler));
+}
+
+/** A role group of the customer hierarchy as its `additionalInfo.org` says (`OrgStore`'s): its kind, role and scope. */
+interface OrgRoleGroup {
+  id: string;
+  name: string;
+  kind: string;
+  level: AccessLevel;
+  ownerId: string;
+  marketId: string | null;
+  siteIds: string[];
+  /** A site role group as the access definition says (`access`, `org: true`): the plants' groups. */
+  access: AccessGroup | null;
+}
+
+function loadScheduleManagement(ctx: WidgetContext): Observable<ScheduleManagement> {
+  const me = ctx.currentUser;
+  if (!me?.userId) {
+    return of(NO_SCHEDULE);
+  }
+  const admin = me.authority === "TENANT_ADMIN";
+  const http = ctx.http;
+  return forkJoin({
+    // The role groups the viewer may read, across the hierarchy (a Manager's role reaches their customer's sub-customers).
+    groups: http
+      .post<{ data: any[] }>(
+        "/api/entitiesQuery/find",
+        {
+          entityFilter: { type: "entityGroupName", groupType: "USER", entityGroupNameFilter: "" },
+          entityFields: [
+            { type: "ENTITY_FIELD", key: "name" },
+            { type: "ENTITY_FIELD", key: "additionalInfo" },
+          ],
+          pageLink: { page: 0, pageSize: 5000 },
+        },
+        quiet()
+      )
+      .pipe(
+        map((page) => (page?.data ?? []).map(toOrgRoleGroup).filter((g): g is OrgRoleGroup => !!g)),
+        catchError(() => of([] as OrgRoleGroup[]))
+      ),
+    // The groups the viewer is in (a tenant administrator: none).
+    mine: admin ? of([] as { id: string }[]) : http.get<{ id: string }[]>(`/api/entityGroups/USER/${me.userId}`, quiet()).pipe(catchError(() => of([] as { id: string }[]))),
+    // The Sites the viewer can read (code, label, apps).
+    sites: readAllSites(ctx),
+  }).pipe(
+    switchMap(({ groups, mine, sites }) => {
+      // The roles: the access owner's (the region group's owner), else the viewer's customer's, else the three to start.
+      const ownerId = groups.find((g) => g.kind === "region")?.ownerId || (me.customerId ?? "");
+      const roles$ = ownerId
+        ? http.get<{ key: string; value: unknown }[]>(`/api/plugins/telemetry/CUSTOMER/${ownerId}/values/attributes/SERVER_SCOPE`, quiet({ keys: "accessRoles" })).pipe(
+            map((attrs) => parseRoles(attrs?.find((a) => a.key === "accessRoles")?.value)),
+            catchError(() => of(parseRoles(null)))
+          )
+        : of(parseRoles(null));
+      return roles$.pipe(
+        map((roles): ScheduleManagement => {
+          const siteGroups = groups.filter((g) => !!g.access && g.kind === "site" && g.siteIds.length === 1);
+          const marketOf = new Map(siteGroups.map((g) => [g.siteIds[0], g.marketId]));
+          const manages = (level: AccessLevel) => !!roles.find((r) => r.id === level)?.actions.includes("members.edit");
+          const own = new Set(mine.map((g) => g.id));
+          const editing = groups.filter((g) => own.has(g.id) && manages(g.level));
+          const everySite = admin || editing.some((g) => g.kind === "region");
+          const marketIds = new Set(editing.filter((g) => g.kind === "market" && g.marketId).map((g) => g.marketId));
+          const siteIds = new Set(editing.filter((g) => g.kind === "site").flatMap((g) => g.siteIds));
+          const reaches = (id: string) => everySite || siteIds.has(id) || marketIds.has(marketOf.get(id) ?? null);
+          const editor = everySite || marketIds.size > 0 || siteIds.size > 0;
+          const plants = [...sites.entries()]
+            .filter(([id]) => !editor || reaches(id))
+            .map(
+              ([id, s]): ManagedPlant => ({
+                id,
+                code: s.code,
+                label: s.label,
+                marketId: marketOf.get(id) ?? null,
+                productLineId: siteGroups.find((g) => g.siteIds[0] === id)?.access?.scope.productLineId ?? null,
+                applications: s.applications,
+              })
+            )
+            .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+          const plantIds = new Set(plants.map((p) => p.id));
+          return {
+            ownerId,
+            roles,
+            plants,
+            groups: editor ? siteGroups.filter((g) => plantIds.has(g.siteIds[0])).map((g) => g.access!) : [],
+            markets: [],
+            productLines: [],
+            editor,
+          };
+        })
+      );
+    })
+  );
+}
+
+function toOrgRoleGroup(row: any): OrgRoleGroup | null {
+  const f = row?.latest?.["ENTITY_FIELD"] ?? {};
+  let info = f["additionalInfo"]?.value;
+  if (typeof info === "string") {
+    try {
+      info = JSON.parse(info);
+    } catch {
+      return null;
+    }
+  }
+  const org = info && typeof info === "object" ? (info as Record<string, any>)["org"] : null;
+  if (!org || typeof org !== "object" || !org.kind) {
+    return null;
+  }
+  const id = String(row.entityId.id);
+  const name = String(f["name"]?.value ?? "");
+  const def = parseAccess(info);
+  return {
+    id,
+    name,
+    kind: String(org.kind),
+    level: String(org.level ?? "viewer"),
+    ownerId: String(org.ownerId ?? ""),
+    marketId: org.scope?.marketId ?? null,
+    siteIds: Array.isArray(org.scope?.siteIds) ? org.scope.siteIds.map(String) : [],
+    access: def && isOrgGroup(info) ? { id, name, ...def, members: [], createdTime: null } : null,
+  };
+}
+
+/** Every Site asset the viewer can read: its code, label and apps (one entity query). */
+function readAllSites(ctx: WidgetContext): Observable<Map<string, { code: string; label: string; applications: string[] }>> {
+  return ctx.http
+    .post<{ data: any[] }>(
+      "/api/entitiesQuery/find",
+      {
+        entityFilter: { type: "assetType", assetTypes: [DEFAULT_LOCATION_SETTINGS.siteAssetType] },
+        entityFields: [
+          { type: "ENTITY_FIELD", key: "name" },
+          { type: "ENTITY_FIELD", key: "label" },
+        ],
+        latestValues: [{ type: "SERVER_ATTRIBUTE", key: SITE_APPLICATIONS_KEY }],
+        pageLink: { page: 0, pageSize: 2000 },
+      },
+      quiet()
+    )
+    .pipe(
+      map(
+        (page) =>
+          new Map(
+            (page?.data ?? []).map((row) => {
+              const f = row.latest?.["ENTITY_FIELD"] ?? {};
+              const code = String(f["name"]?.value ?? "");
+              return [
+                row.entityId.id as string,
+                { code, label: String(f["label"]?.value || code), applications: stringList(row.latest?.["SERVER_ATTRIBUTE"]?.[SITE_APPLICATIONS_KEY]?.value) },
+              ];
+            })
+          )
+      ),
+      catchError(() => of(new Map()))
+    );
+}
+
 /** A role group of the customer hierarchy ("Richmond Lab · Viewers" in the site's customer). */
 function isOrgGroup(info: unknown): boolean {
   const a = info && typeof info === "object" ? (info as Record<string, any>)["access"] : null;
@@ -244,6 +433,22 @@ function stringList(value: unknown): string[] {
 }
 
 // -- the page ----------------------------------------------------------------------------------------
+
+/** The viewer's own home dashboard's id (their record's), "" for none. */
+function ownHome(ctx: WidgetContext): Observable<string> {
+  return ctx.http.get<{ additionalInfo?: { homeDashboardId?: string | { id?: string } } }>("/api/auth/user", quiet()).pipe(
+    map((u) => {
+      const home = u?.additionalInfo?.homeDashboardId;
+      return String((typeof home === "object" ? home?.id : home) ?? "");
+    }),
+    catchError(() => of(""))
+  );
+}
+
+/** A new user's additional info opening on `home` as the access writes it (`homeInfo`): full screen, its toolbar shown; none: {}. */
+function homeAdditionalInfo(home: string): Record<string, unknown> {
+  return home ? { homeDashboardId: home, homeDashboardHideToolbar: false, defaultDashboardId: home, defaultDashboardFullscreen: true } : {};
+}
 
 /** A user of the plants managed, as the page shows them. */
 export interface PlantUser {
@@ -349,7 +554,14 @@ export class PlantUsersStore {
     /** The app's Application (its name): its plants alone. */
     private readonly application: string,
     /** Re-render the dashboard. */
-    private readonly changed: () => void
+    private readonly changed: () => void,
+    /** Where its plants and groups come from: the Users page's {@link plantManagementOf} (a Schedule page's {@link scheduleManagementOf}). */
+    private readonly source: (ctx: WidgetContext) => Observable<PlantManagement> = plantManagementOf,
+    /**
+     * A Schedule's: no users read at start — a plant's alone as it's shown ({@link usersAt}: its role groups' members, without each
+     * one's own record). The Users page reads every managed group's at once.
+     */
+    private readonly lazyUsers = false
   ) {
     this.sort = new SavedTableSort("plantUsersSort", () => PLANT_USER_COLUMNS.map((c) => c.key), ctx, destroyRef, changed, { key: "name", direction: "asc" });
   }
@@ -361,7 +573,7 @@ export class PlantUsersStore {
     }
     this.started = true;
     this.sort.load();
-    plantManagementOf(this.ctx)
+    this.source(this.ctx)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((pm) => {
         this.management = pm;
@@ -376,8 +588,85 @@ export class PlantUsersStore {
         const levels = new Set(pm.groups.filter((g) => plantIds.has(g.scope.siteIds[0])).map((g) => g.level));
         this.roles = pm.roles.filter((r) => levels.has(r.id));
         this.loaded = true;
-        this.loadUsers();
+        if (this.lazyUsers) {
+          this.usersLoading = false;
+          this.changed();
+        } else {
+          this.loadUsers();
+        }
       });
+  }
+
+  /** The plants whose members {@link usersAt} has read (or is reading), and the memberships gathered, by user. */
+  private readonly plantsRead = new Set<string>();
+  private readonly members = new Map<string, { u: any; groups: AccessGroup[] }>();
+
+  /**
+   * A lazy store's (a Schedule's): the plant's users — its role groups' members, 4 at a time — once, merged into `users`
+   * (each plant read again only after a failure).
+   */
+  usersAt(plantId: string): void {
+    if (!this.lazyUsers || !this.loaded || !plantId || this.plantsRead.has(plantId)) {
+      return;
+    }
+    this.plantsRead.add(plantId);
+    const groups = this.groups.filter((g) => g.scope.siteIds[0] === plantId);
+    if (!groups.length) {
+      return;
+    }
+    from(groups)
+      .pipe(
+        mergeMap((g) => this.pages<any>(`/api/entityGroup/${g.id}/users`).pipe(map((users) => ({ g, users }))), 4),
+        toArray(),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe({
+        next: (lists) => {
+          for (const { g, users } of lists) {
+            for (const u of users) {
+              const id = u.id?.id as string;
+              const seen = this.members.get(id) ?? { u, groups: [] };
+              if (!seen.groups.some((x) => x.id === g.id)) {
+                seen.groups.push(g);
+              }
+              this.members.set(id, seen);
+            }
+          }
+          this.users = [...this.members.entries()]
+            .map(([id, { u, groups }]) => this.toPlantUser(id, u, groups, u.additionalInfo ?? {}))
+            .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
+          this.changed();
+        },
+        error: (err) => {
+          this.plantsRead.delete(plantId);
+          this.notices.error(`Couldn't load the users${apiMessage(err)}`);
+          this.changed();
+        },
+      });
+  }
+
+  /** A user as the page shows them: from a group listing (`u`), the managed groups they're in and their record's `additionalInfo`. */
+  private toPlantUser(id: string, u: any, groups: AccessGroup[], info: any): PlantUser {
+    const order = new Map(this.plants.map((p, i) => [p.id, i]));
+    const plantIds = [...new Set(groups.map((g) => g.scope.siteIds[0]))].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+    return {
+      id,
+      email: u.email ?? "",
+      firstName: u.firstName ?? "",
+      lastName: u.lastName ?? "",
+      name: [u.firstName, u.lastName].filter(Boolean).join(" "),
+      groupIds: groups.map((g) => g.id),
+      plantIds,
+      level:
+        broadestLevel(
+          groups.map((g) => g.level),
+          this.management.roles
+        ) ?? groups[0].level,
+      lastLoginTs: Number(info.lastLoginTs) || null,
+      createdTime: Number(u.createdTime) || null,
+      activated: info.userActivated !== false,
+      enabled: info.userCredentialsEnabled !== false,
+    };
   }
 
   /** The managed role groups at the app's plants. */
@@ -440,30 +729,8 @@ export class PlantUsersStore {
               byId.set(id, seen);
             }
           }
-          const order = new Map(this.plants.map((p, i) => [p.id, i]));
           this.users = [...byId.entries()]
-            .map(([id, { u, groups }]): PlantUser => {
-              const info = own.get(id) ?? u.additionalInfo ?? {};
-              const plantIds = [...new Set(groups.map((g) => g.scope.siteIds[0]))].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
-              return {
-                id,
-                email: u.email ?? "",
-                firstName: u.firstName ?? "",
-                lastName: u.lastName ?? "",
-                name: [u.firstName, u.lastName].filter(Boolean).join(" "),
-                groupIds: groups.map((g) => g.id),
-                plantIds,
-                level:
-                  broadestLevel(
-                    groups.map((g) => g.level),
-                    this.management.roles
-                  ) ?? groups[0].level,
-                lastLoginTs: Number(info.lastLoginTs) || null,
-                createdTime: Number(u.createdTime) || null,
-                activated: info.userActivated !== false,
-                enabled: info.userCredentialsEnabled !== false,
-              };
-            })
+            .map(([id, { u, groups }]) => this.toPlantUser(id, u, groups, own.get(id) ?? u.additionalInfo ?? {}))
             .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
           if (this.editingUser) {
             this.editingUser = this.users.find((u) => u.id === this.editingUser!.id) ?? null;
@@ -637,15 +904,17 @@ export class PlantUsersStore {
       authority: "CUSTOMER_USER",
       tenantId: { entityType: "TENANT", id: me?.tenantId },
       customerId: { entityType: "CUSTOMER", id: this.management.ownerId },
-      additionalInfo: {},
     };
     const params = {
       sendActivationMail: v.signIn !== "google" && v.sendActivationMail ? "true" : "false",
       entityGroupIds: groups.map((g) => g.id).join(","),
     };
-    this.ctx.http
-      .post<{ id: { id: string }; email: string }>("/api/user", body, quiet(params))
+    // They land where the Manager does (Home, as the access writes every user's): their home, full screen, its toolbar shown.
+    ownHome(this.ctx)
       .pipe(
+        switchMap((home) =>
+          this.ctx.http.post<{ id: { id: string }; email: string }>("/api/user", { ...body, additionalInfo: homeAdditionalInfo(home) }, quiet(params))
+        ),
         switchMap((user) => this.saveScope(user.id.id, v.plantIds, v.level).pipe(map(() => user))),
         switchMap((user) => {
           if (v.signIn === "google") {

@@ -36,7 +36,10 @@ one a `tb-filter-section` + searchable `tb-filter-list`, each headed in the
 plural ("Sites", "Statuses", "Product lines" — what its options are) — each option counted
 under the *other* filters (a list of thousands of events — the fuel
 Activity page's Pumps — prints none, `[showCounts]="false"`: the counts
-still grey an option out and hide empty ones), and "Clear filters" at the sidebar's foot. Tables
+still grey an option out and hide empty ones), and "Clear filters" at the sidebar's foot. A sidebar's single pick
+of many (the Alarms page Schedule's site) is a searchable `[floating]` `tb-select` in a `tb-filter-section
+[collapsible]="false"`, near the top. A sidebar's
+own action (an editor's "Create new schedule") is `button.tb-button-outline`, under the search and the severities. Tables
 are `[sortable]="true"`, a computed column given a `sortValue`, the sort kept
 in the user's settings (a default until they pick one) — every sortable
 `tb-data-table` keeps its own (`saveSortAs`, `data-table/saved-sorts.ts`: one

@@ -69,7 +69,7 @@ export interface NavRailItem {
   label: string;
   /** Count badge on the icon; hidden when 0 / unset. */
   badge?: number;
-  /** A divider before it (a group of its own). */
+  /** A divider before it (a group of its own) — an app's page too: in its menu and its folded-open pages (an app's Users page). */
   divider?: boolean;
   /** Its pages (an app's, in the Home dashboard's rail): a menu beside it on hover, in place of its tooltip — a page picked opens it. */
   children?: NavRailItem[];
@@ -259,11 +259,15 @@ const ALARMS_TAB_ID = "alarms";
       <!-- Its pages: a menu beside it (in the tooltip's place), the active one marked. -->
       <div *ngIf="item.children?.length" class="nr-flyout" role="menu" [attr.aria-label]="item.label">
         <span class="nr-flyout-title">{{ item.label }}</span>
-        <button *ngFor="let child of item.children; trackBy: trackById" type="button" role="menuitem" class="nr-flyout-item"
-                [class.active]="active === child.id" [attr.aria-current]="active === child.id ? 'page' : null" (click)="select(child.id)">
-          <mat-icon>{{ child.logo ? "" : child.icon }}<span *ngIf="child.logo" class="nr-logo" [style.--nr-logo]="logoUrl(child.logo)"></span></mat-icon>
-          <span>{{ child.label }}</span>
-        </button>
+        <ng-container *ngFor="let child of item.children; trackBy: trackById">
+          <!-- A page starting a group of its own (\`divider\`: an app's Users page). -->
+          <span *ngIf="child.divider" class="nr-sub-divider" role="separator"></span>
+          <button type="button" role="menuitem" class="nr-flyout-item"
+                  [class.active]="active === child.id" [attr.aria-current]="active === child.id ? 'page' : null" (click)="select(child.id)">
+            <mat-icon>{{ child.logo ? "" : child.icon }}<span *ngIf="child.logo" class="nr-logo" [style.--nr-logo]="logoUrl(child.logo)"></span></mat-icon>
+            <span>{{ child.label }}</span>
+          </button>
+        </ng-container>
       </div>
     </span>
     <!-- Expanded: its pages under it, folding open and shut with the collapsible cards' motion (kept in the DOM — collapsed
@@ -272,12 +276,15 @@ const ALARMS_TAB_ID = "alarms";
     <div *ngIf="item.children?.length" class="nr-pages-fold" [class.open]="foldOpen(item)" [attr.inert]="foldOpen(item) ? null : ''">
       <div class="nr-pages-clip">
         <div class="nr-pages" role="group" [attr.aria-label]="item.label">
-          <button *ngFor="let child of item.children; trackBy: trackById" type="button" class="nr-page" [class.active]="active === child.id"
-                  [attr.aria-current]="active === child.id ? 'page' : null" (click)="pickPage(child.id)">
-            <mat-icon>{{ child.logo ? "" : child.icon }}<span *ngIf="child.logo" class="nr-logo" [style.--nr-logo]="logoUrl(child.logo)"></span></mat-icon>
-            <span class="nr-page-label">{{ child.label }}</span>
-            <span *ngIf="child.badge" class="nr-page-count">{{ child.badge }}</span>
-          </button>
+          <ng-container *ngFor="let child of item.children; trackBy: trackById">
+            <span *ngIf="child.divider" class="nr-sub-divider" role="separator"></span>
+            <button type="button" class="nr-page" [class.active]="active === child.id"
+                    [attr.aria-current]="active === child.id ? 'page' : null" (click)="pickPage(child.id)">
+              <mat-icon>{{ child.logo ? "" : child.icon }}<span *ngIf="child.logo" class="nr-logo" [style.--nr-logo]="logoUrl(child.logo)"></span></mat-icon>
+              <span class="nr-page-label">{{ child.label }}</span>
+              <span *ngIf="child.badge" class="nr-page-count">{{ child.badge }}</span>
+            </button>
+          </ng-container>
         </div>
       </div>
     </div>

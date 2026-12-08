@@ -57,7 +57,12 @@ import type { LineChartThreshold } from "../../../components/shared/line-chart/l
 import { parseThresholdAlarm, thresholdAlarmLines, thresholdAlarmObject } from "../../../components/shared/device-settings-card/threshold-alarm";
 import { MetricChartCardComponent, MetricChartSection } from "../../../components/shared/metric-chart-card/metric-chart-card.component";
 import { FigureCardComponent } from "../../../components/shared/figure-card/figure-card.component";
-import { NavRailComponent, NavRailItem } from "../../../components/shared/nav-rail/nav-rail.component";
+import { NavRailComponent, NavRailItem, railPagesFor } from "../../../components/shared/nav-rail/nav-rail.component";
+import { PlantUsersStore, managesApp, plantManagementOf } from "../../../components/shared/access/plant-users";
+import { PlantUsersComponent } from "../../../components/shared/access/plant-users/plant-users.component";
+import { PlantUsersPanelsComponent } from "../../../components/shared/access/plant-users-panels/plant-users-panels.component";
+import { PlantUsersFiltersComponent } from "../../../components/shared/access/plant-users-filters/plant-users-filters.component";
+import { homeAppApplication } from "../../../components/shared/dashboard/home-apps";
 import { DashboardRootDirective } from "../../../components/shared/dashboard/dashboard-root.directive";
 import { DashboardLoadingComponent, FirstLoad } from "../../../components/shared/dashboard-loading/dashboard-loading.component";
 import { SectionNavComponent } from "../../../components/shared/section-nav/section-nav.component";
@@ -112,15 +117,20 @@ import {
 } from "../../models/asphalt-monitoring.models";
 
 /** The rail's pages: the devices (Tanks | Burners, a button group atop the sidebar), the Reports page and, on its own, Settings. */
-type DashboardPage = "devices" | "reports" | "settings";
+type DashboardPage = "devices" | "reports" | "users" | "settings";
 /** Tanks or Burners: the Devices page's tables; Reports: the inventory over a window; Settings: its sections. */
-type DashboardView = "tanks" | "burners" | "reports" | "settings";
+type DashboardView = "tanks" | "burners" | "reports" | "users" | "settings";
 
 /** Its pages — its own rail's (with Settings after them), and nested in Home, Asphalt's menu in Home's rail (as Fuel's). */
 const ASPHALT_PAGES: NavRailItem[] = [
   { id: "devices", label: "Devices", icon: "oil_barrel" },
   { id: "reports", label: "Reports", icon: "analytics" },
+  // Its Managers' alone (a user in a site role group whose role manages members, at a plant running Asphalt): the users there.
+  { id: "users", label: "Users", icon: "group", managersOnly: true, divider: true },
 ];
+
+/** Asphalt's Application: the plants running it (its Users page's). */
+const ASPHALT_APPLICATION = homeAppApplication("asphalt");
 
 /** A burner state's sort value: a fault above OK, one not yet reported last (null sinks). */
 function burnerStateRank(state: { fault: boolean | null } | undefined): number | null {
@@ -197,6 +207,9 @@ function burnerStateRank(state: { fault: boolean | null } | undefined): number |
     TableLinksComponent,
     TimeframePickerComponent,
     DateRangePickerComponent,
+    PlantUsersComponent,
+    PlantUsersPanelsComponent,
+    PlantUsersFiltersComponent,
   ],
 })
 export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashboard {
@@ -216,11 +229,14 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
   /** Nested in Home: its pages, Asphalt's menu in Home's rail (its Settings only on its own). */
   static readonly nestedPages: NavRailItem[] = ASPHALT_PAGES;
 
-  readonly pages: NavRailItem[] = [...ASPHALT_PAGES, { id: "settings", label: "Settings", icon: "settings" }];
+  /** Its own rail's pages: the Users page only once the viewer is known to manage users at an Asphalt plant. */
+  pages: NavRailItem[] = this.railPages(false);
+  /** The Users page (a Manager's: the users of the Asphalt plants they manage) — made in ngOnInit. */
+  users!: PlantUsersStore;
   page: DashboardPage = "devices";
   view: DashboardView = "tanks";
   sidebarOpen = true;
-  private pageView: Record<DashboardPage, DashboardView> = { devices: "tanks", reports: "reports", settings: "settings" };
+  private pageView: Record<DashboardPage, DashboardView> = { devices: "tanks", reports: "reports", users: "users", settings: "settings" };
   /** The Devices page's lists: Tanks | Burners, the button group atop its sidebar (a phone: atop the page). */
   readonly viewOptions: SegmentOption[] = [
     { id: "tanks", label: "Tanks", icon: "oil_barrel", tooltip: "Tanks" },
@@ -487,7 +503,7 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
   /** The loading page while the dashboard first loads (tb-dashboard-loading) — a later reload never brings it back. */
   private readonly firstLoad = new FirstLoad();
   get pageLoading(): boolean {
-    return this.firstLoad.pending(this.tanksLoading, this.burnersLoading, this.siteByCode === null);
+    return this.firstLoad.pending(this.tanksLoading, this.burnersLoading, this.siteByCode === null, this.page === "users" && !this.users?.usersRead);
   }
 
   ngOnInit(): void {
@@ -504,6 +520,23 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
     this.icons = profileIconsOf(this.ctx);
     this.icons.changes.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.cd.detectChanges());
     this.buildPanelConfig();
+    this.users = new PlantUsersStore(this.ctx, this.destroyRef, ASPHALT_APPLICATION, () => this.cd.detectChanges());
+    if (this.toasts) {
+      this.users.notices = this.toasts;
+    }
+    // A Manager at an Asphalt plant: the Users page joins the rail (nested, Home's rail does the same).
+    plantManagementOf(this.ctx)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((pm) => {
+        const manages = managesApp(pm, ASPHALT_APPLICATION);
+        this.pages = this.railPages(manages);
+        // The URL named the Users page, and the viewer manages no one here: the Devices page.
+        if (!manages && this.page === "users") {
+          this.showPage("devices");
+          this.writeUrlState(true);
+        }
+        this.cd.detectChanges();
+      });
     this.applyFilters(); // the filters' options before the tanks arrive
     this.loadUserPreferences();
 
@@ -539,6 +572,13 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
   // -- header / sidebar ---------------------------------------------------------
 
   // -- nested in the Home dashboard: its pages are Asphalt's menu in Home's rail (its Settings only on its own) --
+
+  /** Its pages as the viewer may see them (the Users page a Manager's), then — on its own — Settings. */
+  private railPages(manages: boolean): NavRailItem[] {
+    const pages = railPagesFor(ASPHALT_PAGES, manages);
+    // Settings after the pages, the Users page last and apart (its divider).
+    return [...pages.filter((p) => p.id !== "users"), { id: "settings", label: "Settings", icon: "settings" }, ...pages.filter((p) => p.id === "users")];
+  }
 
   get railActive(): string {
     return this.page;
@@ -583,6 +623,15 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
    * id that isn't one of its pages (Home's) opens the Devices page — else the page has no view, and its sidebar nothing.
    */
   private showPage(id: string): void {
+    if (id === "users") {
+      this.closeDetail();
+      this.closeBurner();
+      this.page = "users";
+      this.showView("users");
+      this.users.start();
+      return;
+    }
+    this.users?.closePanels();
     if (id === "tanks" || id === "burners") {
       this.page = "devices";
       this.showView(id);
@@ -609,8 +658,8 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
    */
   private writeUrlState(replace = false): void {
     const params =
-      this.page === "reports"
-        ? { page: "reports" }
+      this.page === "reports" || this.page === "users"
+        ? { page: this.page }
         : this.page === "settings"
           ? { page: "settings", section: this.settingsSection }
           : this.view === "burners"
@@ -627,7 +676,8 @@ export class AsphaltDashboardComponent implements OnInit, OnDestroy, NestedDashb
     }
     const named = params["page"];
     // Settings is its own rail's alone: nested, its sections are Home's.
-    const page: DashboardPage = named === "reports" ? "reports" : named === "settings" && !this.host ? "settings" : "devices";
+    const page: DashboardPage =
+      named === "reports" || named === "users" ? named : named === "settings" && !this.host ? "settings" : "devices";
     if (page === "settings") {
       const section = this.settingsSections.find((x) => x.id === params["section"])?.id;
       if (section) {

@@ -38,7 +38,10 @@ So a chain that follows devices takes them from three places:
 - **"Device Changes":** the profile chains that skip Root (ChirpStack, Belt scale, RMX Truck, Modicon, Water
   Metering) hand their devices' lifecycle events here. It passes them to Device Naming and Application
   Sites. A new follower goes there too.
-- **Alarm Routing:** every chain sends its alarms here.
+- **Alarm Routing:** the alarms of Root's profiles, and of the LoRaWAN sensors (Chirpstack Device Rule Chain → LoRaWAN
+  Device), Water Metering Main and Modicon. Belt scale, FuelPump, FuelPLC, DynaGATE, TE Connectivity and RMX Truck don't
+  pass theirs on. An alarm made through the REST API (`POST /api/alarm`) never reaches a chain as Alarm Created: test a
+  follower with a real alarm (a calculated field's).
 
 Saving a calculated field reaches Root as Entity Created / Updated /
 Deleted, with the field as the originator. A field's own saves reach its
@@ -85,6 +88,7 @@ described with the feature they serve. Read that file before changing one.
 | "Profile Renames" chain | `profileNames` on the tenant; a renamed profile in every Application's `deviceProfiles` / `assetProfiles` and the tenant's `mobileProfiles` | `domains/organization.md` › A site's applications |
 | "Organization Lifecycle" chain, Device Site Attributes' "Place owner" | market and site customers made and renamed; a site's devices and assets owned by its customer | `domains/access.md` › The customer hierarchy |
 | "Alarm Routing" chain | alarms posted to a site's Google Chat | `domains/alarms.md` › Alarms |
+| "Alarm On-call" chain (fed Alarm Created by Alarm Routing) | a new unassigned alarm assigned to the user whose shift covers its day at its site (`alarmOnCall`: a list of {id, userId, start, end}; an older weekly map still read), REST assign with the `tbApi` secret | `domains/alarms.md` › The Alarms page's Schedule |
 | "Alarms Per Day" chain | `alarmsPerDay` on sites, markets, lines, regions, the tenant | `domains/alarms.md` › Alarms per day |
 | "Critical Alarm Email" chain | the site watchdog's emails, `criticalAlarmEmailed` | `domains/alarms.md` › Long-standing critical alarms |
 | Threshold ALARM calculated fields (QC Lab probes, ambience sensors, AsphaltTank "Level" / "Temperature") | alarms from a `{ enable, condition, thresholdMin, thresholdMax }` attribute | `domains/alarms.md` › A numeric threshold alarm |

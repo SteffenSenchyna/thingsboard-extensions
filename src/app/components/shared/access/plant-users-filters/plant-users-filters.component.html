@@ -1,0 +1,17 @@
+<!-- An app's Users page (a Manager's): the table's search, then its Roles and Sites (the plants managed) — "Clear filters" at its foot. -->
+<tb-search-box [(terms)]="store.searchTerms" [(text)]="store.searchText" (searchChange)="store.setSearch($event)"></tb-search-box>
+<!-- Until the users are first read: the filters' wireframe (never empty lists filling in). -->
+<ng-container *ngIf="store.usersRead; else loading">
+  <tb-filter-sections>
+    <tb-check-filter heading="Roles" [options]="store.roleOptions" [selected]="store.roleFilter"
+                     (selectedChange)="store.setRoleFilter($event)"></tb-check-filter>
+    <tb-filter-section heading="Sites">
+      <tb-filter-list searchPlaceholder="Search" emptyText="No sites" [treeToggle]="true" [options]="store.siteOptions"
+                      [selected]="store.siteFilter" (selectedChange)="store.setSiteFilter($event)"></tb-filter-list>
+    </tb-filter-section>
+  </tb-filter-sections>
+  <div class="puf-links tb-clear-filters-row">
+    <button type="button" class="puf-link tb-clear-filters" [disabled]="!store.hasFilters" (click)="store.clearFilters()">Clear filters</button>
+  </div>
+</ng-container>
+<ng-template #loading><tb-skeleton-card kind="filters"></tb-skeleton-card></ng-template>

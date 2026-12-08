@@ -322,6 +322,15 @@ $label-font: 500 13px Roboto, "Helvetica Neue", sans-serif;
 // An app's pages (expanded) fold open and shut as the collapsible cards do: a one-row grid easing 0fr → 1fr (the shared expand
 // timing), its clip taking no height shut — and pulling the list's gap in with it, so a shut app's row is spaced as any other.
 // Collapsed it stays, shut (taking no room): expanding folds it open in step with the width, never popping in.
+// Between an app's pages (a child's `divider`: its Users page apart from the rest), in its menu and its folded-open pages.
+.nr-sub-divider {
+  flex: 0 0 auto;
+  align-self: stretch;
+  height: 1px;
+  margin: 4px 6px;
+  background: rail.$line-color;
+}
+
 .nr-pages-fold {
   align-self: stretch;
   display: grid;

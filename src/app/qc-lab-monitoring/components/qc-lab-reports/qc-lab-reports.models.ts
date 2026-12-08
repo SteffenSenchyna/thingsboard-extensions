@@ -879,7 +879,7 @@ export function buildQcReport(input: QcReportInput): QcReport {
           label: e.label,
           sub: e.siteName || undefined,
           icon: OUT_WAYS[e.way].icon,
-          meta: range ? rangeText(range, "").trim() : "",
+          meta: range ? `Limits ${rangeText(range, "").trim()}` : "",
           value: reading === null ? "—" : r1(reading),
           unit: reading === null ? undefined : e.unit,
           spread:
@@ -911,7 +911,7 @@ export function buildQcReport(input: QcReportInput): QcReport {
     {
       id: "now",
       title: toNow ? "Out of range now" : "Out of range at the end",
-      info: `${toNow ? "Devices out of range right now" : "Devices out of range at the window's end"}, farthest out first\nGreen: the acceptable range\nRed: how far the reading is out`,
+      info: `${toNow ? "Devices out of range right now" : "Devices out of range at the window's end"}, farthest out first\nLimits: the acceptable range · the figure: the latest reading\nGreen: the acceptable range\nRed: how far the reading is out`,
       rows: nowRows,
     },
   ];
@@ -941,7 +941,7 @@ export function buildQcReport(input: QcReportInput): QcReport {
   // average a dot, its range a band — on a scale the card's sensors share (their lowest reading or limit to their highest).
   // Their note: what the card shows, then a line for each colour on its bars.
   const ambienceSpreadInfo = (q: Quantity) =>
-    `Each sensor's ${q} over the window\nGreen: the acceptable range\nBlue: its lowest to highest reading\nRed: readings outside the range`;
+    `Each sensor's ${q} over the window: its lowest and highest reading, then its average\nGreen: the acceptable range\nBlue: its lowest to highest reading\nRed: readings outside the range`;
   const ambienceSpread = (q: Quantity, unit: string): SummaryRow[] => {
     const shown = [...ambient].sort((a, b) => a.device.localeCompare(b.device)).slice(0, 10);
     const at = spreadScale(shown.flatMap((d) => [d.spread[q]?.min, d.spread[q]?.max, d.rangeOf[q]?.low, d.rangeOf[q]?.high]));
@@ -955,9 +955,9 @@ export function buildQcReport(input: QcReportInput): QcReport {
       return {
         label: d.label,
         sub: d.siteName || undefined,
-        meta: `${r1(s.min)}–${r1(s.max)}`,
+        meta: `Low ${r1(s.min)} · high ${r1(s.max)}`,
         value: r1(s.mean),
-        unit,
+        unit: `${unit} avg`,
         spread: { from: at(s.min), to: at(s.max), mark: at(s.mean), band },
       };
     });

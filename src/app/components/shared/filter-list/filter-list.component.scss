@@ -352,7 +352,7 @@ $bar-height: 32px;
   }
 }
 
-// 16px circle like the checkbox box; a brand dot when selected.
+// 16px circle like the checkbox box; picked, the brand-accent ring and dot — tb-radio-group's (`.rg-ring`), in both themes.
 .tbfl-radio {
   flex: 0 0 auto;
   position: relative;
@@ -370,7 +370,7 @@ $bar-height: 32px;
     position: absolute;
     inset: 3px;
     border-radius: 50%;
-    background: var(--c-bg-brand-normal);
+    background: var(--c-brand-accent);
     opacity: 0;
     scale: 0.4;
     transition:
@@ -379,7 +379,7 @@ $bar-height: 32px;
   }
 
   &.on {
-    border-color: var(--c-border-brand-normal);
+    border-color: var(--c-brand-accent);
 
     &::after {
       opacity: 1;

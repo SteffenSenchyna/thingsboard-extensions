@@ -49,6 +49,7 @@
          their filters column beside it — then the section: the Applications, the Organization, the Access (groups, users), the Feedback, the Account. -->
     <!-- Alarms (the alarm panel's "Alarms ›"): every active alarm the user can see, a full-page table with its filters beside it. -->
     <tb-alarm-manager *ngIf="page === 'alarms'" [ctx]="ctx" [notices]="toasts" [alarms]="alarms" [loading]="alarmsLoading"
+                      [view]="alarmsView" [schedule]="schedule" (viewChange)="selectAlarmsView($event)"
                       (clear)="clearAlarm($event)"></tb-alarm-manager>
     <!-- Devices, Assets (tenant administrators): the tenant's devices, its assets — each its own page, as ThingsBoard's. -->
     <tb-entity-manager *ngIf="page === 'devices'" [kind]="'device'" [ctx]="ctx" [notices]="toasts"></tb-entity-manager>
@@ -104,6 +105,10 @@
 
   <!-- Send feedback (the rail's): its dialog (a nested app's too). -->
   <tb-feedback-dialog [ctx]="ctx" [notices]="toasts"></tb-feedback-dialog>
+
+  <!-- The Alarms page's Schedule: its on-call shift panel; the date fields' calendar. -->
+  <tb-alarm-schedule-panel *ngIf="schedule" [store]="schedule"></tb-alarm-schedule-panel>
+  <tb-date-picker-host></tb-date-picker-host>
 
   <tb-ext-toasts #toasts></tb-ext-toasts>
 

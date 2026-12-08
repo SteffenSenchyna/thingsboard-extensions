@@ -43,7 +43,12 @@ import { FilterListOption } from "../../../components/shared/filter-list/filter-
 import { ColumnPickerComponent } from "../../../components/shared/column-picker/column-picker.component";
 import { IconBadgeComponent } from "../../../components/shared/icon-badge/icon-badge.component";
 import { byNamePageLink, removeSubscriptions, subscribeLatestChanges } from "../../../components/shared/dashboard/dashboard-subscriptions";
-import { NavRailComponent, NavRailItem } from "../../../components/shared/nav-rail/nav-rail.component";
+import { NavRailComponent, NavRailItem, railPagesFor } from "../../../components/shared/nav-rail/nav-rail.component";
+import { PlantUsersStore, managesApp, plantManagementOf } from "../../../components/shared/access/plant-users";
+import { PlantUsersComponent } from "../../../components/shared/access/plant-users/plant-users.component";
+import { PlantUsersPanelsComponent } from "../../../components/shared/access/plant-users-panels/plant-users-panels.component";
+import { PlantUsersFiltersComponent } from "../../../components/shared/access/plant-users-filters/plant-users-filters.component";
+import { homeAppApplication } from "../../../components/shared/dashboard/home-apps";
 import { DashboardRootDirective } from "../../../components/shared/dashboard/dashboard-root.directive";
 import { ToastsComponent } from "../../../components/shared/toasts/toasts.component";
 import { FeedbackDialogComponent } from "../../../components/shared/feedback/feedback-dialog/feedback-dialog.component";
@@ -67,7 +72,7 @@ import { formatDateTime, relativeTime } from "../../../components/shared/time-fo
 import { QUIET_REQUEST, fmtNumber, parseNumber } from "../../../components/shared/value-utils";
 
 /** Sidebar views: the Vessels table, the fleet map, or one vessel's details page (opened from the table). */
-type MarineView = "vessels" | "map" | "vessel";
+type MarineView = "vessels" | "map" | "users" | "vessel";
 
 /** AIS navigational status as reported: the ITU-R M.1371 code (0–15) or its text label; null = never reported. */
 type NavStatus = number | string | null;
@@ -341,7 +346,12 @@ const DEFAULT_VESSEL_SORT: DataTableSort = { key: "name", direction: "asc" };
 const MARINE_VIEWS: NavRailItem[] = [
   { id: "vessels", label: "Vessels", icon: "directions_boat" },
   { id: "map", label: "Map", icon: "map" },
+  // Its Managers' alone (a user in a site role group whose role manages members, at a plant running Marine): the users there.
+  { id: "users", label: "Users", icon: "group", managersOnly: true, divider: true },
 ];
+
+/** Marine's Application: the plants running it (its Users page's). */
+const MARINE_APPLICATION = homeAppApplication("marine");
 
 /**
  * Marine fleet dashboard — tugboats with GPS + J1939-style engine telemetry.
@@ -403,6 +413,9 @@ const MARINE_VIEWS: NavRailItem[] = [
     CheckFilterComponent,
     ColumnPickerComponent,
     IconBadgeComponent,
+    PlantUsersComponent,
+    PlantUsersPanelsComponent,
+    PlantUsersFiltersComponent,
   ],
 })
 export class MarineDashboardComponent implements OnInit, OnDestroy, NestedDashboard {
@@ -411,7 +424,10 @@ export class MarineDashboardComponent implements OnInit, OnDestroy, NestedDashbo
   @Input() host: DashboardHost | null = null;
 
   // -- views (icon rail on the left; the Vessels table opens first) -----------
-  readonly views = MARINE_VIEWS;
+  /** Its rail's views: the Users page only once the viewer is known to manage users at a Marine plant. */
+  views: NavRailItem[] = railPagesFor(MARINE_VIEWS, false);
+  /** The Users page (a Manager's: the users of the Marine plants they manage) — made in ngOnInit. */
+  users!: PlantUsersStore;
   /** Nested in the Home dashboard: its views — the menu beside its app in Home's rail. */
   static readonly nestedPages: NavRailItem[] = MARINE_VIEWS;
   view: MarineView = "vessels";
@@ -587,6 +603,7 @@ export class MarineDashboardComponent implements OnInit, OnDestroy, NestedDashbo
   ];
   private readonly mapSettingKey = "marineMapType";
   @ViewChild("mapCard") private mapCard?: MapCardComponent;
+  @ViewChild("toasts", { static: true }) private toasts?: ToastsComponent;
   /** The details page's route map (present while the page is shown). */
   @ViewChild("routeMap") private routeMap?: MapCardComponent;
   private alarmCounts = new Map<string, number>();
@@ -844,7 +861,12 @@ export class MarineDashboardComponent implements OnInit, OnDestroy, NestedDashbo
    */
   private readonly firstLoad = new FirstLoad();
   get pageLoading(): boolean {
-    return this.firstLoad.pending(this.view === "map" && !this.mapGateOpen, this.view !== "map" && this.vesselsLoading, this.alarmsLoading);
+    return this.firstLoad.pending(
+      this.view === "map" && !this.mapGateOpen,
+      this.view !== "map" && this.vesselsLoading,
+      this.alarmsLoading,
+      this.view === "users" && !this.users?.usersRead
+    );
   }
 
   ngOnInit(): void {
@@ -868,6 +890,10 @@ export class MarineDashboardComponent implements OnInit, OnDestroy, NestedDashbo
       this.cd.detectChanges();
     });
     this.loadUserPreferences();
+    this.users = new PlantUsersStore(this.ctx, this.destroyRef, MARINE_APPLICATION, () => this.cd.detectChanges());
+    if (this.toasts) {
+      this.users.notices = this.toasts;
+    }
     if (this.mode === "fleet" && this.ctx.stateController.getStateId() === this.vesselStateId) {
       this.mode = "vessel";
     }
@@ -886,6 +912,20 @@ export class MarineDashboardComponent implements OnInit, OnDestroy, NestedDashbo
       });
     this.subscribeAlarms();
     this.host?.attach(this);
+    if (this.mode === "fleet") {
+      // A Manager at a Marine plant: the Users page joins the rail (nested, Home's rail does the same).
+      plantManagementOf(this.ctx)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((pm) => {
+          const manages = managesApp(pm, MARINE_APPLICATION);
+          this.views = railPagesFor(MARINE_VIEWS, manages);
+          // The URL named the Users page, and the viewer manages no one here: the Vessels table.
+          if (!manages && this.view === "users") {
+            this.selectView("vessels");
+          }
+          this.cd.detectChanges();
+        });
+    }
     if (this.mode === "vessel") {
       // The details page only: the one device the state names, nothing fleet-wide.
       this.view = "vessel";
@@ -940,6 +980,7 @@ export class MarineDashboardComponent implements OnInit, OnDestroy, NestedDashbo
       this.stopClock();
     }
     this.view = id as MarineView;
+    this.showUsers();
     if (this.view === "map") {
       // The map was hidden (display:none): flush the DOM change and re-measure
       // synchronously, before the first paint, so the markers and their labels
@@ -960,7 +1001,18 @@ export class MarineDashboardComponent implements OnInit, OnDestroy, NestedDashbo
     if (this.mode !== "fleet") {
       return;
     }
-    writeDashboardUrlState(this.ctx, nestedUrlParams(this.host, this.view === "map" ? { [this.tabParam]: "map" } : {}));
+    writeDashboardUrlState(this.ctx, nestedUrlParams(this.host, this.view === "map" || this.view === "users" ? { [this.tabParam]: this.view } : {}));
+  }
+
+  /** The Users page shown: its users read (once), the vessel panels closed; any other view: its panels closed. */
+  private showUsers(): void {
+    if (this.view === "users") {
+      this.closeDetail();
+      this.closeScaleDetail();
+      this.users.start();
+    } else {
+      this.users?.closePanels();
+    }
   }
 
   // -- the Vessels sidebar ----------------------------------------------------
@@ -1121,9 +1173,9 @@ export class MarineDashboardComponent implements OnInit, OnDestroy, NestedDashbo
   }
 
   /** The tab the state params name (the view written into the URL, or {@link rememberTabInState}'s; an older link's `marineTab`), if any. */
-  private tabFromState(params: Record<string, any> = this.ctx.stateController.getStateParams() ?? {}): "vessels" | "map" | null {
+  private tabFromState(params: Record<string, any> = this.ctx.stateController.getStateParams() ?? {}): "vessels" | "map" | "users" | null {
     const tab = params[this.tabParam] ?? params["marineTab"];
-    return tab === "vessels" || tab === "map" ? tab : null;
+    return tab === "vessels" || tab === "map" || tab === "users" ? tab : null;
   }
 
   // -- dashboard state --------------------------------------------------------
@@ -1185,6 +1237,7 @@ export class MarineDashboardComponent implements OnInit, OnDestroy, NestedDashbo
           this.selectView(tab ?? this.pageReturnView, false); // back out of the page (browser back)
         } else if (initial) {
           this.view = tab ?? this.view; // a reload, or a fresh widget after the details-page state: on the view the URL names
+          this.showUsers();
         } else {
           this.selectView(tab ?? "vessels", false); // Back / Forward between the views
         }

@@ -246,7 +246,7 @@ export class AccessStore {
     org.access = this;
     // A new or changed market or site: the Organization Lifecycle chain makes or moves its customer — read again once it has.
     org.follow({
-      saved: (e) => this.afterItemChange(e.kind, !e.before),
+      saved: (e) => this.afterItemChange(e.kind, !e.before, e.kind === "site" && !e.before ? e.asset : null),
       deleted: (e) => this.afterItemChange(e.kind, false),
     });
   }
@@ -280,13 +280,17 @@ export class AccessStore {
   }
 
   /** The customer hierarchy (a tenant administrator's: they read every customer), then the entities misplaced in it. */
-  loadHierarchy(): void {
+  loadHierarchy(newSite: AssetRow | null = null): void {
     if (this.ctx.currentUser?.authority !== "TENANT_ADMIN" || !this.ownerId) {
       return;
     }
     this.hierarchy
       .load(this.ownerId)
       .pipe(
+        // A new site: its customer's role groups, one a role (an app's Users page offers only those that exist).
+        switchMap(() =>
+          newSite ? this.hierarchy.ensureSiteGroups(this.roles.map((r) => r.id), [newSite]).pipe(catchError(() => of(0))) : of(0)
+        ),
         switchMap(() => this.hierarchy.loadMisplaced()),
         takeUntilDestroyed(this.destroyRef)
       )
@@ -818,7 +822,7 @@ export class AccessStore {
    * A market or site created, edited or deleted: the "Organization Lifecycle" rule chain makes, renames or moves its
    * customer (a deleted place's stays, with an alarm) — once it has had a moment, the customer hierarchy is read again.
    */
-  private afterItemChange(kind: AssetKind, created: boolean): void {
+  private afterItemChange(kind: AssetKind, created: boolean, newSite: AssetRow | null = null): void {
     if (kind === "productLine" && !created) {
       return;
     }
@@ -829,8 +833,8 @@ export class AccessStore {
         if (created) {
           this.org.load(kind);
         }
-        if (this.hierarchy.loaded) {
-          this.loadHierarchy();
+        if (this.hierarchy.loaded || newSite) {
+          this.loadHierarchy(newSite);
         }
       });
   }
@@ -1181,12 +1185,12 @@ export class AccessStore {
 
   /** The customer hierarchy's checks (org-store.ts), as Access › Health shows checks — each fix confirmed first, as the others are. */
   private hierarchyChecks(): AccessHealthCheck[] {
-    return this.hierarchy.checks().map((c) => ({
+    return this.hierarchy.checks(this.roles.map((r) => r.id)).map((c) => ({
       id: c.id,
       label: c.label,
       severity: c.severity,
-      itemsTitle: c.id === "orgMisplaced" ? "Devices and assets" : c.id === "orgGrants" ? "Groups" : "Customers",
-      itemsIcon: c.id === "orgMisplaced" ? "sensors" : c.id === "orgGrants" ? "groups" : "corporate_fare",
+      itemsTitle: c.id === "orgMisplaced" ? "Devices and assets" : c.id === "orgGrants" ? "Groups" : c.id === "orgSiteGroups" ? "Sites" : "Customers",
+      itemsIcon: c.id === "orgMisplaced" ? "sensors" : c.id === "orgGrants" ? "groups" : c.id === "orgSiteGroups" ? "factory" : "corporate_fare",
       items: c.items.map((i) => ({ id: i.id, name: i.name, details: i.details, group: i.group })),
       ...(c.fix && c.items.length
         ? {

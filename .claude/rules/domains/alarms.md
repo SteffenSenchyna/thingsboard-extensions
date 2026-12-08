@@ -6,11 +6,14 @@ paths:
   - "src/app/components/shared/dashboard/dashboard-alarms.ts"
   - "src/app/components/shared/organization/alarms-per-day.ts"
   - "src/app/components/shared/device-settings-card/**"
+  - "src/app/components/shared/access/alarm-schedule*/**"
+  - "src/app/components/shared/access/alarm-schedule.ts"
+  - "src/app/home/components/alarm-manager/**"
 ---
 
 # Alarms and notifications
 
-The alarm panel and lists, alarms per day, the critical-alarm watchdog email, numeric threshold alarms.
+The alarm panel and lists, the Alarms page and its Schedule, alarms per day, the critical-alarm watchdog email, numeric threshold alarms.
 
 ## Alarms
 
@@ -50,6 +53,87 @@ every column sorting, a row opening the details. The rail's Alarms badge is alwa
 app too, and the rail's Alarms opens that page (never Home's panel, which stays only for the details dialog it holds) (the user's
 picks, 7 December 2026). The sites come from `AlarmSites`
 (`alarm-panel/alarm-sites.ts`), the panel's and the page's.
+
+## The Alarms page's Schedule
+
+Home's Alarms page has two views, "Alarms | Schedule" (`AlarmsView`), a `tb-segmented-control` atop its filters column (a
+phone: atop the page, pinned) — Alarms the default, the list above; Schedule (`page=alarms&view=schedule&site=<Site id>`)
+everyone's: one site's month as a calendar (`AlarmScheduleStore`, `components/shared/access/alarm-schedule.ts`;
+`tb-ext-alarm-schedule` — ThingsBoard has a `tb-alarm-schedule`), over every site the viewer can see (`PlantUsersStore` with no
+application — `appPlants(pm, "")` — on `scheduleManagementOf`), made the first time the view opens (Home's
+`showAlarmsView`). Its filters are the Alarms view's but its window (the month is): the search (an alarm's type, device, site,
+assignee), `tb-severity-boxes mode="many"`, an editor's "Create new schedule" (`button.tb-button-outline`: the sidebar's width,
+the brand accent's thin edge and text, no fill), "Site" under it (a searchable `[floating]` `tb-select` in a
+`tb-filter-section [collapsible]="false"`, flat by label and code: ~35 sites as a list pushed the filters out of view, and a
+market tree was tried and dropped — the user's pick), then
+Statuses, Assignees ("Unassigned" first, the viewer "(me)") and Types, each counted under the others (`placeAlarms`,
+`passes`); no `tb-filter-sections`: no "Hide empty filters" (the user's pick); "Clear filters"
+(`clearFilters` — never the site). The filters pick the chips and the head's count. The URL's `site`, else the first. Days
+are Mountain time (America/Edmonton), the grid's weeks Monday to Sunday (`onCallDayKey`). The calendar's brand marks — today's
+circle, the bars' edge, tint and icon, a phone's "Add schedule" — are `--c-brand-accent` (light blue in dark mode, the
+user's pick).
+- **The card:** built from the tables' look, no look of its own. Its head is a `tb-data-table` compact title (`calendar_month`,
+  "Alarm schedule" over the site's name), then "N alarms · M active" (the month's, of the severities ticked), then first / previous
+  month (`icon-button.tb-icon-button`), compact Year and Month `tb-select`s, next / last, "Today" (`button.tb-text-link`); on a phone an
+  editor's "Add schedule" (`button.tb-button-primary` + compact; a wider screen's add is the sidebar's). No severity legend. The weekdays are a column-header row
+  (`table.tb-column-header`); the grid lines are the row dividers (`--c-border-neutral-light`). Every week is the same height,
+  sharing the card's: the card fits the view's height (as a `fillPage` table — the view never scrolls, nothing clips its right
+  edge), the weeks at least 104px, the grid scrolling by itself past that. Each day shows its number at the top left in the muted text: outside the month fainter; today in a brand-accent
+  circle.
+- **On-call shifts** (`OnCallShift {id, userId, start, end}`, days inclusive, never overlapping): a week's row draws each shift
+  touching it as one bar across its days (`ShiftBar`: column, span; `before` / `after` — it goes on into the week before / after:
+  that end square and to the cell's edge), on a line under the day numbers (only in a week with a shift), above the alarms
+  (one line: no overlaps). A bar is
+  an alarm chip's row filled brand blue (the user's pick): the chip's height, radius and 3px edge, the edge `--c-brand-accent`,
+  its 16% tint the fill, a `person` icon in it too, the name cut with "…" (a continued start: no edge); its
+  tooltip the name and days. No z-index: a day's "+N more" list floats over it.
+- **Editors** (`ScheduleManagement.editor`) — a tenant administrator (every Site), or a user in a role group, of a role with
+  `members.edit` (by the group's `additionalInfo.org`: kind, level, scope), of the region (every Site), a market (the Sites
+  whose site role groups name it) or a site (that Site). "Create new schedule" opens the shift panel (`tb-alarm-schedule-panel`, in Home's
+  root, with its `tb-date-picker-host`; its host `display: contents` as every panel host there — a box would take width from the page): `tb-entity-detail-panel` (Details tab), a `tb-panel-form` card — Person (a searchable `tb-select` of the
+  site's users — its site role groups' members — those whose role has `alarms.edit` first (Operators, Managers), then the rest
+  (Viewers: ThingsBoard assigns them an alarm too; they see it but can't acknowledge or clear it — a muted hint under the field
+  when one is picked), each option's note its role and email; an editor no site role group holds — a tenant administrator, a region's or market's
+  Manager — themself first, "<name> (you)": ThingsBoard assigns them the site's alarms), Starts
+  and Ends (`tb-date-field`, `[future]`), then — a shift not in a series — Repeat (`REPEAT_OPTIONS`: Does not repeat, Every
+  week, Every 2 / 3 / 4 weeks) and, repeating, Until (three months on to start; at most a year after Starts,
+  `ON_CALL_REPEAT_MAX_DAYS`; a shift longer than its repeat refused); a series' shift instead Applies to ("This schedule" /
+  "This and following": the change, and Delete, for it alone or it and the series' later shifts — each moved by the change of
+  start, given the new length and person). Then `tb-form-actions` Cancel / Add — an existing shift's Cancel / Apply changes
+  only while the form differs from it (`dirty`; Cancel puts it back) — and an existing one's Manage card Delete, confirmed
+  with `tb-ext-confirm-dialog`. A repeat is saved as its shifts (`repeatShifts`: a start every N weeks, the same length, up to
+  Until and a year on), sharing a `series` id — nothing the chain reads (it matches plain ranges); the overlap check runs over
+  them all, the toast naming the first clash and which repeat. A series' bar has a `repeat` icon after the name. It opens on this week, Monday to Sunday (another
+  month shown: its first week). An editor's click on a day opens the shift covering it, else a new one from that day to its
+  Sunday; a bar's click its shift. A shift overlapping another is refused, the toast naming it ("It overlaps Jane's shift, Dec 7
+  – Dec 13, 2026" — `clashOf`). Their sites and users are the Schedule's own `PlantUsersStore` on `scheduleManagementOf`
+  (plant-users.ts; an app's Users page's `plantManagementOf` is untouched): the role groups read across the hierarchy with one
+  `entityGroupName` entity query; the roles the region group's owner's `accessRoles`. Its users are read lazily (`lazyUsers`,
+  `PlantUsersStore.usersAt`): only the shown site's role groups' members, once a site, never every group's nor each user's own
+  record — the calendar never waits on them (every group's members took seconds; the page is in ~0.5 s after the module).
+- **Readers** — anyone else: the Sites they can read; the bars alone, named from the Site's `alarmOnCallNames` ("Unknown user"
+  for one it doesn't name) — never reading users or groups (a Viewer may not).
+- **A save** (Add, Apply, Delete) reads the Site's server attribute `alarmOnCall` again, applies the change, drops shifts that
+  ended over a year ago (`ON_CALL_KEEP_PAST_DAYS`) and writes the list
+  (`[{"id","userId","start":"YYYY-MM-DD","end":"YYYY-MM-DD"[,"series"]}]`, by start) with `alarmOnCallNames` (`{"<userId>": "<name, else
+  email>"}`, what readers show); a failure toasts and keeps the panel open. An older Site's weekly map (`{"<Monday>":
+  "<userId>"}`) reads as Monday-to-Sunday shifts (`parseShifts`) and is written as the list on the next save. `alarmOnCall`'s
+  shape is the backend's: the **"Alarm On-call"** rule chain reads it and assigns each new alarm at the site to the user whose
+  shift covers its day — only alarms that reach Alarm Routing (`backend.md`).
+- **Alarms:** the site's alarms of the grid's days, any status — the Site's own and the devices' whose `site` is its code
+  (Alarm Routing's rule): two `/api/alarmsQuery/find` reads (a `site` key filter; the Site by id), paged, over the grid's
+  Mountain-time days. A chip, one thin line (22px, the user's pick), with the pills' radius: a severity edge in the severity bar's colour
+  (`sch-sev-<rank>`), the start time in the meta style (Mountain time, as its day) and the type in the title style, cut with
+  "…" — no device in the cell. An active chip has a light tint of its severity; a cleared
+  one no tint and a softened edge. As many a day as its row holds (`slots`: the row's height less its number and its bars), then "+N more" in
+  the cell (clipped to its row), opening the day's list in a popover floating on the window (`position: fixed`, under the
+  link or over it, kept in the window; a scroll closes it), each two lines: the time and type, the device (its label, else its name — `originatorName`)
+  muted under them, in full. The page shows once the site's schedule and its first alarms are in; a
+  month's change dims the grid while its alarms are read. A chip opens the shared alarm details (`findAlarmDetails(el).show`);
+  Clear and acknowledge / assign there mark it at once (`clearAlarm`, `markAlarm`).
+- **A phone** (`isPhoneLayout`: only one layout is built): no grid — the weeks stacked, each its range ("Dec 7 – Dec 13"), its
+  shifts a line each (name, days; an editor's opens its panel) or "Nobody on call", then its days with alarms (and today)
+  labelled "Mon 7", their chips under them.
 
 ## An alarm's actions and details
 

@@ -44,6 +44,8 @@ export class FilterSectionComponent {
   @Output() openChange = new EventEmitter<boolean>();
   /** Divider line above the section — off for the first section under other content. */
   @Input() @HostBinding("class.tbfs-divider") divider = true;
+  /** The collapse chevron — off for a section that always shows (a short single pick: the Schedule page's site). */
+  @Input() collapsible = true;
 
   toggle(): void {
     this.open = !this.open;

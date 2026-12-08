@@ -50,7 +50,10 @@
 
           <!-- Reports page: its window (or a range from the calendar), the code lists and the sites. -->
           <!-- The page's first showing, its reads not all in: its filters' wireframe (its controls above stay). -->
-          <tb-skeleton-card *ngIf="pageWireframe" kind="filters" [rows]="3"></tb-skeleton-card>
+          <tb-skeleton-card *ngIf="pageWireframe && page !== 'users'" kind="filters" [rows]="3"></tb-skeleton-card>
+
+          <!-- Users page (a Manager's): its search, Roles and Sites, "Clear filters" at its foot (its own wireframe till read). -->
+          <tb-plant-users-filters *ngIf="page === 'users'" [store]="users"></tb-plant-users-filters>
 
           <ng-container *ngIf="page === 'reports' && !pageWireframe">
             <tb-timeframe-picker [options]="activityTimeframeOptions" [selected]="reportTimeframe" [customRange]="true"
@@ -149,7 +152,7 @@
 
           <!-- At the foot of a table's filters: clear them (the search included), and — the Stations, Codes and Activity's
                Pumps tables — pick its columns (the picker opens beside the sidebar). -->
-          <div *ngIf="page !== 'reports'" class="fm-sidebar-links" [class.tb-clear-filters-row]="!columnChoice">
+          <div *ngIf="page !== 'reports' && page !== 'users'" class="fm-sidebar-links" [class.tb-clear-filters-row]="!columnChoice">
             <button type="button" class="fm-link tb-clear-filters" [disabled]="!hasTableFilters" (click)="clearTableFilters()">Clear filters</button>
             <button *ngIf="columnChoice" type="button" class="fm-link" (click)="columnPickerOpen = !columnPickerOpen">Customize columns</button>
           </div>
@@ -192,6 +195,11 @@
         <ng-template #accountSettings>
           <tb-account-settings [ctx]="ctx" [notices]="toasts" [theme]="theme.mode" (themeChange)="theme.set($event)"></tb-account-settings>
         </ng-template>
+      </div>
+
+      <!-- Users (a Manager's): the users of the Fuel plants they manage — a row opens their panel (tb-plant-users-panels, below). -->
+      <div *ngIf="view === 'users'" class="fm-view">
+        <tb-plant-users [store]="users"></tb-plant-users>
       </div>
 
       <!-- Reports: fuel consumption over the window — the pumps' stored totals ("Fuel Daily Totals"), who took it from their dispenses. -->
@@ -669,6 +677,8 @@
   <tb-application-panels [store]="apps"></tb-application-panels>
   <!-- The Settings page's Access: a group's and a user's panels, "Add user", the confirmations. -->
   <tb-access-panels [store]="access"></tb-access-panels>
+  <!-- The Users page's panels (a user's, a new user's) and its dialogs — in the dashboard root, as every side panel. -->
+  <tb-plant-users-panels *ngIf="users" [store]="users"></tb-plant-users-panels>
 
   <!-- Toasts (saves, failures), in the dashboard root so they take its theme. -->
   <!-- Send feedback (the rail's): its dialog — nested, Home's. -->

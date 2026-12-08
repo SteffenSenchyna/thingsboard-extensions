@@ -1,0 +1,544 @@
+@use "../../styles/dashboard";
+@use "../../styles/card";
+@use "../../styles/icon-button";
+@use "../../styles/button";
+@use "../../styles/status";
+@use "../../styles/table";
+
+// A page of the app's, as its Users page: its column the full height left, a phone's flowing with the page.
+@include dashboard.tb-settings-page("sch");
+
+// The page never scrolls or shifts by itself (its grid does, past the weeks' least height): no scrollbar comes and goes beside the
+// card while a site's alarms are read — a phone's flows as the mixin says (`--tb-page-overflow-y`).
+:host {
+  overflow-x: hidden;
+  overflow-y: var(--tb-page-overflow-y, hidden);
+}
+
+// The page's column holds the card at the view's height (as a `fillPage` table): the weeks share it, never the view scrolling.
+.sch-content {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+// The calendar's card: the toolbar, then the grid (a phone: the week list).
+.sch-card {
+  @include card.tb-card-shell(0);
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+// -- the head: a table card's compact title (`tb-data-table` compactHeader), the month's controls at its right ----------
+
+.sch-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  // A compact title's: 16px to the card's edge, 12px to what's under it.
+  padding: 16px 16px 12px;
+}
+
+// The compact title's icon: the section-menu icons' size and colour.
+.sch-head-icon {
+  flex: 0 0 auto;
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--c-icon-neutral-light);
+}
+
+.sch-heading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: auto;
+}
+
+.sch-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-text-neutral-heavy);
+}
+
+.sch-subtitle {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-neutral-light);
+}
+
+.sch-summary {
+  font-size: table.$table-text-size;
+  color: var(--c-text-neutral-light);
+  white-space: nowrap;
+}
+
+.sch-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  // The 32px controls pulled in, so the title row keeps its height.
+  margin: -6px -4px -6px 8px;
+}
+
+.sch-icon-btn {
+  @include icon-button.tb-icon-button;
+}
+
+.sch-year {
+  width: 96px;
+}
+
+.sch-month {
+  width: 136px;
+}
+
+.sch-today {
+  @include button.tb-text-link;
+  margin: 0 4px 0 8px;
+}
+
+// A phone's "Add schedule" (an editor's): the primary button, compact (the head's 32px controls) — its blue the brand accent
+// (light in dark mode), as the calendar's every brand mark.
+.sch-add {
+  @include button.tb-button-primary;
+  @include button.tb-button-compact;
+  margin-left: 4px;
+  padding-left: 8px;
+  background: var(--c-brand-accent);
+  color: light-dark(#fff, var(--c-bg-neutral-min));
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--c-brand-accent) 85%, var(--c-text-neutral-heavy));
+  }
+}
+
+// -- the grid ------------------------------------------------------------------------------------------------------------
+
+// The weeks share the card's height; a window too short for them all at their least: the grid's own scroll (the head stays).
+.sch-calendar {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  transition: opacity 0.15s ease;
+}
+
+// The month's alarms being read: the grid dims a little (its days and on-call marks stay).
+.sch-busy {
+  opacity: 0.6;
+}
+
+// The weekdays: a table's column-header row (its label style, background and divider).
+.sch-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1px solid var(--c-border-neutral-light);
+  border-bottom: 1px solid var(--c-border-neutral-light);
+  background: var(--c-bg-neutral-extralight);
+
+  // At the day numbers' left edge.
+  span {
+    @include table.tb-column-header;
+    padding: 12px 12px;
+  }
+}
+
+// A week: its days' cells (their dividers) behind its rows — the day numbers, the on-call mark, the alarms. Every week the same
+// height, sharing the card's (a day's chips cut at three and "+N more").
+.sch-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  // The day numbers, the on-call bars (one line: shifts never overlap), the alarms.
+  // The day numbers, the on-call bars (none: no row), the alarms (as many as fit, `slots`).
+  grid-template-rows: auto auto minmax(0, 1fr);
+  flex: 1 1 0;
+  min-height: 104px;
+  border-bottom: 1px solid var(--c-border-neutral-light);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.sch-cell {
+  grid-row: 1 / 4;
+  transition: background-color 0.1s ease;
+  border-right: 1px solid var(--c-border-neutral-light);
+
+  &:nth-child(7) {
+    border-right: none;
+  }
+}
+
+// An editor's day takes the hover (a click opens its shift, else a new one).
+.sch-editable .sch-week {
+  .sch-cell,
+  .sch-num,
+  .sch-day {
+    cursor: pointer;
+  }
+}
+
+// A day's number, at its cell's top left: the table's muted text; outside the month fainter; today the date picker's picked day
+// (a brand circle).
+.sch-num {
+  grid-row: 1;
+  justify-self: start;
+  padding: 8px 8px 2px;
+  font-size: 12px;
+  color: var(--c-text-neutral-light);
+
+  &.sch-out {
+    opacity: 0.6;
+  }
+}
+
+.sch-num-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 11px;
+}
+
+.sch-today-num .sch-num-day {
+  background: var(--c-brand-accent);
+  color: light-dark(#fff, var(--c-bg-neutral-min));
+  font-weight: 600;
+}
+
+.sch-day {
+  grid-row: 3;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px 8px;
+
+  &.sch-out {
+    opacity: 0.6;
+  }
+}
+
+// -- the on-call bars ---------------------------------------------------------------------------------------------------
+
+// A shift's bar across its days of the week, above the alarms: an alarm chip's row (its height, radius, edge and type), filled
+// brand blue — a brand edge and tint, the person icon in the brand, the name (cut with "…"). Where it goes on into the week
+// before or after, that end square and to the cell's edge (no edge at a continued start). Not its own layer (no z-index): a
+// day's "+N more" list floats over it.
+.sch-bar {
+  grid-row: 2;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 22px;
+  margin: 2px 6px;
+  padding: 0 6px 0 4px;
+  box-sizing: border-box;
+  border: none;
+  border-left: 3px solid var(--c-brand-accent);
+  border-radius: status.$pill-radius;
+  background: color-mix(in srgb, var(--c-brand-accent) 16%, transparent);
+  color: var(--c-text-neutral-heavy);
+  font: 400 12px Roboto, "Helvetica Neue", sans-serif;
+  text-align: left;
+
+  &.sch-bar-before {
+    margin-left: 0;
+    border-left: none;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    padding-left: 7px;
+  }
+
+  &.sch-bar-after {
+    margin-right: 0;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  &.sch-bar-edit {
+    cursor: pointer;
+    transition: background-color 0.1s ease;
+
+    &:hover {
+      background: color-mix(in srgb, var(--c-brand-accent) 26%, transparent);
+    }
+
+    &:focus {
+      outline: none;
+    }
+
+    &:focus-visible {
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-brand-accent) 40%, transparent);
+    }
+  }
+
+  // A phone's: a line of the week's list, its days at the right.
+  &.sch-bar-list {
+    margin: 0 12px;
+    flex: 0 0 auto;
+  }
+}
+
+// A repeat's shift: its repeat icon after the name, muted.
+.sch-bar .sch-bar-repeat {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+  margin-left: 2px;
+  color: var(--c-brand-accent);
+}
+
+// The person icon, in the brand (set on the bar's descendant: ThingsBoard paints icons in some containers).
+.sch-bar .sch-bar-icon {
+  flex: 0 0 auto;
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  color: var(--c-brand-accent);
+}
+
+.sch-bar-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.sch-bar-days {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--c-text-neutral-light);
+  white-space: nowrap;
+}
+
+// -- the alarms ----------------------------------------------------------------------------------------------------------
+
+// A chip: an event row's look in a line — the severity bar's colour as its edge, the time in the meta style, the type in the
+// title style (cut with "…"). Active: a light tint of its severity. Cleared: no tint, its edge softened — its text as readable.
+.sch-chip {
+  --sch-sev: var(--c-border-neutral-normal);
+  --sch-edge: var(--sch-sev);
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  border: none;
+  border-left: 3px solid var(--sch-edge);
+  border-radius: status.$pill-radius;
+  background: color-mix(in srgb, var(--sch-sev) 14%, transparent);
+  font: 400 12px Roboto, "Helvetica Neue", sans-serif;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, var(--sch-sev) 24%, transparent);
+  }
+
+  &.sch-cleared {
+    --sch-edge: color-mix(in srgb, var(--sch-sev) 45%, transparent);
+    background: transparent;
+
+    &:hover {
+      background: var(--c-bg-hover-control);
+    }
+  }
+}
+
+.sch-sev-1 {
+  --sch-sev: #{status.$caution};
+}
+
+.sch-sev-2 {
+  --sch-sev: #{status.$minor};
+}
+
+.sch-sev-3 {
+  --sch-sev: #{status.$major};
+}
+
+.sch-sev-4 {
+  --sch-sev: #{status.$error};
+}
+
+// A chip's line: the time (the meta style) and the type (the title style, cut with "…"); in the "+N more" list the device under
+// them, muted.
+.sch-chip-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  line-height: 16px;
+}
+
+.sch-chip-time {
+  flex: 0 0 auto;
+  color: var(--c-text-neutral-light);
+}
+
+.sch-chip-type,
+.sch-chip-device {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sch-chip-type {
+  color: var(--c-text-neutral-heavy);
+}
+
+.sch-chip-device {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-text-neutral-light);
+}
+
+// The "+N more" list's: two lines — the time and type, the device under them — in full, wrapped.
+.sch-chip-full {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  height: auto;
+  padding: 3px 6px;
+
+  .sch-chip-type,
+  .sch-chip-device {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+.sch-more-wrap {
+  position: relative;
+}
+
+.sch-more {
+  @include button.tb-text-link;
+  font-size: 12px;
+  padding: 2px 9px;
+  border-radius: 4px;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-brand-accent) 40%, transparent);
+  }
+}
+
+// A day's whole list, over the calendar under its "+N more": the select's and the date picker's panel (their surface, edge,
+// radius and shadow).
+.sch-popover {
+  padding: 8px;
+  box-sizing: border-box;
+  background: var(--c-bg-neutral-min);
+  border: 1px solid var(--c-border-neutral-normal);
+  border-radius: 10px;
+  color: var(--c-text-neutral-heavy);
+  position: fixed;
+  z-index: 1000;
+  width: 280px;
+  max-height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-shadow: var(--shadow-box-modal-normal);
+}
+
+.sch-popover-title {
+  @include table.tb-column-header;
+  padding: 2px 2px 6px;
+}
+
+.sch-nobody {
+  color: var(--c-text-neutral-light);
+  font-size: 12px;
+}
+
+// -- a phone: the weeks stacked (the grid's too narrow) ------------------------------------------------------------------
+
+.sch-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--c-border-neutral-light);
+}
+
+:host-context(.tb-phone) {
+
+  // The page flows (one page scroll): the card at its content's height.
+  .sch-content,
+  .sch-card {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .sch-head {
+    padding: 12px;
+  }
+
+  .sch-nav {
+    width: 100%;
+    margin: 0;
+  }
+
+  .sch-year,
+  .sch-month {
+    width: auto;
+    flex: 1 1 0;
+  }
+}
+
+.sch-list-week {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-border-neutral-light);
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  > .sch-list-label,
+  > .sch-nobody {
+    margin: 0 12px;
+  }
+}
+
+.sch-list-day {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 12px;
+  padding: 6px 0;
+
+}
+
+.sch-list-label {
+  @include table.tb-column-header;
+
+  &.sch-today-num {
+    color: var(--c-brand-accent);
+  }
+}

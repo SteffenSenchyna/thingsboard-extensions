@@ -1,0 +1,132 @@
+<!-- An app's Schedule page: one site's month as a calendar — a row a week with its on-call shifts across their days, each day its alarms. -->
+<div class="sch-content">
+  <tb-skeleton-card *ngIf="!store.ready" kind="chart"></tb-skeleton-card>
+
+  <p *ngIf="store.ready && !store.plants.length" class="sch-note">No sites to schedule</p>
+
+  <div *ngIf="store.ready && store.site" class="sch-card">
+    <!-- The head, as a table card's compact title: the icon, "Alarm schedule" over the site; at the right the month's count, then the
+         month: first / previous, year and month, next / last, Today; on a phone an editor's "Add schedule" last. -->
+    <div class="sch-head">
+      <mat-icon class="sch-head-icon">calendar_month</mat-icon>
+      <span class="sch-heading">
+        <span class="sch-title">Alarm schedule</span>
+        <span class="sch-subtitle">{{ store.site.label }}</span>
+      </span>
+      <span *ngIf="!store.alarmsLoading" class="sch-summary">{{ summary }}</span>
+      <div class="sch-nav">
+        <button type="button" class="sch-icon-btn" aria-label="First month of the year" [tbTip]="'First month'" (click)="store.jump(-1)">
+          <mat-icon>first_page</mat-icon>
+        </button>
+        <button type="button" class="sch-icon-btn" aria-label="Previous month" [tbTip]="'Previous month'" (click)="store.step(-1)">
+          <mat-icon>chevron_left</mat-icon>
+        </button>
+        <tb-select class="sch-year" [compact]="true" [floating]="true" [options]="store.yearOptions" label="Year"
+                   [ngModel]="'' + store.year" (ngModelChange)="store.setYear($event)"></tb-select>
+        <tb-select class="sch-month" [compact]="true" [floating]="true" [options]="store.monthOptions" label="Month"
+                   [ngModel]="'' + store.month" (ngModelChange)="store.setMonth($event)"></tb-select>
+        <button type="button" class="sch-icon-btn" aria-label="Next month" [tbTip]="'Next month'" (click)="store.step(1)">
+          <mat-icon>chevron_right</mat-icon>
+        </button>
+        <button type="button" class="sch-icon-btn" aria-label="Last month of the year" [tbTip]="'Last month'" (click)="store.jump(1)">
+          <mat-icon>last_page</mat-icon>
+        </button>
+        <button type="button" class="sch-today" [disabled]="store.isThisMonth" (click)="store.today()">Today</button>
+        <!-- A phone's add (a wider screen's is the sidebar's "Create new schedule"). -->
+        <button *ngIf="store.editor && phone" type="button" class="sch-add" (click)="store.addShift()">
+          <mat-icon>add</mat-icon><span>Add schedule</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- The grid (wider than a phone): the weekdays, then a row a week — its days' numbers, its on-call bars, its days' alarms. An
+         editor's click on a day (not on a chip or a bar) opens the shift there, else a new one from that day (`onDayClick`). -->
+    <div *ngIf="!phone" #calendar class="sch-calendar" [class.sch-busy]="store.alarmsLoading" [class.sch-editable]="store.editor">
+      <div class="sch-weekdays">
+        <span *ngFor="let d of weekdays">{{ d }}</span>
+      </div>
+      <div *ngFor="let w of store.weeks; trackBy: byMonday" class="sch-week">
+        <div *ngFor="let d of w.days; let i = index; trackBy: byKey" class="sch-cell" [attr.data-day]="d.key" [style.grid-column]="i + 1"></div>
+        <span *ngFor="let d of w.days; let i = index; trackBy: byKey" class="sch-num" [attr.data-day]="d.key" [style.grid-column]="i + 1"
+              [class.sch-out]="!d.inMonth" [class.sch-today-num]="d.today"><span class="sch-num-day">{{ d.day }}</span></span>
+        <ng-container *ngFor="let b of w.bars; trackBy: byShift">
+          <ng-container *ngTemplateOutlet="bar; context: { $implicit: b }"></ng-container>
+        </ng-container>
+        <div *ngFor="let d of w.days; let i = index; trackBy: byKey" class="sch-day" [attr.data-day]="d.key" [style.grid-column]="i + 1"
+             [class.sch-out]="!d.inMonth">
+          <ng-container *ngTemplateOutlet="dayAlarms; context: { $implicit: d, week: w }"></ng-container>
+        </div>
+      </div>
+    </div>
+
+    <!-- A phone: a week its on-call shifts (who, which days), then its days with alarms (and today), each a line of chips. -->
+    <div *ngIf="phone" class="sch-list" [class.sch-busy]="store.alarmsLoading">
+      <div *ngFor="let w of store.weeks; trackBy: byMonday" class="sch-list-week">
+        <span class="sch-list-label">{{ weekLabel(w) }}</span>
+        <ng-container *ngFor="let b of w.bars; trackBy: byShift">
+          <ng-container *ngTemplateOutlet="bar; context: { $implicit: b, list: true }"></ng-container>
+        </ng-container>
+        <span *ngIf="!w.bars.length" class="sch-nobody">Nobody on call</span>
+        <ng-container *ngFor="let d of w.days; trackBy: byKey">
+          <div *ngIf="d.inMonth && (d.alarms.length || d.today)" class="sch-list-day">
+            <span class="sch-list-label" [class.sch-today-num]="d.today">{{ d.label }}</span>
+            <span *ngIf="!d.alarms.length" class="sch-nobody">No alarms</span>
+            <ng-container *ngTemplateOutlet="dayAlarms; context: { $implicit: d }"></ng-container>
+          </div>
+        </ng-container>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- A shift's bar across its days of the week (cut square where it goes on into the week before or after): an alarm chip's row,
+     filled brand blue — the person icon, the name (a repeat's: its repeat icon after). An editor's opens its panel; a phone's is a line with its days. -->
+<ng-template #bar let-b let-list="list">
+  <button *ngIf="store.editor; else readBar" type="button" class="sch-bar sch-bar-edit" [class.sch-bar-list]="list"
+          [class.sch-bar-before]="b.before && !list" [class.sch-bar-after]="b.after && !list"
+          [style.grid-column]="list ? null : b.col + 1 + ' / span ' + b.span" [attr.aria-label]="'On call: ' + store.nameOf(b.shift.userId)"
+          [tbTip]="barTip(b)" (click)="store.editShift(b.shift)">
+    <ng-container *ngTemplateOutlet="barContent; context: { $implicit: b, list: list }"></ng-container>
+  </button>
+  <ng-template #readBar>
+    <span class="sch-bar" [class.sch-bar-list]="list" [class.sch-bar-before]="b.before && !list" [class.sch-bar-after]="b.after && !list"
+          [style.grid-column]="list ? null : b.col + 1 + ' / span ' + b.span" [tbTip]="barTip(b)">
+      <ng-container *ngTemplateOutlet="barContent; context: { $implicit: b, list: list }"></ng-container>
+    </span>
+  </ng-template>
+</ng-template>
+
+<ng-template #barContent let-b let-list="list">
+  <mat-icon class="sch-bar-icon">person</mat-icon>
+  <span class="sch-bar-name">{{ store.nameOf(b.shift.userId) }}</span>
+  <mat-icon *ngIf="b.shift.series" class="sch-bar-repeat">repeat</mat-icon>
+  <span *ngIf="list" class="sch-bar-days">{{ store.shiftDays(b.shift) }}</span>
+</ng-template>
+
+<!-- A day's alarms: its first few as chips (time and type, one line), "+N more" opening them all (the device under each). -->
+<ng-template #dayAlarms let-d let-w="week">
+  <button *ngFor="let a of shown(d, w); trackBy: byId" type="button" class="sch-chip" [ngClass]="'sch-sev-' + store.severityRank(a)"
+          [class.sch-cleared]="a.cleared" [tbTip]="a.type + ' · ' + device(a)" (click)="openAlarm(a, $event)">
+    <ng-container *ngTemplateOutlet="chip; context: { $implicit: a }"></ng-container>
+  </button>
+  <div *ngIf="d.alarms.length > shown(d, w).length" class="sch-more-wrap">
+    <button type="button" class="sch-more" (click)="toggleMore(d.key, $event)">+{{ d.alarms.length - shown(d, w).length }} more</button>
+    <div *ngIf="openDay === d.key" class="sch-popover" [style.top.px]="popTop" [style.bottom.px]="popBottom" [style.left.px]="popLeft">
+      <div class="sch-popover-title">{{ d.label }}</div>
+      <button *ngFor="let a of d.alarms; trackBy: byId" type="button" class="sch-chip sch-chip-full" [ngClass]="'sch-sev-' + store.severityRank(a)"
+              [class.sch-cleared]="a.cleared" (click)="openAlarm(a, $event)">
+        <ng-container *ngTemplateOutlet="chip; context: { $implicit: a, full: true }"></ng-container>
+      </button>
+    </div>
+  </div>
+</ng-template>
+
+<!-- A chip's text: the start time and the alarm's type; in the day's full list ("+N more") the device (its label, else its name)
+     under them. -->
+<ng-template #chip let-a let-full="full">
+  <span class="sch-chip-line">
+    <span class="sch-chip-time">{{ a.time }}</span>
+    <span class="sch-chip-type">{{ a.type }}</span>
+  </span>
+  <span *ngIf="full" class="sch-chip-device">{{ device(a) }}</span>
+</ng-template>

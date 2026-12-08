@@ -106,6 +106,14 @@ channel's — an ambience sensor's its own) and Excursions folded. A
 channel set to "None" counts when it sent readings (a row without the
 attribute says "None").
 
+## A probe gone or failing
+
+The TS302 / TS302-V2 profiles' "Probe disconnected channel N" / "Probe status channel N" fields write `probeChnNDisconnected`
+(and, the V2's, `probeChnNFault`, its fault in words); their alarm rules "Channel N Probe Disconnected" / "Channel N Probe
+Fault" raise them. The devices table shows "No probe" / "Probe fault" in the alarm red in a channel's reading's place
+(`probeTrouble`, `DeviceRow.chnNProbe`). A V2's expected probe is its own `sensorChnNType` (PT100 / SHT4X / DS18B20; a
+MAGNET is a contact switch), else the channel's `sensorChannelN` setting — the V1 has only the setting.
+
 ## QC Lab's Users page
 
 QC Lab's third page, its Managers' alone (`page=users` in the URL; a

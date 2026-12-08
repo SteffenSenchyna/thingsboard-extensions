@@ -148,6 +148,7 @@ export * from "./access/account-activation";
 export * from "./access/plant-users";
 export * from "./access/plant-users/plant-users.component";
 export * from "./access/plant-users-panels/plant-users-panels.component";
+export * from "./access/plant-users-filters/plant-users-filters.component";
 export * from "./access/activation-link-dialog/activation-link-dialog.component";
 export * from "./access/access-level-actions/access-level-actions.component";
 export * from "./profile-icons/profile-icons";

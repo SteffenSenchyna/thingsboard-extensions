@@ -127,17 +127,17 @@
                 <ng-container *ngTemplateOutlet="siteCell; context: { $implicit: row }"></ng-container>
               </ng-template>
               <ng-template tbDataTableCell="chn1" let-row>
-                <ng-container *ngTemplateOutlet="tempCell; context: { $implicit: row.tempChn1, alarm: row.chn1Alarm }"></ng-container>
+                <ng-container *ngTemplateOutlet="tempCell; context: { $implicit: row.chn1Probe || row.tempChn1, alarm: row.chn1Alarm || !!row.chn1Probe }"></ng-container>
               </ng-template>
               <ng-template tbDataTableCell="chn2" let-row>
-                <ng-container *ngTemplateOutlet="tempCell; context: { $implicit: row.tempChn2, alarm: row.chn2Alarm }"></ng-container>
+                <ng-container *ngTemplateOutlet="tempCell; context: { $implicit: row.chn2Probe || row.tempChn2, alarm: row.chn2Alarm || !!row.chn2Probe }"></ng-container>
               </ng-template>
               <!-- Condensed: channel 1 | channel 2. -->
               <ng-template tbDataTableCell="readings" let-row>
                 <div class="qc-temp-cell">
-                  <span [class.qc-temp-alarm]="row.chn1Alarm">{{ row.tempChn1 }}</span>
+                  <span [class.qc-temp-alarm]="row.chn1Alarm || !!row.chn1Probe">{{ row.chn1Probe || row.tempChn1 }}</span>
                   <span class="cell-meta-divider"></span>
-                  <span [class.qc-temp-alarm]="row.chn2Alarm">{{ row.tempChn2 }}</span>
+                  <span [class.qc-temp-alarm]="row.chn2Alarm || !!row.chn2Probe">{{ row.chn2Probe || row.tempChn2 }}</span>
                 </div>
               </ng-template>
               <ng-template tbDataTableCell="battery" let-row>

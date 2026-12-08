@@ -76,6 +76,21 @@ $link-hover-color: light-dark(var(--c-text-brand-normal-hover), var(--c-text-bra
   }
 }
 
+// Outlined brand action — a sidebar's own action under its search and filter boxes ("Create new schedule"): its width, a thin
+// brand border and brand text on no fill (light in dark mode, `--c-brand-accent`), as tall as the sidebar's search box.
+@mixin tb-button-outline {
+  @include tb-button-base;
+  width: 100%;
+  min-height: 36px;
+  background: transparent;
+  color: var(--c-brand-accent);
+  border-color: var(--c-brand-accent);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--c-brand-accent) 10%, transparent);
+  }
+}
+
 // The compact size (on top of tb-button-primary / tb-button-ghost): a popup's
 // footer — a picker's Cancel / Save — where the full 36px button is too tall.
 @mixin tb-button-compact {

@@ -55,7 +55,11 @@ import { FeedbackDialogComponent } from "../../../components/shared/feedback/fee
 import { FEEDBACK_RAIL_ID, FEEDBACK_SECTION, feedbackOf, safeUrl } from "../../../components/shared/feedback/feedback.models";
 import { AlarmListItem } from "../../../components/shared/alarm-list/alarm-list.component";
 import { AlarmPanelComponent } from "../../../components/shared/alarm-panel/alarm-panel.component";
-import { AlarmManagerComponent } from "../../components/alarm-manager/alarm-manager.component";
+import { AlarmManagerComponent, AlarmsView } from "../../components/alarm-manager/alarm-manager.component";
+import { AlarmScheduleStore } from "../../../components/shared/access/alarm-schedule";
+import { AlarmSchedulePanelComponent } from "../../../components/shared/access/alarm-schedule-panel/alarm-schedule-panel.component";
+import { PlantUsersStore, scheduleManagementOf } from "../../../components/shared/access/plant-users";
+import { DatePickerHostComponent } from "../../../components/shared/date-field/date-picker-host.component";
 import { SidebarLayoutComponent } from "../../../components/shared/sidebar-layout/sidebar-layout.component";
 import { AssetRow, ORGANIZATION_SECTION, lineAncestors, lineWithin, organizationKindOf } from "../../../components/shared/organization/organization.models";
 import { OrganizationStore } from "../../../components/shared/organization/organization-store";
@@ -322,6 +326,8 @@ interface EntityQueryPage {
     FeedbackDialogComponent,
     AlarmPanelComponent,
     AlarmManagerComponent,
+    AlarmSchedulePanelComponent,
+    DatePickerHostComponent,
     SidebarLayoutComponent,
     SettingsSidebarComponent,
     OrganizationSettingsComponent,
@@ -455,6 +461,10 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
   private devSwitch: { on: boolean; targetId: string } | null = null;
 
   alarmPanelOpen = false;
+  /** The Alarms page's view: the alarms' table, or the Schedule (a site's month: who's on call, its alarms) — in the URL (`view`). */
+  alarmsView: AlarmsView = "alarms";
+  /** The Schedule's store, made the first time it shows (its sites and users read then, never for the table alone). */
+  schedule: AlarmScheduleStore | null = null;
   private alarmService!: AlarmService;
   private alarmsSubscription: any;
   /** The alarm query is refused (customer users on this instance): the alarms are read device by device. */
@@ -857,6 +867,43 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
   /** The rail's foot, first: the development switch (tenant administrators', with both versions of Home there). */
   railFootItems: NavRailItem[] = [];
 
+  /** The Alarms page's switch picked: its view, into the URL. */
+  selectAlarmsView(view: AlarmsView): void {
+    this.showAlarmsView(view);
+    this.writeUrlState();
+  }
+
+  /** The Alarms page's view; the Schedule's store made (and started) the first time, on a site when one is named. */
+  private showAlarmsView(view: AlarmsView, site?: string): void {
+    this.alarmsView = view;
+    if (view !== "schedule") {
+      return;
+    }
+    if (!this.schedule) {
+      // Every site the viewer may see (no app's alone): editors' — a tenant administrator's, a region's, market's or site's Manager's —
+      // and anyone else's to read (`scheduleManagementOf`).
+      const scheduleUsers = new PlantUsersStore(
+        this.ctx,
+        this.destroyRef,
+        "",
+        () => {
+          this.schedule?.refresh();
+          this.cd.detectChanges();
+        },
+        scheduleManagementOf,
+        true
+      );
+      scheduleUsers.notices = this.toasts;
+      this.schedule = new AlarmScheduleStore(this.ctx, this.destroyRef, scheduleUsers, () => this.cd.detectChanges());
+      this.schedule.notices = this.toasts;
+      this.schedule.siteChanged = () => this.writeUrlState();
+    }
+    if (site) {
+      this.schedule.showSite(site);
+    }
+    this.schedule.start();
+  }
+
   /** A rail page — a new entry in the URL; an app's page from its menu: the app on it (opened first if it isn't). */
   selectPage(id: string): void {
     if (id === ALARMS_ID) {
@@ -1000,9 +1047,11 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
       ? { app: this.appPage }
       : this.page === "settings"
         ? { page: "settings", settingsSection: this.settingsSection }
-        : isEntityPage(this.page) || this.page === "alarms"
-          ? { page: this.page }
-          : {};
+        : this.page === "alarms" && this.alarmsView === "schedule"
+          ? { page: this.page, view: "schedule", ...(this.schedule?.siteId ? { site: this.schedule.siteId } : {}) }
+          : isEntityPage(this.page) || this.page === "alarms"
+            ? { page: this.page }
+            : {};
     writeDashboardUrlState(this.ctx, params, replace);
   }
 
@@ -1026,6 +1075,9 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
     }
     if (page !== this.page) {
       this.showPage(page);
+    }
+    if (page === "alarms") {
+      this.showAlarmsView(params["view"] === "schedule" ? "schedule" : "alarms", params["site"]);
     }
     if (namedApp && !app && this.allowedApps) {
       this.writeUrlState(true); // not theirs: the URL says Home

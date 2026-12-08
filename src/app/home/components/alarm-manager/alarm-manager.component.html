@@ -3,7 +3,10 @@
 <div class="am-page">
 <tb-sidebar-layout [(open)]="sidebarOpen" [width]="300" [collapseToggle]="true">
   <div sidebar class="am-sidebar">
-    <div class="am-filters">
+    <!-- The page's views: Alarms | Schedule (a phone: atop the page instead), as QC Lab's Temperature | Ambience. -->
+    <tb-segmented-control *ngIf="!phone" class="am-views" [options]="viewOptions" [selected]="view" [showActiveLabel]="true"
+                          [fullWidth]="true" tooltipPosition="below" (selectedChange)="pickView($event)"></tb-segmented-control>
+    <div *ngIf="view === 'alarms'" class="am-filters">
       <tb-search-box titleSearch="Search Alarms" [(terms)]="searchTerms" [(text)]="searchText" (searchChange)="setSearch($event)"></tb-search-box>
       <!-- When they started: All, the last day … month, or a range from the calendar (the dashboards' window picker). -->
       <tb-timeframe-picker [options]="timeframeOptions" [selected]="timeframe" [customRange]="true" [fullWidth]="true"
@@ -27,12 +30,51 @@
         </tb-filter-section>
       </tb-filter-sections>
     </div>
-    <div class="am-sidebar-links tb-clear-filters-row">
+    <div *ngIf="view === 'alarms'" class="am-sidebar-links tb-clear-filters-row">
       <button type="button" class="am-link tb-clear-filters" [disabled]="!hasFilters" (click)="clearFilters()">Clear filters</button>
     </div>
+
+    <!-- The Schedule's filters, the Alarms view's but its window (the calendar's month is): the search, the severities, then
+         the one Site shown, then Statuses, Assignees, Types (each counted) — no "Hide empty filters" (the user's pick). -->
+    <ng-container *ngIf="view === 'schedule' && schedule">
+      <div *ngIf="schedule.ready; else scheduleFiltersLoading" class="am-filters">
+        <tb-search-box titleSearch="Search Alarms" [(terms)]="scheduleTerms" [(text)]="scheduleText"
+                       (searchChange)="schedule.setSearch($event)"></tb-search-box>
+        <tb-severity-boxes mode="many" [picked]="schedule.severities" (pickedChange)="schedule.setSeverities($event)"></tb-severity-boxes>
+        <!-- An editor's: a new on-call shift at the site shown (this week; another month shown, its first). -->
+        <button *ngIf="schedule.editor && schedule.site" type="button" class="am-create" (click)="schedule.addShift()">Create new schedule</button>
+        <!-- The one site shown: a searchable select, under the add (a long list would push the filters out of view — the user's pick). -->
+        <tb-filter-section *ngIf="schedule.plants.length" heading="Site" [collapsible]="false">
+          <tb-select class="am-site" [searchable]="true" [floating]="true" [options]="schedule.siteOptions" label="Site"
+                     [ngModel]="schedule.siteId" (ngModelChange)="schedule.pickSite([$event])"></tb-select>
+        </tb-filter-section>
+        <tb-check-filter heading="Statuses" [options]="schedule.statusOptions" [selected]="schedule.statuses"
+                         (selectedChange)="schedule.setFilter('statuses', $event)"></tb-check-filter>
+        <tb-filter-section heading="Assignees">
+          <tb-filter-list searchPlaceholder="Search" emptyText="No assignees" [options]="schedule.assigneeOptions" [selected]="schedule.assignees"
+                          (selectedChange)="schedule.setFilter('assignees', $event)"></tb-filter-list>
+        </tb-filter-section>
+        <tb-filter-section heading="Types">
+          <tb-filter-list searchPlaceholder="Search" emptyText="No types" [options]="schedule.typeOptions" [selected]="schedule.types"
+                          (selectedChange)="schedule.setFilter('types', $event)"></tb-filter-list>
+        </tb-filter-section>
+      </div>
+      <ng-template #scheduleFiltersLoading><div class="am-filters"><tb-skeleton-card kind="filters"></tb-skeleton-card></div></ng-template>
+      <div class="am-sidebar-links tb-clear-filters-row">
+        <button type="button" class="am-link tb-clear-filters" [disabled]="!schedule.hasFilters" (click)="clearScheduleFilters()">Clear filters</button>
+      </div>
+    </ng-container>
   </div>
 
-  <div class="am-view">
+  <!-- A phone (the sidebar a sheet): Alarms | Schedule above the page. -->
+  <tb-segmented-control *ngIf="phone" class="am-phone-views" [pinned]="true" [options]="viewOptions" [selected]="view"
+                        [showActiveLabel]="true" [fullWidth]="true" tooltipPosition="below" (selectedChange)="pickView($event)"></tb-segmented-control>
+
+  <div *ngIf="view === 'schedule' && schedule" class="am-view">
+    <tb-ext-alarm-schedule [store]="schedule"></tb-ext-alarm-schedule>
+  </div>
+
+  <div *ngIf="view === 'alarms'" class="am-view">
     <tb-data-table [showHeader]="false" [columns]="columns" [rows]="rows" [loading]="loading" [wireframe]="loading && !rows.length" [fillPage]="true"
                    [search]="searchTerms" [searchKeys]="searchKeys" [sortable]="true" [sort]="sort" (sortChange)="sort = $event" saveSortAs="homeAlarms"
                    trackByKey="id" [selectable]="true" [selectedKey]="detailsId" (rowClick)="openRow($event)"

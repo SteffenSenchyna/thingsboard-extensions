@@ -35,9 +35,17 @@ WCAN) and a pick of plants across sites (`customTarget`: at the market's
 customer within one market, else WCAN), `Scope · Grant base` and the
 group roles `Access · Viewer` / `Access · Operator` (`ORG_GRANT_ROLES`) on
 each of its sites' customers' "All" groups — plus Viewer on the tenant's
-"Apps" dashboard group and the owner's "Access · Home". A site's role
+"Apps" dashboard group, the owner's "Access · Home" and the owner's
+"Applications" asset group (`ORG_APPLICATIONS_GROUP`: the Application
+assets, whose `profileIcons` mirror is how a user below the owner gets the
+profiles' icons — ThingsBoard refuses them the profiles' attributes). A site's role
 group also carries `additionalInfo.access` (scope, level, `org: true`) —
-what Critical Alarm Email and an app's Users page read.
+what Critical Alarm Email and an app's Users page read. Every site's
+customer has one of each role (an app's Users page offers only the roles
+whose group exists at the plant): a new site gets them once the
+hierarchy is read again after its customer appears (`afterItemChange` →
+`loadHierarchy(newSite)` → `OrgStore.ensureSiteGroups`, named and scoped
+as `siteTarget`); Health's "Sites missing role groups" makes any missed.
 
 ## Shared Access pieces
 
@@ -140,7 +148,9 @@ An app's own Users page (QC Lab's: add, edit, remove; Google or Password)
 is for its **Managers** alone — a user in a site role group whose role
 manages members (`members.edit`), at a plant running the app: a
 `managersOnly` rail page (`NavRailItem.managersOnly`, `railPagesFor`,
-`managesApp`); never a tenant administrator's. The Scope roles let a
+`managesApp`); never a tenant administrator's (the Alarms page's Schedule
+is everyone's, its editors wider — `scheduleManagementOf`, `alarms.md`).
+The Scope roles let a
 Manager reach the site customer's users and groups. The page reads what
 they may (`plantManagementOf` — once a widget, never at once,
 `asapScheduler`): the viewer's groups, the site role groups they may read
@@ -176,7 +186,8 @@ checks:
   them); site customers under the wrong market (fix: move them); devices
   and assets not owned by their site's customer (fix: move them);
   product-line groups missing or carrying extra grants (fix: rewrite their
-  grants).
+  grants); sites missing a role group of a role (fix: create them —
+  `missingSiteGroups`, the roles' ids from `accessRoles`).
 - Devices at a site that the tenant owns (fix: "Move to site customer" —
   `POST /api/owner/CUSTOMER/{site's customer}/DEVICE/{id}`; never WCAN);
   the devices' names and gateways: another site than the name says, a

@@ -16,6 +16,7 @@
 
 import { ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Input, NgZone, OnChanges, OnDestroy, OnInit, Output, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
+import { FormsModule } from "@angular/forms";
 import { WidgetContext } from "@home/models/widget-component.models";
 import { DataTableCellDirective, DataTableColumn, DataTableComponent, DataTableSort } from "../../../components/shared/data-table/data-table.component";
 import { SidebarLayoutComponent } from "../../../components/shared/sidebar-layout/sidebar-layout.component";
@@ -29,7 +30,12 @@ import { SeverityBoxesComponent } from "../../../components/shared/severity-boxe
 import { SeverityBarComponent } from "../../../components/shared/severity-boxes/severity-bar.component";
 import { TB_CUSTOM_TIMEFRAME, TB_WINDOW_TIMEFRAMES, TB_WINDOW_TIMEFRAME_OPTIONS, TimeframePickerComponent } from "../../../components/shared/timeframe-picker/timeframe-picker.component";
 import { DateRangePickerComponent, TbDateRange } from "../../../components/shared/date-range-picker/date-range-picker.component";
-import { SegmentOption } from "../../../components/shared/segmented-control/segmented-control.component";
+import { SegmentOption, SegmentedControlComponent } from "../../../components/shared/segmented-control/segmented-control.component";
+import { SelectComponent } from "../../../components/shared/select/select.component";
+import { SkeletonCardComponent } from "../../../components/shared/skeleton-card/skeleton-card.component";
+import { AlarmScheduleStore } from "../../../components/shared/access/alarm-schedule";
+import { AlarmScheduleComponent } from "../../../components/shared/access/alarm-schedule/alarm-schedule.component";
+import { isPhoneLayout } from "../../../components/shared/dashboard/dashboard-root.directive";
 import { TipDirective } from "../../../components/shared/tip/tip.directive";
 import { AlarmListItem, AlarmNotices } from "../../../components/shared/alarm-list/alarm-list.component";
 import { AlarmSites } from "../../../components/shared/alarm-panel/alarm-sites";
@@ -40,6 +46,9 @@ import { formatDateTime, formatDuration } from "../../../components/shared/time-
 
 /** The window picker's first option: every active alarm, whenever it started (the page's default). */
 const ALL_TIME = "all";
+
+/** The Alarms page's views: the alarms' table, the Schedule. */
+export type AlarmsView = "alarms" | "schedule";
 
 /** The status filter's values. */
 const UNACKED = "unacknowledged";
@@ -92,6 +101,8 @@ function titleCase(s: string): string {
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
+    SelectComponent,
     DataTableComponent,
     DataTableCellDirective,
     SidebarLayoutComponent,
@@ -106,6 +117,9 @@ function titleCase(s: string): string {
     TimeframePickerComponent,
     DateRangePickerComponent,
     TipDirective,
+    SegmentedControlComponent,
+    SkeletonCardComponent,
+    AlarmScheduleComponent,
   ],
 })
 export class AlarmManagerComponent implements OnInit, OnChanges, OnDestroy {
@@ -117,6 +131,19 @@ export class AlarmManagerComponent implements OnInit, OnChanges, OnDestroy {
   @Input() notices: AlarmNotices | null = null;
   /** Clear was pressed (the details dialog's): the dashboard clears it, as from its panel (greyed out at once, then gone). */
   @Output() clear = new EventEmitter<AlarmListItem>();
+  /** The page's view: the alarms' table, or the Schedule (the dashboard's, in its URL). */
+  @Input() view: AlarmsView = "alarms";
+  @Output() viewChange = new EventEmitter<AlarmsView>();
+  /** The Schedule's store (the dashboard's; made once the Schedule first shows) — none: the switch still offers it. */
+  @Input() schedule: AlarmScheduleStore | null = null;
+
+  readonly viewOptions: SegmentOption[] = [
+    { id: "alarms", label: "Alarms", icon: "notifications", tooltip: "Alarms" },
+    { id: "schedule", label: "Schedule", icon: "event", tooltip: "Schedule" },
+  ];
+  /** The Schedule's search box. */
+  scheduleTerms: string[] = [];
+  scheduleText = "";
 
   readonly columns: DataTableColumn[] = [
     { key: "severity", header: "Severity", nowrap: true, sortValue: (r) => alarmSeverityRank(r["severity"]), phone: "badge" },
@@ -161,6 +188,21 @@ export class AlarmManagerComponent implements OnInit, OnChanges, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly zone = inject(NgZone);
   private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+
+  /** A phone's layout: the switch atop the page, not the sidebar's. */
+  get phone(): boolean {
+    return isPhoneLayout(this.host);
+  }
+
+  pickView(id: string): void {
+    this.viewChange.emit(id === "schedule" ? "schedule" : "alarms");
+  }
+
+  clearScheduleFilters(): void {
+    this.scheduleTerms = [];
+    this.scheduleText = "";
+    this.schedule?.clearFilters();
+  }
 
   ngOnInit(): void {
     // "Active for" moves on: every minute, outside Angular's zone (nothing else to check).

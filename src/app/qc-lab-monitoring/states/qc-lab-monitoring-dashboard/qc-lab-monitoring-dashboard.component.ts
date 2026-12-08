@@ -159,7 +159,8 @@ const REPORT_PIECE_CACHE_MS = 2 * 60 * 1000;
 const QC_PAGES: NavRailItem[] = [
   { id: "devices", label: "Devices", icon: "device_thermostat" },
   { id: "reports", label: "Reports", icon: "analytics" },
-  { id: "users", label: "Users", icon: "group", managersOnly: true },
+  // Its Managers' alone, last and apart (a divider over it).
+  { id: "users", label: "Users", icon: "group", managersOnly: true, divider: true },
 ];
 /** QC Lab's Application: the plants it runs at (its Users page's). */
 const QC_APPLICATION = homeAppApplication("qc");
@@ -181,6 +182,8 @@ interface HistoryDraft {
 type DeviceKind = "probe" | "ambience";
 /** A page: the devices' tables (Temperature | Ambience), the Reports page, or the Users page (a Manager's). */
 type QcPage = "devices" | "reports" | "users";
+/** The pages a Manager's alone. */
+const MANAGER_PAGES: QcPage[] = ["users"];
 
 /** One device row in the Devices list. */
 interface DeviceRow {
@@ -222,6 +225,10 @@ interface DeviceRow {
   /** Latest channel temperatures, preformatted with the °C unit (or "—"). */
   tempChn1: string;
   tempChn2: string;
+  /** A channel's probe trouble, shown in its reading's place: "No probe" (`probeChnNDisconnected`, TS302 and TS302-V2) or
+   *  "Probe fault" (`probeChnNFault`, the TS302-V2's own fault report); "" none. */
+  chn1Probe: string;
+  chn2Probe: string;
   /** Latest battery level (%), or null when unavailable. */
   battery: number | null;
   /** Timestamp (ms) of the latest battery reading, or null. */
@@ -281,6 +288,18 @@ function humidityProbeKeys(channel: 1 | 2): AmbienceKeys {
     temperatureConfig: `temperatureChn${channel}AlarmConfig`,
     humidityConfig: `humidityChn${channel}AlarmConfig`,
   };
+}
+
+/** The probe trouble keys the TS302 / TS302-V2 profiles' calculated fields write, a channel each. */
+const PROBE_TROUBLE_KEYS = ["probeChn1Disconnected", "probeChn2Disconnected", "probeChn1Fault", "probeChn2Fault"];
+
+/** A channel's probe trouble, in a reading's place: its fault first, then a missing probe; "" none. */
+function probeTrouble(ts: Record<string, { value?: unknown } | undefined>, channel: 1 | 2): string {
+  const fault = String(ts[`probeChn${channel}Fault`]?.value ?? "");
+  if (fault !== "" && fault !== "none") {
+    return "Probe fault";
+  }
+  return String(ts[`probeChn${channel}Disconnected`]?.value) === "true" ? "No probe" : "";
 }
 
 @Component({
@@ -1147,7 +1166,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
         const manages = managesApp(pm, QC_APPLICATION);
         this.pages = railPagesFor(QC_PAGES, manages);
         // The URL named the Users page, and the viewer manages no one here: the Devices page.
-        if (!manages && this.page === "users") {
+        if (!manages && MANAGER_PAGES.includes(this.page)) {
           this.showPage("devices");
           this.writeUrlState(true);
         }
@@ -1308,7 +1327,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
     if (!ownsUrlState(this.host, params)) {
       return; // nested, and the URL is another app's (or Home's own page)
     }
-    const page: QcPage = params["page"] === "reports" || params["page"] === "users" ? params["page"] : "devices";
+    const page: QcPage = ["reports", "users"].includes(params["page"]) ? (params["page"] as QcPage) : "devices";
     const view: DeviceKind = params["view"] === "ambience" ? "ambience" : "probe";
     if (page === "devices" && view !== this.view) {
       this.showView(view);
@@ -1979,6 +1998,8 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
       latestValues: [
         // Latest channel temperatures shown in the table.
         { type: EntityKeyType.TIME_SERIES, key: "temperatureChn1" },
+        // A channel's probe gone or failing (the "Probe disconnected / status channel N" calculated fields).
+        ...PROBE_TROUBLE_KEYS.map((key) => ({ type: EntityKeyType.TIME_SERIES, key })),
         { type: EntityKeyType.TIME_SERIES, key: "temperatureChn2" },
         // Ambience sensors' readings.
         { type: EntityKeyType.TIME_SERIES, key: "temperature" },
@@ -2071,6 +2092,8 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
                 chn2Alarm: this.deviceChannelAlarms.get(deviceId)?.chn2 ?? false,
                 tempChn1: this.formatTemp(ts["temperatureChn1"]?.value),
                 tempChn2: this.formatTemp(ts["temperatureChn2"]?.value),
+                chn1Probe: probeTrouble(ts, 1),
+                chn2Probe: probeTrouble(ts, 2),
                 battery: this.parseBattery(batt?.value),
                 batteryTs: batt?.ts ?? null,
                 deviceName: name,
@@ -2383,6 +2406,7 @@ export class QcLabMonitoringDashboardComponent implements OnInit, AfterViewInit,
           "humidityAlarm",
           "humidityChn1Alarm",
           "humidityChn2Alarm",
+          ...PROBE_TROUBLE_KEYS,
           "battery",
         ],
         attributes: [

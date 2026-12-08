@@ -1,0 +1,55 @@
+<!-- An on-call shift: who, from which day to which (Mountain time, both days in it); an existing one's Delete under it. -->
+<ng-container *ngIf="store">
+  <tb-entity-detail-panel [open]="store.panelOpen" [icon]="isNew ? 'event_available' : 'event'" [name]="name" [subtitle]="subtitle"
+                          [tabs]="tabs" [dismissible]="true" (closed)="close()">
+    <tb-panel-tab tab-content>
+      <form class="osp" [formGroup]="form" (ngSubmit)="submit()">
+        <tb-card>
+          <div class="osp-fields">
+            <div class="osp-field">
+              <span class="osp-label">Person</span>
+              <tb-select [searchable]="true" [floating]="true" [options]="store.options" formControlName="userId"></tb-select>
+              <span *ngIf="viewerPicked" class="osp-hint">Viewer: sees the alarms, can't acknowledge or clear them</span>
+            </div>
+            <div class="osp-field">
+              <label class="osp-label" for="osp-start">Starts</label>
+              <tb-date-field inputId="osp-start" [future]="true" formControlName="start"></tb-date-field>
+            </div>
+            <div class="osp-field">
+              <label class="osp-label" for="osp-end">Ends</label>
+              <tb-date-field inputId="osp-end" [future]="true" [invalid]="!!endError" formControlName="end"></tb-date-field>
+              <span *ngIf="endError" class="osp-hint osp-error">{{ endError }}</span>
+            </div>
+            <!-- A shift not yet in a series: repeat it every 1–4 weeks until a day (a rotation: two people, every 2 weeks, a week apart). -->
+            <div *ngIf="!inSeries" class="osp-field">
+              <span class="osp-label">Repeat</span>
+              <tb-select [floating]="true" [options]="repeatOptions" formControlName="repeat"></tb-select>
+              <span *ngIf="repeatError" class="osp-hint osp-error">{{ repeatError }}</span>
+            </div>
+            <div *ngIf="repeating" class="osp-field">
+              <label class="osp-label" for="osp-until">Until</label>
+              <tb-date-field inputId="osp-until" [future]="true" [invalid]="!!untilError" formControlName="until"></tb-date-field>
+              <span *ngIf="untilError" class="osp-hint osp-error">{{ untilError }}</span>
+            </div>
+            <!-- A series' shift: the change (and Delete) for it alone, or it and the series' later ones. -->
+            <div *ngIf="inSeries" class="osp-field">
+              <span class="osp-label">Applies to</span>
+              <tb-select [floating]="true" [options]="scopeOptions" formControlName="scope"></tb-select>
+            </div>
+          </div>
+        </tb-card>
+
+        <tb-manage-card *ngIf="!isNew">
+          <tb-manage-action [danger]="true" [disabled]="store.saving" (action)="askDelete()">Delete</tb-manage-action>
+        </tb-manage-card>
+
+        <!-- A new shift's Cancel / Add always; an existing one's Cancel / Apply changes only while the form differs from it. -->
+        <tb-form-actions *ngIf="isNew || dirty || store.saving" [submitLabel]="isNew ? 'Add' : 'Apply changes'" [disabled]="!!problem || store.saving"
+                         [cancelDisabled]="store.saving" (cancelled)="cancel()"></tb-form-actions>
+      </form>
+    </tb-panel-tab>
+  </tb-entity-detail-panel>
+
+  <tb-ext-confirm-dialog [open]="!!store.deleteAsk" heading="Delete schedule?" [message]="store.deleteMessage" confirmLabel="Delete"
+                         [danger]="true" (confirmed)="store.confirmDelete()" (cancelled)="store.deleteAsk = null"></tb-ext-confirm-dialog>
+</ng-container>

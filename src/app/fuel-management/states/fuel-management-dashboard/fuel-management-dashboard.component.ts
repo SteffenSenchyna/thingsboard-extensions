@@ -120,7 +120,12 @@ import { ColumnPickerComponent } from "../../../components/shared/column-picker/
 import { TableColumnChoice, sidebarWidth } from "../../../components/shared/dashboard/table-columns";
 import { SettingsSidebarComponent, settingsSidebarWidth } from "../../../components/shared/settings-sidebar/settings-sidebar.component";
 import { MetricChartCardComponent, MetricChartSection } from "../../../components/shared/metric-chart-card/metric-chart-card.component";
-import { NavRailComponent, NavRailItem } from "../../../components/shared/nav-rail/nav-rail.component";
+import { NavRailComponent, NavRailItem, railPagesFor } from "../../../components/shared/nav-rail/nav-rail.component";
+import { PlantUsersStore, managesApp, plantManagementOf } from "../../../components/shared/access/plant-users";
+import { PlantUsersComponent } from "../../../components/shared/access/plant-users/plant-users.component";
+import { PlantUsersPanelsComponent } from "../../../components/shared/access/plant-users-panels/plant-users-panels.component";
+import { PlantUsersFiltersComponent } from "../../../components/shared/access/plant-users-filters/plant-users-filters.component";
+import { homeAppApplication } from "../../../components/shared/dashboard/home-apps";
 import { DashboardRootDirective } from "../../../components/shared/dashboard/dashboard-root.directive";
 import { DashboardLoadingComponent, FirstLoad, FirstLoads } from "../../../components/shared/dashboard-loading/dashboard-loading.component";
 import { SkeletonCardComponent } from "../../../components/shared/skeleton-card/skeleton-card.component";
@@ -284,9 +289,9 @@ import {
 } from "../../models/fuel-management.models";
 
 /** The rail's pages. */
-type DashboardPage = "stations" | "codes" | "activity" | "reports" | "settings";
+type DashboardPage = "stations" | "codes" | "activity" | "reports" | "users" | "settings";
 /** Stations: its table (pumps). Codes: Users | Vehicles. Activity: Pumps (station events) | Codes (code changes). */
-type DashboardView = "pumps" | "activity" | "userCodes" | "vehicleCodes" | "codeActivity" | "reports" | "settings";
+type DashboardView = "pumps" | "activity" | "userCodes" | "vehicleCodes" | "codeActivity" | "reports" | "users" | "settings";
 
 /** The Codes page's view of a list. */
 const CODES_VIEW: Record<CodeKind, DashboardView> = { users: "userCodes", vehicles: "vehicleCodes" };
@@ -298,6 +303,7 @@ const PAGE_VIEWS: Record<DashboardPage, DashboardView[]> = {
   codes: ["userCodes", "vehicleCodes"],
   activity: ["activity", "codeActivity"],
   reports: ["reports"],
+  users: ["users"],
   settings: ["settings"],
 };
 
@@ -413,7 +419,12 @@ const FUEL_PAGES: NavRailItem[] = [
   { id: "codes", label: "Codes", icon: "key" },
   { id: "activity", label: "Activity", icon: "history" },
   { id: "reports", label: "Reports", icon: "analytics" },
+  // Its Managers' alone (a user in a site role group whose role manages members, at a plant running Fuel): the users there.
+  { id: "users", label: "Users", icon: "group", managersOnly: true, divider: true },
 ];
+
+/** Fuel's Application: the plants running it (its Users page's). */
+const FUEL_APPLICATION = homeAppApplication("fuel");
 
 /**
  * Fuel management dashboard: fuel pumps (devices of the configured profiles)
@@ -539,6 +550,9 @@ const FUEL_PAGES: NavRailItem[] = [
     TableCountComponent,
     DetailCardComponent,
     DetailRowComponent,
+    PlantUsersComponent,
+    PlantUsersPanelsComponent,
+    PlantUsersFiltersComponent,
   ],
 })
 export class FuelManagementDashboardComponent implements OnInit, OnDestroy, NestedDashboard {
@@ -556,10 +570,17 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
   // -- layout -----------------------------------------------------------------
 
   /** The rail's pages: Stations (the pumps), Codes (the access codes), Activity (the pumps' events, the codes' changes) and Reports. */
-  readonly pages = FUEL_PAGES;
+  pages: NavRailItem[] = railPagesFor(FUEL_PAGES, false);
+  /** The Users page (a Manager's: the users of the Fuel plants they manage) — made in ngOnInit. */
+  users!: PlantUsersStore;
   /** Nested in the Home dashboard: its pages — the menu beside its app in Home's rail (its Settings sections are all Home's). */
   /** Nested in the Home dashboard: its pages, then its own Settings section (Fuel limits) — the menu beside its app in Home's rail. */
-  static readonly nestedPages: NavRailItem[] = [...FUEL_PAGES, { id: FUEL_LIMITS_SECTION.id, label: FUEL_LIMITS_SECTION.label, icon: FUEL_LIMITS_SECTION.icon }];
+  static readonly nestedPages: NavRailItem[] = [
+    ...FUEL_PAGES.filter((p) => p.id !== "users"),
+    { id: FUEL_LIMITS_SECTION.id, label: FUEL_LIMITS_SECTION.label, icon: FUEL_LIMITS_SECTION.icon },
+    // The Users page last, apart (its divider).
+    ...FUEL_PAGES.filter((p) => p.id === "users"),
+  ];
   /** A page's lists — the button tab group at the top of its sidebar (Stations and Reports show one: none). */
   readonly codeViews: SegmentOption[] = [
     { id: "userCodes", label: "Users", icon: "person", tooltip: "Users" },
@@ -578,6 +599,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
     codes: "userCodes",
     activity: "activity",
     reports: "reports",
+    users: "users",
     settings: "settings",
   };
   // -- settings page ------------------------------------------------------------
@@ -1343,6 +1365,8 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
       case "userCodes":
       case "vehicleCodes":
         return [...base, this.codeUsage === null];
+      case "users":
+        return [!this.users?.usersRead];
       default:
         return base;
     }
@@ -1374,6 +1398,23 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
     loadIconFont();
     this.alarmService = this.ctx.$injector.get(this.ctx.servicesMap.get("alarmService")) as AlarmService;
     this.buildPanelConfig();
+    this.users = new PlantUsersStore(this.ctx, this.destroyRef, FUEL_APPLICATION, () => this.cd.detectChanges());
+    if (this.toasts) {
+      this.users.notices = this.toasts;
+    }
+    // A Manager at a Fuel plant: the Users page joins the rail (nested, Home's rail does the same).
+    plantManagementOf(this.ctx)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((pm) => {
+        const manages = managesApp(pm, FUEL_APPLICATION);
+        this.pages = railPagesFor(FUEL_PAGES, manages);
+        // The URL named the Users page, and the viewer manages no one here: Stations.
+        if (!manages && this.page === "users") {
+          this.showPage("stations");
+          this.writeUrlState(true);
+        }
+        this.cd.detectChanges();
+      });
     this.applyCodes(); // table columns before the markets arrive
     this.buildStationSummary(); // the Stations cards, "…" until their data is in
     // The stations' and pumps' profile icons came in: the cards (Top stations) take them, and the tables and panels repaint.
@@ -1539,7 +1580,7 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
   }
 
   selectRailPage(id: string): void {
-    if (this.pages.some((p) => p.id === id) || id === "settings") {
+    if (id in PAGE_VIEWS) {
       this.selectPage(id);
     } else {
       // A Settings section (nested: Fuel limits, from Home's rail): the Settings page on it.
@@ -1565,6 +1606,13 @@ export class FuelManagementDashboardComponent implements OnInit, OnDestroy, Nest
 
   /** Show a rail page on a view (the one it last showed); the Settings page loads its lists the first time. */
   private showPage(page: DashboardPage, view = this.pageView[page]): void {
+    if (page === "users") {
+      this.closeDetail();
+      this.closeCode();
+      this.users.start();
+    } else {
+      this.users?.closePanels();
+    }
     this.page = page;
     if (page === "settings" && !this.orgLoaded) {
       this.orgLoaded = true;
