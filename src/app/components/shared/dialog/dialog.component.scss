@@ -56,6 +56,7 @@
   box-shadow: var(--shadow-box-modal-normal);
   font-family: Roboto, "Helvetica Neue", sans-serif;
   animation: tbd-in 0.14s ease-out;
+  outline: none; // focused on open (the keyboard starts inside it), never ringed
 
   &.tbd-fit {
     top: 24px;

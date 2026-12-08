@@ -35,6 +35,9 @@
 /// The page's canvas (`--c-bg-neutral-min`), light and dark — also ThingsBoard's own loading pages'
 /// (`white-labeling/custom-css.scss`), so a launch never shows another colour before the dashboard.
 $canvas-light: #fdfdfd;
+/// A phone's light canvas (the IoTA app's too, `TbPalette.light.canvas`): a light grey under white cards, as UniFi's and iOS's
+/// grouped lists, where the near-white one let the cards melt into it.
+$canvas-light-phone: #f2f4f7;
 $canvas-dark: #0a0c10;
 
 @mixin tb-tts-light-tokens {

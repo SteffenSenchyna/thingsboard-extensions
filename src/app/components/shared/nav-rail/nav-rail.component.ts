@@ -42,10 +42,13 @@ import { DASHBOARD_PAGE_MOVES } from "../dashboard/page-moves";
 import {
   MOBILE_RAIL_VERSION,
   MobileRailCommand,
+  MobileRailMenuAction,
   MobileRailEntry,
   MobileRailState,
   MOBILE_PAGES,
+  MOBILE_VIEWS,
   MobilePage,
+  MobileViews,
   announceMobileRail,
   inMobileShell,
   onMobileRailCommand,
@@ -605,7 +608,8 @@ export class NavRailComponent implements OnChanges, AfterViewInit {
   ngAfterViewInit(): void {
     // The pieces' title bar buttons inside this rail's dashboard root (an app nested in it too) — again as they come and go.
     const syncActions = () => {
-      const next = PHONE_TITLE_ACTIONS.within(this.host.parentElement);
+      // A pushed page's menus (the Insights tab's window) are its title bar's alone, not this one's.
+      const next = PHONE_TITLE_ACTIONS.within(this.host.parentElement).filter((a) => !a.menu);
       if (next.length !== this.titleActions.length || next.some((a, i) => a !== this.titleActions[i])) {
         this.titleActions = next;
         this.cd.detectChanges();
@@ -870,9 +874,18 @@ export class NavRailComponent implements OnChanges, AfterViewInit {
         ...(card ? { card: true } : {}),
       })),
       buttons: this.headerEntries.map((e) => entry(e.item, this.isCurrent(e))),
-      page: page ? { title: page.title, ...(page.edit ? { edit: { canApply: page.edit.canApply } } : {}) } : null,
+      page: page
+        ? {
+            title: page.title,
+            ...(page.edit ? { edit: { canApply: page.edit.canApply } } : {}),
+            ...(this.pageMenus(page).length ? { actions: this.pageMenus(page).map((a) => this.menuAction(a)) } : {}),
+            // Over another page (an alarm's over a device's): the app's back leaves a page, its bar stays a page's.
+            ...(MOBILE_PAGES.countWithin(within, "page") > 1 ? { under: true } : {}),
+          }
+        : null,
       drawer: !!MOBILE_PAGES.topWithin(within, "drawer"),
       sheet: !!MOBILE_PAGES.topWithin(within, "sheet"),
+      views: this.shownViews ? { options: this.shownViews.options(), selected: this.shownViews.selected() } : null,
     };
   }
 
@@ -883,6 +896,32 @@ export class NavRailComponent implements OnChanges, AfterViewInit {
   private get shownActions(): PhoneTitleAction[] {
     const tab = MOBILE_PAGES.topWithin(this.host.parentElement, "tab");
     return tab ? this.titleActions.filter((a) => tab.el.contains(a.el)) : this.titleActions;
+  }
+
+  /** The menus a pushed page's pieces put in its title bar ({@link PhoneTitleAction.menu}: the Insights tab's window). */
+  private pageMenus(page: MobilePage): PhoneTitleAction[] {
+    // The page's own, wherever it sits (a panel may be outside the dashboard root, in an overlay).
+    return PHONE_TITLE_ACTIONS.within(page.el).filter((a) => a.menu);
+  }
+
+  /** A pushed page's menu, for the app's title bar. */
+  private menuAction(a: PhoneTitleAction): MobileRailMenuAction {
+    const menu = a.menu!;
+    return {
+      id: a.id,
+      icon: a.icon,
+      label: a.label,
+      children: menu.options.map((o) => ({ id: o.id, icon: o.icon ?? "", label: o.label, ...(o.id === menu.selected ? { current: true } : {}) })),
+    };
+  }
+
+  /** The page shown's views (its pinned segmented control), a tab's page up (the alarms') its own: what the app's pills pick. */
+  private get shownViews(): MobileViews | null {
+    const within = this.host.parentElement;
+    const tab = MOBILE_PAGES.topWithin(within, "tab");
+    // A pushed page (a device's, an alarm's): its own views alone — an alarm's page over a device's has none of the device's tabs.
+    const page = MOBILE_PAGES.topWithin(within, "page");
+    return MOBILE_VIEWS.topWithin(page ? page.el : tab ? tab.el : within);
   }
 
   /** What's over this rail's dashboard (an app nested in it too) on top — a page, a drawer: what a `back` closes. */
@@ -905,6 +944,13 @@ export class NavRailComponent implements OnChanges, AfterViewInit {
         } else if (command.kind === "cancel") {
           edit?.cancel();
         }
+      } else if (command.kind === "view") {
+        this.shownViews?.select(command.id);
+      } else if (command.kind === "action" && command.text !== undefined) {
+        // A pushed page's menu picked an option.
+        const page = MOBILE_PAGES.topWithin(this.host.parentElement, "page");
+        const menu = page ? this.pageMenus(page).find((a) => a.id === command.id)?.menu : undefined;
+        menu?.pick(command.text);
       } else if (command.kind === "action") {
         this.shownActions.find((a) => a.id === command.id)?.run();
       } else {

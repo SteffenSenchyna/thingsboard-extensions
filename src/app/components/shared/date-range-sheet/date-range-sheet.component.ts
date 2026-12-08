@@ -179,6 +179,59 @@ export class DateRangeSheetComponent implements OnChanges {
     }
   }
 
+  /** A swipe down the card under way: where it started, how far down it's been pulled, and how fast (px/ms) it last moved. */
+  private drag: { x: number; y: number; dy: number; lastY: number; lastT: number; v: number; pulling: boolean } | null = null;
+
+  dragStart(e: TouchEvent, card: HTMLElement): void {
+    // Not on a pill (its own picker), not while the card is scrolled down (the swipe scrolls it back up first).
+    if (!this.shown || e.touches.length !== 1 || card.scrollTop > 0 || (e.target as HTMLElement).closest("input")) {
+      this.drag = null;
+      return;
+    }
+    const t = e.touches[0];
+    this.drag = { x: t.clientX, y: t.clientY, dy: 0, lastY: t.clientY, lastT: e.timeStamp, v: 0, pulling: false };
+  }
+
+  dragMove(e: TouchEvent, card: HTMLElement): void {
+    const d = this.drag;
+    if (!d) {
+      return;
+    }
+    const t = e.touches[0];
+    const dy = t.clientY - d.y;
+    if (!d.pulling) {
+      // Sideways (the chips) or up (the card's own scroll): not a swipe down.
+      if (Math.abs(t.clientX - d.x) > Math.abs(dy) || dy < 0) {
+        this.drag = Math.abs(dy) < 4 && Math.abs(t.clientX - d.x) < 4 ? d : null;
+        return;
+      }
+      d.pulling = true;
+      card.style.transition = "none";
+    }
+    if (e.cancelable) {
+      e.preventDefault();
+    }
+    d.v = (t.clientY - d.lastY) / Math.max(1, e.timeStamp - d.lastT);
+    d.lastY = t.clientY;
+    d.lastT = e.timeStamp;
+    d.dy = Math.max(0, dy);
+    card.style.transform = `translateY(${d.dy}px)`;
+  }
+
+  /** Let go: far (a third of the card) or fast enough, it slides on out and the sheet's cancelled; else it springs back. */
+  dragEnd(card: HTMLElement): void {
+    const d = this.drag;
+    this.drag = null;
+    if (!d?.pulling) {
+      return;
+    }
+    card.style.transition = "";
+    card.style.transform = "";
+    if (d.dy > Math.min(120, card.offsetHeight / 3) || (d.v > 0.5 && d.dy > 20)) {
+      this.cancelled.emit();
+    }
+  }
+
   /** Slid out: gone. */
   onTransitionEnd(e: TransitionEvent): void {
     if (e.target === e.currentTarget && !this.shown) {

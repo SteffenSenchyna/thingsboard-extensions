@@ -88,13 +88,13 @@
   touch-action: manipulation;
 }
 
-// The page's own background under a phone's dashboard: the dashboards' canvas in its theme (keep in step with `theme.$canvas-light`
+// The page's own background under a phone's dashboard: the dashboards' canvas in its theme (keep in step with `theme.$canvas-light-phone`
 // / `$canvas-dark` and `THEME_COLOR`, dashboard-preferences.ts) — what the browser shows past the page: Brave on iOS 26 runs the page
 // under the status bar and draws its glass strip over it in WebKit's under-page colour, the body's background over the html's
 // (ThingsBoard's light grey showed there); Safari, its overscroll. ThingsBoard's own pages keep theirs.
 html:has(.tb-phone),
 html:has(.tb-phone) body {
-  background-color: #fdfdfd !important;
+  background-color: #f2f4f7 !important;
 }
 
 html:has(.tb-phone.dark),

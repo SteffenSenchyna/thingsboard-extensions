@@ -20,6 +20,7 @@
 @use "../styles/glass";
 @use "../styles/motion";
 @use "../styles/panel";
+@use "../styles/phone-switch" as *;
 @use "../styles/rail";
 :host {
   // Positions the collapse tab.
@@ -454,7 +455,7 @@ $drawer-tree-level: $drawer-tree-child + $drawer-box * 0.5 - $drawer-tree-x;
     background: $drawer-hairline;
   }
 
-  // "Group by Market": a card of one row, the switch at its end.
+  // "Group by Market": a card of one row, its label at the start and an iOS switch at the end (the device settings' rows').
   .tbfl-tree-toggle {
     display: flex;
     align-items: center;
@@ -462,10 +463,13 @@ $drawer-tree-level: $drawer-tree-child + $drawer-box * 0.5 - $drawer-tree-x;
     padding: 0 $drawer-pad;
     border-radius: $drawer-radius;
     background: $drawer-fill;
+    @include phone-switch-row($drawer-text);
+  }
 
-    .sw-label {
-      font-size: $drawer-text;
-    }
+  // No search, no "Select all" / "Reset" (the sheet's own "Clear Filters" floats over its foot): the options alone.
+  .tbfl-search,
+  .tbfl-footer {
+    display: none;
   }
 
   // A long filter's card (`tb-filter-list`): its search a row, "Selected (n)" a row, the options, the links a row.

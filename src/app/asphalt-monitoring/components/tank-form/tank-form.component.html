@@ -14,7 +14,7 @@
   </tb-card>
 
   <!-- The product in the tank. Add only — when editing it's the settings card's Product card. -->
-  <tb-collapsible-card *ngIf="mode === 'add'" title="Product">
+  <tb-collapsible-card *ngIf="mode === 'add'" title="Product" [collapsible]="false">
     <tb-setting-stack>
       <tb-setting-field label="Liquid type">
         <tb-select [options]="liquidOptions" formControlName="liquidType"></tb-select>
@@ -23,7 +23,7 @@
   </tb-collapsible-card>
 
   <!-- The tank: a vertical cylinder — its height and diameter give its capacity. -->
-  <tb-collapsible-card title="Tank" info="Vertical cylinder. Capacity comes from its size.">
+  <tb-collapsible-card title="Tank" info="Vertical cylinder. Capacity comes from its size." [collapsible]="false">
     <tb-setting-stack>
       <tb-setting-row [even]="true">
         <!-- A few short, fixed options: the shared button group (as QC Lab's temperature unit) — the system, then its units. -->
@@ -49,7 +49,7 @@
   </tb-collapsible-card>
 
   <!-- The level sensor: what it measures, from where, and in which units. -->
-  <tb-collapsible-card title="Sensor" info="What the sensor measures, and in which units.">
+  <tb-collapsible-card title="Sensor" info="What the sensor measures, and in which units." [collapsible]="false">
     <tb-setting-stack>
       <!-- How the sensor measures — two modes with consequences (Remaining space adds the sensor gap): a radio group, each explained. -->
       <tb-setting-field label="Level measurement">

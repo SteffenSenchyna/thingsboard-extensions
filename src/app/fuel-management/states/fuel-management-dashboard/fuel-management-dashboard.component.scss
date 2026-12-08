@@ -93,11 +93,6 @@
   @include dashboard.tb-dashboard-view;
 }
 
-// A phone's page tab group (Codes: Users | Vehicles, Activity: Pumps | Codes): atop the page, its own height.
-.fm-phone-views {
-  flex: 0 0 auto;
-}
-
 /* ---- Cells -------------------------------------------------------------- */
 
 // A whole cell's weight, tone and wrapping are its column's options (emphasis, nowrap); these are for a part of a cell — the litres

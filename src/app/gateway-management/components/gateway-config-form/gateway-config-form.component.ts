@@ -215,10 +215,8 @@ export class GatewayConfigFormComponent implements OnInit, OnChanges {
     return this.sections === "all" || !!GATEWAY_CONFIG_SECTIONS.find((s) => s.id === this.sections)?.cards.includes(card);
   }
 
-  /** The cards fold only when every card shows; in a section, each is open and fixed. Every card starts open. */
-  get cardsCollapsible(): boolean {
-    return this.sections === "all";
-  }
+  /** Settings cards never fold: each is open and fixed, every card shown or a section's. */
+  readonly cardsCollapsible = false;
 
   get hasReportStrategy(): boolean {
     return !this.gatewayVersion || parseVersion(this.gatewayVersion) >= parseVersion(GatewayVersion.v3_6_0);

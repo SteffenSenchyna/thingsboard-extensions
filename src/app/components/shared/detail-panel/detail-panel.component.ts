@@ -139,6 +139,11 @@ export class DetailPanelComponent implements OnChanges, OnDestroy {
   @Input() flushBody = false;
   /** A phone's page: the name its title bar shows (the panel's {@link title} if none) — the entity's, say. */
   @Input() pageTitle = "";
+  /**
+   * A phone's page in the IoTA app with no header of its own (the entity's summary, its status): the app's title bar names it, and
+   * its tabs are the app's pills (`tb-segmented-control [appPills]`).
+   */
+  @Input() bareInApp = false;
 
   /** Emitted when the user closes the panel (close button or Escape — never a click-off). */
   @Output() closed = new EventEmitter<void>();

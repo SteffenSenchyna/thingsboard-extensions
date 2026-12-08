@@ -1,6 +1,6 @@
 <!-- As QC Lab's settings cards (the shared setting pieces): one "Fuel limits" card — first the share of a limit its Warning starts
      at, then a period a setting, its switch heading it, folding open its litres; a rule between them. -->
-<tb-collapsible-card title="Fuel limits">
+<tb-collapsible-card title="Fuel limits" [collapsible]="false">
   <tb-setting-stack [formGroup]="group">
     <tb-setting-field label="Warn at">
       <tb-slider-stepper [min]="50" [max]="100" [step]="5" unit="%" formControlName="warn"></tb-slider-stepper>

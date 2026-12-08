@@ -1,5 +1,5 @@
-<tb-detail-panel [open]="open" [pageTitle]="name" [dismissible]="dismissible" [flushBody]="flushBody" (closed)="closed.emit()"
-                 (afterClosed)="afterClosed.emit()">
+<tb-detail-panel #panel [open]="open" [pageTitle]="name" [bareInApp]="true" [dismissible]="dismissible" [flushBody]="flushBody"
+                 (closed)="closed.emit()" (afterClosed)="afterClosed.emit()">
   <!-- Header summary: icon badge + name/subtitle (replaces the plain title). -->
   <div dp-title class="edp-summary">
     <tb-icon-badge [icon]="icon"></tb-icon-badge>
@@ -21,11 +21,11 @@
   <!-- View switcher (icon pills with hover tooltips). Hidden when there's only
        one view — a lone pill is just noise (e.g. the bulk-settings panel). -->
   <tb-segmented-control *ngIf="tabs.length > 1" dp-tabs class="edp-tabs" [options]="tabs" [selected]="activeTab"
-                        (selectedChange)="selectTab($event)"></tb-segmented-control>
+                        [appPills]="open && panel.phone" (selectedChange)="selectTab($event)"></tb-segmented-control>
   <!-- Under the switcher, the Insights tab's own bar: its charts' one timeframe picker (`[(timeframe)]`), then anything projected as
        `insights-bar` — outside the body's scroll, so it stays put as the cards scroll, as the switcher does. -->
   <div *ngIf="activeTab === 'insights'" dp-tabs class="edp-tab-bar">
-    <tb-timeframe-picker *ngIf="timeframe" [fullWidth]="true" [options]="timeframeOptions" [selected]="timeframe"
+    <tb-timeframe-picker *ngIf="timeframe" [fullWidth]="true" [titleMenu]="true" [options]="timeframeOptions" [selected]="timeframe"
                          (selectedChange)="onTimeframe($event)"></tb-timeframe-picker>
     <ng-content select="[insights-bar]"></ng-content>
   </div>

@@ -37,6 +37,7 @@ import { formatClockTime, formatDateTime, formatShortDate } from "../time-format
 import { chartTooltipHtml, chartTooltipStyle, hexToRgba, hideChartTooltipOnLeave } from "../chart-tooltip";
 import { TrendPoint } from "../trend-chart/trend-chart.component";
 import { TipDirective } from "../tip/tip.directive";
+import { InfoIconComponent } from "../info-icon/info-icon.component";
 import { ChartStripRun } from "./chart-strip";
 
 // Register the ECharts pieces this chart uses, once. Uses the bundled ECharts
@@ -160,7 +161,7 @@ export function timeAxisLabels(spanMs: number, plotPx: number): { splitNumber: n
   templateUrl: "./line-chart.component.html",
   styleUrls: ["./line-chart.component.scss"],
   standalone: true,
-  imports: [CommonModule, SharedModule, TipDirective],
+  imports: [CommonModule, SharedModule, TipDirective, InfoIconComponent],
 })
 export class LineChartComponent implements AfterViewInit, OnChanges, OnDestroy {
   /** Strip the native `title` attribute off the host (set via `title=`) so the

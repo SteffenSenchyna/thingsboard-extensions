@@ -13,8 +13,7 @@
            the shared site tree (markets › sites; none checked = all, counted for the active view) and "Clear filters" at its foot. -->
       <div sidebar class="qc-sidebar">
         <!-- The Devices page's lists: Temperature | Ambience (a phone: atop the page instead, below), as the Fuel Activity page's. -->
-        <tb-segmented-control *ngIf="page === 'devices' && !phone" [options]="viewOptions" [selected]="view" [showActiveLabel]="true"
-                              [fullWidth]="true" tooltipPosition="below" (selectedChange)="selectView($event)"></tb-segmented-control>
+        <tb-page-views place="sidebar" [options]="page === 'devices' ? viewOptions : null" [selected]="view" (selectedChange)="selectView($event)"></tb-page-views>
         <!-- The filters, scrolling under the tab group (outside their scroll: its width the sidebar's whether or not a scrollbar shows). -->
         <div class="qc-filters">
         <!-- Reports page: its window (or a range from the calendar), then its own Types and Sites filters. -->
@@ -82,8 +81,7 @@
       </div>
 
       <!-- A phone (the sidebar a sheet: the search and the filters): Temperature | Ambience above the list. -->
-      <tb-segmented-control *ngIf="page === 'devices' && phone" class="qc-phone-views" [pinned]="true" [options]="viewOptions" [selected]="view"
-                            [showActiveLabel]="true" [fullWidth]="true" tooltipPosition="below" (selectedChange)="selectView($event)"></tb-segmented-control>
+      <tb-page-views place="page" [options]="page === 'devices' ? viewOptions : null" [selected]="view" (selectedChange)="selectView($event)"></tb-page-views>
 
       <!-- Reports: how well each channel kept to its range over the window — its readings against its threshold alarm's range. -->
       <div *ngIf="page === 'reports'" class="qc-reports">

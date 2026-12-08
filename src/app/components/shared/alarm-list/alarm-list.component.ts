@@ -25,6 +25,8 @@ import { DataTableCellDirective, DataTableColumn, DataTableComponent } from "../
 import { TB_DATE_AT_TIME, formatDuration } from "../time-format";
 import { TipDirective } from "../tip/tip.directive";
 import { PHONE_TITLE_ACTIONS, PhoneTitleAction } from "../dashboard/phone-title-actions";
+import { inMobileShell } from "../dashboard/mobile-app";
+import { isPhoneLayout } from "../dashboard/dashboard-root.directive";
 import { SidebarLayoutComponent } from "../sidebar-layout/sidebar-layout.component";
 import { CheckFilterComponent } from "../check-filter/check-filter.component";
 import { FilterSectionsComponent } from "../filter-sections/filter-sections.component";
@@ -336,6 +338,23 @@ export class AlarmListComponent implements OnChanges {
   /** Rows open the alarm's details (a list given the widget's context). */
   get opensDetails(): boolean {
     return !!this.ctx;
+  }
+
+  /**
+   * In the IoTA app on a phone: a row is a link, as a settings list's — no actions on it, a chevron at its end, and a tap opens the
+   * alarm's details page (where Acknowledge, the assignee and Clear are).
+   */
+  get linkRows(): boolean {
+    return this.opensDetails && inMobileShell() && isPhoneLayout(this.host);
+  }
+
+  /** A tap on a row: its details ({@link linkRows}), or opened out (its text cut). */
+  rowClick(row: AlarmListItem): void {
+    if (this.linkRows) {
+      this.openDetails(row);
+    } else {
+      this.toggleExpanded(row);
+    }
   }
 
   initials(row: AlarmListItem): string {

@@ -210,7 +210,7 @@ $sheet-radius: 16px;
 
   // From the screen's top, its content starting under the title bar.
   > .bs-sheet > .bs-body {
-    padding-top: rail.$phone-bar-room;
+    padding-top: rail.$phone-page-bar-room;
   }
 }
 
@@ -267,5 +267,63 @@ $sheet-radius: 16px;
 
   > .bs-sheet > .bs-body::after {
     height: var(--tb-mobile-bottom-inset, 0px) !important;
+  }
+}
+
+/* ---- A tall sheet from the bottom (`[tall]`: the filters') --------------------------------------------------------------- */
+
+// As iOS's page sheet: from just under the title bar (the IoTA app's, its pills too: `--tb-mobile-safe-top`) to the screen's foot,
+// its top corners rounded as a card up from the foot is, over the page dimmed with the app's own wash (the title bar's, washed by the
+// app, fades in step) — not a dimmer scrim of its own.
+:host(.bs-tall:not(.bs-right)) {
+  > .bs-scrim {
+    background: panel.$sheet-scrim;
+  }
+
+  > .bs-sheet {
+    // A pushed page's sheets (its own `--tb-sheet-top`) under the title bar alone.
+    top: calc(var(--tb-sheet-top, #{rail.$phone-safe-top}) + 8px);
+    border-top: 0;
+    border-radius: 28px 28px 0 0;
+    // The page's canvas on both: grey under white cards on light, black under the dark cards on dark; on dark a light rim along its
+    // rounded top sets it off the page.
+    background: var(--c-bg-neutral-min);
+    box-shadow:
+      inset 0 1px 0 0 light-dark(transparent, rgba(255, 255, 255, 0.1)),
+      light-dark(0 -8px 24px 0 rgba(0, 0, 0, 0.08), 0 -8px 28px 0 rgba(0, 0, 0, 0.22));
+  }
+
+  // No header: the grab handle alone, a finger's room around it to drag by (the close is a swipe, a tap above it or the app's back).
+  > .bs-sheet > .bs-grip {
+    padding-bottom: 14px;
+  }
+
+  > .bs-sheet > .bs-grip .bs-head {
+    display: none;
+  }
+}
+
+/* ---- The whole screen (`[tall][full]`: an alarm's comment) ---------------------------------------------------------------- */
+
+// Over the app's title bar too (it steps aside, as for a drawer): from just under the status bar — the bar's height off the app's
+// page top (`--tb-mobile-page-top`), else the browser's safe area.
+:host(.bs-tall.bs-full:not(.bs-right)) > .bs-sheet {
+  top: calc(max(calc(#{rail.$phone-page-top} - #{rail.$phone-bar-height}), env(safe-area-inset-top, 0px)) + 10px);
+  // A copy of its face below its foot: as the keyboard goes the page grows a frame or two before the sheet does, and the page
+  // under it would show through there.
+  box-shadow:
+    inset 0 1px 0 0 light-dark(transparent, rgba(255, 255, 255, 0.1)),
+    0 50vh 0 0 var(--c-bg-neutral-min);
+}
+
+/* ---- No swipe (`[fixed]`: an alarm's comment) ------------------------------------------------------------------------------ */
+
+// Closed by its button alone: no grab handle (its room kept, so the header sits where it did), nothing to drag.
+:host(.bs-fixed) > .bs-sheet > .bs-grip {
+  padding-top: 12px;
+  cursor: auto;
+
+  .bs-handle {
+    display: none;
   }
 }

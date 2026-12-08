@@ -75,8 +75,9 @@ const EASE_IN = "cubic-bezier(0.4, 0, 0.7, 0.2)";
  * content's bottom-right corner, above the navbar, opens it (whatever `open` says — kept for a wider screen). What the sidebar
  * holds (the search, the filters, a page's view switch, a section menu) is all there, at the sheet's width; a pick that goes
  * somewhere (a section of a `tb-section-nav`, a view of the `tb-segmented-control` atop it) closes the sheet, a filter doesn't.
- * The sheet is a page pushed over the dashboard, as the alarms' is: from the right, the whole screen, its title bar a back button
- * and its title ({@link sheetTitle}; in the IoTA app, the app's title bar), closed by the back button or a swipe right; the
+ * The sheet is a tall one up from the foot (`tb-bottom-sheet`'s `tall`, iOS's page sheet): the screen's height but the title bar's,
+ * which stays showing over it, its header the filters' name ({@link sheetTitle}) and a close button, closed by that, the app's back,
+ * a tap on the title bar or a swipe down; the
  * search a filled capsule, each filter's options an inset card of tall rows under its grey name, a long list's
  * first rows and "Show More" (`.sl-sheet`'s styles).
  */
@@ -101,11 +102,10 @@ const EASE_IN = "cubic-bezier(0.4, 0, 0.7, 0.2)";
       <mat-icon>start</mat-icon>
     </button>
     <div class="sl-main" [class.sl-main--toggle]="collapseToggle && hasSidebar && !open && !phone"><ng-content></ng-content></div>
-    <!-- A phone: the sidebar on a page pushed over the dashboard (its title bar a back button and its title, swiped right to
-         close), opened by its button in the title bar (\`PHONE_TITLE_ACTIONS\`). -->
+    <!-- A phone: the sidebar in a tall sheet up from the foot, the title bar left showing over it (its header the filters' name
+         and a close button, swiped down to close), opened by its button in the title bar (\`PHONE_TITLE_ACTIONS\`). -->
     <ng-container *ngIf="phone">
-      <tb-bottom-sheet from="right" [page]="true" [open]="sheetOpen && hasSidebar" icon="tune" [title]="sheetTitle"
-                       (closed)="sheetOpen = false">
+      <tb-bottom-sheet [tall]="true" [open]="sheetOpen && hasSidebar" icon="tune" [title]="sheetTitle" (closed)="sheetOpen = false">
         <div #sheet class="sl-sheet" [class.sl-picked-only]="pickedOnly">
           <ng-container *ngTemplateOutlet="side"></ng-container>
           <!-- With options picked, as UniFi's drawer: "n Selected" (only the filters with picks, again for all) and "Clear Filters",

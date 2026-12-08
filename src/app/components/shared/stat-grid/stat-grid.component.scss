@@ -43,6 +43,11 @@
   }
 }
 
+// `phoneColumns` on a phone: its own count of columns (over the wide layout's, set inline).
+:host-context(.tb-phone) .sg.sg-phone-cols {
+  grid-template-columns: repeat(var(--sg-phone-columns), minmax(0, 1fr)) !important;
+}
+
 // A column: the label on its own line, the value (or the pill — an inline
 // element, which would otherwise sit beside the label) under it.
 .sg-item {

@@ -83,11 +83,11 @@ function markSiteTheme(mode: TbThemeMode): void {
 }
 
 /**
- * The page's `theme-color` in each theme: the dashboards' canvas (keep in step with `theme.$canvas-light` / `$canvas-dark`) — the
+ * The page's `theme-color` in each theme: the dashboards' canvas (keep in step with `theme.$canvas-light-phone` / `$canvas-dark`) — the
  * colour a phone's browser gives its top bar (Safari's status bar), so it runs on from the dashboard in the user's theme. (Brave on
  * iOS ignores it: its strip is the page's own background — the global stylesheet's `html:has(.tb-phone)`.)
  */
-const THEME_COLOR = { light: "#fdfdfd", dark: "#0a0c10" } as const;
+const THEME_COLOR = { light: "#f2f4f7", dark: "#0a0c10" } as const;
 
 function paintSiteTheme(): void {
   const dark = siteThemeMode === "dark" || (siteThemeMode === "system" && !!siteThemeMedia?.matches);

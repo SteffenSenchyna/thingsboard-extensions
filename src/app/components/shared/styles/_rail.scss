@@ -48,6 +48,10 @@ $phone-safe-top: string.unquote("max(var(--tb-mobile-safe-top, 0px), env(safe-ar
 $phone-safe-bottom: string.unquote("max(var(--tb-mobile-bottom-inset, 0px), env(safe-area-inset-bottom, 0px))");
 // The title bar's whole height, the status bar's room in it: where a page's content starts (it scrolls on up under the bar).
 $phone-bar-room: string.unquote("calc(#{$phone-safe-top} + var(--tb-phone-bar, #{$phone-bar-height}))");
+// A pushed page's top in the IoTA app (`--tb-mobile-page-top`): the title bar alone, not the pills under it, whose room the page
+// under it keeps meanwhile (it stays put as the pushed page slides over it and away); elsewhere the same as `$phone-safe-top`.
+$phone-page-top: string.unquote("max(var(--tb-mobile-page-top, var(--tb-mobile-safe-top, 0px)), env(safe-area-inset-top, 0px))");
+$phone-page-bar-room: string.unquote("calc(#{$phone-page-top} + var(--tb-phone-bar, #{$phone-bar-height}))");
 
 /// A page's own scroll box (whatever scrolls a page on a wider screen — its host, its body, a view): on a phone it doesn't
 /// scroll, shrink or squeeze — it flows at its content's height, and the page scrolls as one, in the dashboard's main column

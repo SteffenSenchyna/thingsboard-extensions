@@ -31,11 +31,6 @@ $bg: var(--c-bg-neutral-min); // the canvas — page background
 $muted: var(--c-text-neutral-light); // #7887a1
 $text: var(--c-text-neutral-heavy); // #1c293f — headings / strong
 
-// A phone's list switch (Temperature | Ambience): above the list, its own height.
-.qc-phone-views {
-  flex: 0 0 auto;
-}
-
 // The content area: fills the sidebar layout's main column under the top bar
 // (the dashboard root itself never scrolls) — the view.
 .qc-content {

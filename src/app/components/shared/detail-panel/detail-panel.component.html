@@ -8,7 +8,8 @@
 <!-- Stays rendered while sliding out (see `rendered` / `shown`). -->
 <!-- A phone: a page pushed over the dashboard, from the right edge; dragged rightwards (anywhere on it, a move more across than up
      or down), it follows the finger and closes past a quarter of its width (or a flick). -->
-<div *ngIf="rendered" class="dp-panel" [class.dp-shown]="shown" [class.dp-instant]="instant" [class.dp-dragging]="dragging" tabindex="-1"
+<div *ngIf="rendered" class="dp-panel" [class.dp-bare]="bareInApp && phone" [class.dp-shown]="shown" [class.dp-instant]="instant"
+     [class.dp-dragging]="dragging" tabindex="-1"
      [style.transform]="dragX > 0 ? 'translateX(' + dragX + 'px)' : null" (transitionend)="onPanelTransitionEnd($event)">
   <!-- A phone's page: its title bar, the back button (which closes it) and its title — the app's own in the IoTA app. -->
   <header *ngIf="phone" class="dp-pagebar">

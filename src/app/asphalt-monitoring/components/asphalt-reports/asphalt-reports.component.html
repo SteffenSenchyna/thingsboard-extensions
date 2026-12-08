@@ -40,7 +40,7 @@
                   height="260px" [dark]="dark" [wireframe]="wireframe"></tb-bar-chart>
   </tb-collapsible-card>
   <tb-collapsible-card title="This period vs last" [collapsible]="false" [fill]="true" info="Each figure against the same days of the period before, to the same time">
-    <tb-stat-grid [items]="report.versus || versusWireframe" [columns]="1" [fill]="true" [wireframe]="wireframe || !report.versus"></tb-stat-grid>
+    <tb-stat-grid [items]="report.versus || versusWireframe" [columns]="1" [phoneColumns]="2" [fill]="true" [wireframe]="wireframe || !report.versus"></tb-stat-grid>
   </tb-collapsible-card>
 </div>
 

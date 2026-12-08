@@ -178,15 +178,6 @@
   }
 }
 
-// An editor's day takes the hover (a click opens its shift, else a new one).
-.sch-editable .sch-week {
-  .sch-cell,
-  .sch-num,
-  .sch-day {
-    cursor: pointer;
-  }
-}
-
 // A day's number, at its cell's top left: the table's muted text; outside the month fainter; today the date picker's picked day
 // (a brand circle).
 .sch-num {
@@ -353,8 +344,8 @@
     background: color-mix(in srgb, var(--sch-sev) 24%, transparent);
   }
 
+  // A cleared alarm: the same full severity edge, no fill.
   &.sch-cleared {
-    --sch-edge: color-mix(in srgb, var(--sch-sev) 45%, transparent);
     background: transparent;
 
     &:hover {

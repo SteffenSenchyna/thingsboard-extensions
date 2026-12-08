@@ -43,57 +43,6 @@
   color: var(--c-text-neutral-heavy);
 }
 
-// Info icon + hover tooltip (the dashboards' navy pill).
-.lc-info {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  cursor: help;
-  @include form.tb-info-glyph;
-
-  &:hover .lc-info-tip,
-  &:focus .lc-info-tip {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0);
-  }
-}
-
-.lc-info-tip {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  // Shifted left so the caret (below) can sit directly under the 14px icon's
-  // centre (≈7px from the icon's left edge) while staying clear of the corner.
-  left: -10px;
-  // Sized to its text (a short hint doesn't leave room at its end), wrapping past 240px.
-  width: max-content;
-  max-width: 240px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  @include tooltip.tb-tooltip-surface;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.4;
-  white-space: normal;
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(4px);
-  transition: opacity 0.15s ease, transform 0.15s ease;
-  pointer-events: none;
-  z-index: 20;
-
-  // Downward caret pointing at the icon centre below (apex at 11 + 6 = 17px from
-  // the tooltip's left edge → -10 + 17 = 7px from the icon's left edge).
-  &::before {
-    content: "";
-    position: absolute;
-    top: 100%;
-    left: 11px;
-    border: 6px solid transparent;
-    border-top-color: var(--c-tooltip-bg);
-  }
-}
-
 .lc-plot {
   position: relative;
   width: 100%;

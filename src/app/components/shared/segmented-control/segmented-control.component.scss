@@ -23,6 +23,11 @@
   display: inline-flex;
 }
 
+// A phone's page tabs in the IoTA app: the app draws them as pills under its title bar.
+:host(.seg-in-app) {
+  display: none !important;
+}
+
 .seg-group {
   position: relative; // the sliding box's
   display: inline-flex;

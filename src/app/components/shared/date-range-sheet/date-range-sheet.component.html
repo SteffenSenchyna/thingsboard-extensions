@@ -1,7 +1,9 @@
 <!-- UniFi's Time Range card: up from the screen's foot over a dimmed page (a tap on it cancels). -->
 <ng-container *ngIf="rendered">
   <div class="drs-scrim" [class.drs-shown]="shown" (click)="cancelled.emit()"></div>
-  <div class="drs-card" role="dialog" aria-modal="true" [attr.aria-label]="title" [class.drs-shown]="shown" (transitionend)="onTransitionEnd($event)">
+  <!-- Swiped down from anywhere but a pill (while scrolled to its top), it follows the finger; let go far or fast enough, it's cancelled. -->
+  <div #card class="drs-card" role="dialog" aria-modal="true" [attr.aria-label]="title" [class.drs-shown]="shown" (transitionend)="onTransitionEnd($event)"
+       (touchstart)="dragStart($event, card)" (touchmove)="dragMove($event, card)" (touchend)="dragEnd(card)" (touchcancel)="dragEnd(card)">
     <h2 class="drs-title">{{ title }}</h2>
 
     <!-- The quick ranges, ending now (sideways when they don't fit); the one in use outlined — Custom once a pill's changed. -->

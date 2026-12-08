@@ -96,12 +96,18 @@ export interface MobileRailState {
    * while none is. `edit`: a form on it has changes (UniFi's edit bar) — a round X in the back button's place (`cancel`) and a
    * round accent check at the bar's end (`apply`, dimmed unless `canApply`).
    */
-  page: { title: string; edit?: { canApply: boolean } } | null;
+  page: { title: string; edit?: { canApply: boolean }; actions?: MobileRailMenuAction[]; under?: boolean } | null;
   /** A drawer is open over the page shown: the app's title bar and tab bar step out of its way; a `back` command closes it. */
   drawer: boolean;
   /** A card is up from the screen's foot (the Time Range card): the app's tab bar steps out of its way, its title bar stays; a
    *  `back` command closes it. */
   sheet: boolean;
+  /**
+   * The page shown's views ({@link MOBILE_VIEWS}: its pinned segmented control — a list's Table / Map, the alarms' Alarms /
+   * Schedule): the app shows them as pills beside the page's own pill and leaves the page's control out; a `view` command picks
+   * one. Absent or `null` while the page has none (an app from before it reads none).
+   */
+  views?: { options: { id: string; label: string; icon?: string; badge?: number }[]; selected: string } | null;
 }
 
 /**
@@ -109,10 +115,22 @@ export interface MobileRailState {
  * the foot's entry, a title bar button), a title bar button the pieces put there run (`action`), or the back button (`back`:
  * the page or drawer on top closes; no `id`).
  */
-export interface MobileRailCommand {
-  kind: "entry" | "action" | "back" | "apply" | "cancel" | "search";
+/**
+ * A pushed page's title-bar menu ({@link PhoneTitleAction.menu}, the Insights tab's window): its options as `children`, the one
+ * picked `current`. A pick comes back as an `action` command, the option's id its `text`.
+ */
+export interface MobileRailMenuAction {
   id: string;
-  /** `search`: the text in the app's search field (its title bar's, the action `id`'s); "" — cleared, the field closed. */
+  icon: string;
+  label: string;
+  children: { id: string; icon: string; label: string; current?: boolean }[];
+}
+
+export interface MobileRailCommand {
+  kind: "entry" | "action" | "back" | "apply" | "cancel" | "search" | "view";
+  id: string;
+  /** `action` with a text: a pushed page's menu ({@link MobileRailState.page}'s `actions`) picked that option.
+   *  `view`: the id is the view picked ({@link MobileRailState.views}). `search`: the text in the app's search field (its title bar's, the action `id`'s); "" — cleared, the field closed. */
   text?: string;
 }
 
@@ -171,6 +189,44 @@ export const MOBILE_PAGES = {
   /** The top one put there by a piece inside `root` (a dashboard root's rail), if any — of `kind` alone, given one. */
   topWithin(root: Element | null, kind?: MobilePageKind): MobilePage | null {
     return (root && [...pages].reverse().find((p) => root.contains(p.el) && (!kind || p.kind === kind))) || null;
+  },
+  /** How many put there by pieces inside `root` are of `kind`: a page over another (its back leaves a page). */
+  countWithin(root: Element | null, kind: MobilePageKind): number {
+    return root ? pages.filter((p) => root.contains(p.el) && p.kind === kind).length : 0;
+  },
+};
+
+/** A page's views on a phone in the app: its pinned segmented control, drawn by the app as pills ({@link MobileRailState.views}). */
+export interface MobileViews {
+  el: Element;
+  options: () => { id: string; label: string; icon?: string; badge?: number }[];
+  selected: () => string;
+  select: (id: string) => void;
+}
+
+const views: MobileViews[] = [];
+
+/** The pages' views (their pinned segmented controls) while the app draws the title bar; a change tells the app again. */
+export const MOBILE_VIEWS = {
+  /** Put `view` there; the returned function takes it away again. */
+  push(view: MobileViews): () => void {
+    views.push(view);
+    pagesChanged.next();
+    return () => {
+      const at = views.indexOf(view);
+      if (at >= 0) {
+        views.splice(at, 1);
+        pagesChanged.next();
+      }
+    };
+  },
+  /** One put there changed (its options, its pick): the app told again. */
+  changed(): void {
+    pagesChanged.next();
+  },
+  /** The last put there inside `root`, if any. */
+  topWithin(root: Element | null): MobileViews | null {
+    return (root && [...views].reverse().find((v) => root.contains(v.el))) || null;
   },
 };
 
@@ -236,7 +292,7 @@ export function announceMobileRail(rail: object, state: MobileRailState | null):
 export function onMobileRailCommand(rail: object, run: (command: MobileRailCommand) => void): () => void {
   const listener = (event: Event) => {
     const command = (event as CustomEvent<MobileRailCommand>).detail;
-    if (shown === rail && command && typeof command.id === "string" && ["entry", "action", "search", "back", "apply", "cancel"].includes(command.kind)) {
+    if (shown === rail && command && typeof command.id === "string" && ["entry", "action", "search", "back", "apply", "cancel", "view"].includes(command.kind)) {
       run(command);
     }
   };

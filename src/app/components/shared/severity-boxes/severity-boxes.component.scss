@@ -73,7 +73,8 @@ $gap: 8px;
   gap: 6px;
 
   .svb-box {
-    flex: 0 0 auto;
+    // (A list that wants them across its whole width — the alarms' — sets `--svb-pill-flex: 1 1 0`.)
+    flex: var(--svb-pill-flex, 0 0 auto);
     height: 32px;
     padding: 0 14px;
     // (A clear border: the picked one's ring takes no room.)

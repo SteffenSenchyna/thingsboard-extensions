@@ -147,6 +147,7 @@ ThingsBoard through its API).
 | `rules/ui-core.md` | The UI rules in short, the shared pieces' list, labels, toasts, times, component conventions — and which detail file to read for what | any `src/app/**/*.{ts,html,scss}` |
 | `rules/ui/frame-and-navigation.md` | Page frame, rail, standalone vs nested, form vs full width, spacing, unsaved edits, shared dashboard code | `shared/dashboard`, `nav-rail`, `sidebar-layout`, … |
 | `rules/ui/phone-layout.md` | The phone layout | `dashboard-root.directive.ts`, `nav-rail`, `bottom-sheet`, `detail-panel`, … |
+| `rules/ui/mobile-nav.md` | The IoTA app's navigation every app dashboard follows: the fixed bottom bar, pages as pills, views as a list on the page's pill | `mobile-app.ts`, `nav-rail`, `segmented-control`, the dashboards |
 | `rules/ui/tables-and-filters.md` | Filters, sorting, columns, `tb-data-table`, place columns, Settings tables, a panel's lists | `data-table`, `detail-table`, `filter-*`, … |
 | `rules/ui/panels.md` | Side panels: the standard tabs, facts, the trail, sliding | `detail-panel`, `entity-detail-panel`, `panel-trail`, … |
 | `rules/ui/forms-and-controls.md` | Choosing a control, true / false, selects, forms, settings cards, field components, plain labels | `select`, `switch`, `number-box`, `setting-object`, `*-form`, … |

@@ -26,7 +26,7 @@
   </tb-collapsible-card>
   <tb-collapsible-card title="This period vs last" [collapsible]="false" [fill]="true"
                        info="Each figure against the same days of the period before, to the same time">
-    <tb-stat-grid [items]="report.versus" [columns]="1" [fill]="true" [wireframe]="wireframe || report.figures.loading"></tb-stat-grid>
+    <tb-stat-grid [items]="report.versus" [columns]="1" [phoneColumns]="2" [fill]="true" [wireframe]="wireframe || report.figures.loading"></tb-stat-grid>
   </tb-collapsible-card>
 </div>
 

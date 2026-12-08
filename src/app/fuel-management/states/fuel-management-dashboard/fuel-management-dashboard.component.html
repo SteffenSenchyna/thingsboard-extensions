@@ -17,9 +17,7 @@
              scroll — the column's full width whether or not a scrollbar shows — then the filters scrolling under it. -->
         <div *ngIf="page !== 'settings'" class="fm-filters-column">
           <!-- A phone: atop the page instead (below), as QC Lab's views — not in the filters' sheet. -->
-          <tb-segmented-control *ngIf="!phone && pageViews as views" [options]="views" [selected]="view"
-                                [showActiveLabel]="true" [fullWidth]="true" tooltipPosition="below"
-                                (selectedChange)="selectView($event)"></tb-segmented-control>
+          <tb-page-views place="sidebar" [options]="pageViews" [selected]="view" (selectedChange)="selectView($event)"></tb-page-views>
         <div class="fm-filters">
 
           <!-- Stations: the table's search lives here (the table has no header of its own). -->
@@ -171,8 +169,7 @@
 
       <!-- A phone: the page's tab group (Codes: Users | Vehicles, Activity: Pumps | Codes) atop the page, over its list — as QC Lab's
            views; the filters' sheet holds the list's filters alone. -->
-      <tb-segmented-control *ngIf="phone && pageViews as views" class="fm-phone-views" [pinned]="true" [options]="views" [selected]="view" [showActiveLabel]="true"
-                            [fullWidth]="true" tooltipPosition="below" (selectedChange)="selectView($event)"></tb-segmented-control>
+      <tb-page-views place="page" [options]="pageViews" [selected]="view" (selectedChange)="selectView($event)"></tb-page-views>
 
       <!-- Settings: the Organization (the shared product lines / markets / sites), the Applications, the Access (groups, users) and the Account. -->
       <div *ngIf="view === 'settings'" class="fm-view">

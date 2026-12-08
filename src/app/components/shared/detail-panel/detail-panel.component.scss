@@ -164,7 +164,38 @@ $sheet-easing: cubic-bezier(0.2, 0.8, 0.2, 1);
       transition: none;
     }
 
-    // A panel taking another's place (a swap — a panels' trail's tab, a row opening in the panel's place): at once, as on a
+    // A bare page in the app (`bareInApp`): no header — the app's title bar names it, its tabs are the app's pills under that bar —
+// so what comes first (the tab's bar, else the body) keeps the bar's room above it.
+:host-context(.tb-mobile-shell) .dp-panel.dp-bare {
+  .dp-header {
+    display: none;
+  }
+
+  // The bar's room over the body, not above it: the cards scroll on up under the app's title bar, blurred, as a dashboard's do —
+  // not cut off at the bar's foot. The tabs' part (their pills are the app's; what's left of it, the timeframe in the title
+  // bar's menu) sits over the body's top, clear for the touch to reach the cards under it.
+  .dp-tabs:not(:empty) {
+    position: relative;
+    z-index: 1;
+    padding-top: rail.$phone-page-bar-room;
+    pointer-events: none;
+
+    > * {
+      pointer-events: auto;
+    }
+
+    + .dp-body {
+      margin-top: calc(-1 * #{rail.$phone-page-bar-room});
+      padding-top: rail.$phone-page-bar-room;
+    }
+  }
+
+  .dp-tabs:empty + .dp-body {
+    padding-top: calc(#{rail.$phone-page-bar-room} + #{card.$card-stack-gap});
+  }
+}
+
+// A panel taking another's place (a swap — a panels' trail's tab, a row opening in the panel's place): at once, as on a
     // wider screen — it slides only as the first opens and the last closes.
     &.dp-instant {
       transition: none;
@@ -175,7 +206,7 @@ $sheet-easing: cubic-bezier(0.2, 0.8, 0.2, 1);
   // nearer the screen's edge (the phone's inset), its header and tabs with them. A move across is its drag, up and down its body's
   // scroll (anywhere on it).
   .dp-header {
-    padding: calc(#{rail.$phone-bar-room} + 12px) rail.$phone-edge 10px;
+    padding: calc(#{rail.$phone-page-bar-room} + 12px) rail.$phone-edge 10px;
     touch-action: pan-y;
   }
 

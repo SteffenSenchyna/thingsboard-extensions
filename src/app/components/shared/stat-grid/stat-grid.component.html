@@ -26,7 +26,8 @@
 </div>
 
 <ng-template #grid>
-  <div class="sg" [style.grid-template-columns]="'repeat(' + columns + ', minmax(0, 1fr))'">
+  <div class="sg" [class.sg-phone-cols]="!!phoneColumns" [style.--sg-phone-columns]="phoneColumns"
+       [style.grid-template-columns]="'repeat(' + columns + ', minmax(0, 1fr))'">
     <div *ngFor="let s of items; trackBy: trackByLabel" class="sg-item">
       <ng-container *ngTemplateOutlet="figure; context: { $implicit: s }"></ng-container>
     </div>

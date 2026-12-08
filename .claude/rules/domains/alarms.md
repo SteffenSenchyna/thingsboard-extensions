@@ -85,8 +85,8 @@ user's pick).
   that end square and to the cell's edge), on a line under the day numbers (only in a week with a shift), above the alarms
   (one line: no overlaps). A bar is
   an alarm chip's row filled brand blue (the user's pick): the chip's height, radius and 3px edge, the edge `--c-brand-accent`,
-  its 16% tint the fill, a `person` icon in it too, the name cut with "…" (a continued start: no edge); its
-  tooltip the name and days. No z-index: a day's "+N more" list floats over it.
+  its 16% tint the fill, a `person` icon in it too, the name cut with "…" (a continued start: no edge); no
+  tooltip (the user's pick) — its `aria-label` the name and days. No z-index: a day's "+N more" list floats over it.
 - **Editors** (`ScheduleManagement.editor`) — a tenant administrator (every Site), or a user in a role group, of a role with
   `members.edit` (by the group's `additionalInfo.org`: kind, level, scope), of the region (every Site), a market (the Sites
   whose site role groups name it) or a site (that Site). "Create new schedule" opens the shift panel (`tb-alarm-schedule-panel`, in Home's
@@ -104,8 +104,8 @@ user's pick).
   with `tb-ext-confirm-dialog`. A repeat is saved as its shifts (`repeatShifts`: a start every N weeks, the same length, up to
   Until and a year on), sharing a `series` id — nothing the chain reads (it matches plain ranges); the overlap check runs over
   them all, the toast naming the first clash and which repeat. A series' bar has a `repeat` icon after the name. It opens on this week, Monday to Sunday (another
-  month shown: its first week). An editor's click on a day opens the shift covering it, else a new one from that day to its
-  Sunday; a bar's click its shift. A shift overlapping another is refused, the toast naming it ("It overlaps Jane's shift, Dec 7
+  month shown: its first week). A new shift comes from the sidebar's "Create new schedule" (a phone's head "Add schedule") alone —
+  nothing on a day adds one (no click, no hover link: the user's pick); a bar's click opens its shift. A shift overlapping another is refused, the toast naming it ("It overlaps Jane's shift, Dec 7
   – Dec 13, 2026" — `clashOf`). Their sites and users are the Schedule's own `PlantUsersStore` on `scheduleManagementOf`
   (plant-users.ts; an app's Users page's `plantManagementOf` is untouched): the role groups read across the hierarchy with one
   `entityGroupName` entity query; the roles the region group's owner's `accessRoles`. Its users are read lazily (`lazyUsers`,
@@ -125,7 +125,7 @@ user's pick).
   Mountain-time days. A chip, one thin line (22px, the user's pick), with the pills' radius: a severity edge in the severity bar's colour
   (`sch-sev-<rank>`), the start time in the meta style (Mountain time, as its day) and the type in the title style, cut with
   "…" — no device in the cell. An active chip has a light tint of its severity; a cleared
-  one no tint and a softened edge. As many a day as its row holds (`slots`: the row's height less its number and its bars), then "+N more" in
+  one no fill, its edge in the same full colour. As many a day as its row holds (`slots`: the row's height less its number and its bars), then "+N more" in
   the cell (clipped to its row), opening the day's list in a popover floating on the window (`position: fixed`, under the
   link or over it, kept in the window; a scroll closes it), each two lines: the time and type, the device (its label, else its name — `originatorName`)
   muted under them, in full. The page shows once the site's schedule and its first alarms are in; a

@@ -129,7 +129,8 @@ import { homeAppApplication } from "../../../components/shared/dashboard/home-ap
 import { DashboardRootDirective } from "../../../components/shared/dashboard/dashboard-root.directive";
 import { DashboardLoadingComponent, FirstLoad, FirstLoads } from "../../../components/shared/dashboard-loading/dashboard-loading.component";
 import { SkeletonCardComponent } from "../../../components/shared/skeleton-card/skeleton-card.component";
-import { SegmentOption, SegmentedControlComponent } from "../../../components/shared/segmented-control/segmented-control.component";
+import { SegmentOption } from "../../../components/shared/segmented-control/segmented-control.component";
+import { PageViewsComponent } from "../../../components/shared/page-views/page-views.component";
 import { SidebarLayoutComponent } from "../../../components/shared/sidebar-layout/sidebar-layout.component";
 import { StatusPillComponent, StatusPillTone } from "../../../components/shared/status-pill/status-pill.component";
 import { SearchBoxComponent } from "../../../components/shared/search-box/search-box.component";
@@ -524,7 +525,7 @@ const FUEL_APPLICATION = homeAppApplication("fuel");
     StationTotalsComponent,
     StationPumpsComponent,
     SkeletonCardComponent,
-    SegmentedControlComponent,
+    PageViewsComponent,
     SidebarLayoutComponent,
     SettingsSidebarComponent,
     StatusPillComponent,

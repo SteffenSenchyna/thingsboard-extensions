@@ -63,8 +63,8 @@
     </tb-setting-stack>
   </tb-collapsible-card>
 
-  <!-- SHARED_SCOPE device settings (toggles / button groups / inputs). -->
-  <tb-collapsible-card *ngIf="deviceSettings.length" [title]="deviceSettingsTitle">
+  <!-- SHARED_SCOPE device settings (toggles / button groups / inputs). Settings cards stay open: no fold button. -->
+  <tb-collapsible-card *ngIf="deviceSettings.length" [title]="deviceSettingsTitle" [collapsible]="false">
     <tb-setting-stack [formGroup]="form">
       <!-- Boolean toggles, two a row. -->
       <tb-setting-checks *ngIf="toggleSettings.length">
@@ -103,7 +103,7 @@
 
   <!-- SHARED_SCOPE JSON-object attributes (e.g. Calibration, Alarms): the shared setting pieces (tb-setting-stack / -object /
        -field / -divider) — a switch heading each object, folding open its fields. -->
-  <tb-collapsible-card *ngFor="let card of objectCards" [title]="card.title" [info]="card.info || ''">
+  <tb-collapsible-card *ngFor="let card of objectCards" [title]="card.title" [info]="card.info || ''" [collapsible]="false">
     <tb-setting-stack [formGroup]="form">
       <ng-container *ngFor="let grp of card.groups; let first = first">
         <!-- Divider between channel/section configs. -->

@@ -30,7 +30,8 @@ import { SeverityBoxesComponent } from "../../../components/shared/severity-boxe
 import { SeverityBarComponent } from "../../../components/shared/severity-boxes/severity-bar.component";
 import { TB_CUSTOM_TIMEFRAME, TB_WINDOW_TIMEFRAMES, TB_WINDOW_TIMEFRAME_OPTIONS, TimeframePickerComponent } from "../../../components/shared/timeframe-picker/timeframe-picker.component";
 import { DateRangePickerComponent, TbDateRange } from "../../../components/shared/date-range-picker/date-range-picker.component";
-import { SegmentOption, SegmentedControlComponent } from "../../../components/shared/segmented-control/segmented-control.component";
+import { SegmentOption } from "../../../components/shared/segmented-control/segmented-control.component";
+import { PageViewsComponent } from "../../../components/shared/page-views/page-views.component";
 import { SelectComponent } from "../../../components/shared/select/select.component";
 import { SkeletonCardComponent } from "../../../components/shared/skeleton-card/skeleton-card.component";
 import { AlarmScheduleStore } from "../../../components/shared/access/alarm-schedule";
@@ -117,7 +118,7 @@ function titleCase(s: string): string {
     TimeframePickerComponent,
     DateRangePickerComponent,
     TipDirective,
-    SegmentedControlComponent,
+    PageViewsComponent,
     SkeletonCardComponent,
     AlarmScheduleComponent,
   ],

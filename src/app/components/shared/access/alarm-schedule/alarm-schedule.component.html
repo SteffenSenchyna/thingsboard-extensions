@@ -39,9 +39,8 @@
       </div>
     </div>
 
-    <!-- The grid (wider than a phone): the weekdays, then a row a week — its days' numbers, its on-call bars, its days' alarms. An
-         editor's click on a day (not on a chip or a bar) opens the shift there, else a new one from that day (`onDayClick`). -->
-    <div *ngIf="!phone" #calendar class="sch-calendar" [class.sch-busy]="store.alarmsLoading" [class.sch-editable]="store.editor">
+    <!-- The grid (wider than a phone): the weekdays, then a row a week — its days' numbers, its on-call bars, its days' alarms. -->
+    <div *ngIf="!phone" #calendar class="sch-calendar" [class.sch-busy]="store.alarmsLoading">
       <div class="sch-weekdays">
         <span *ngFor="let d of weekdays">{{ d }}</span>
       </div>
@@ -84,13 +83,13 @@
 <ng-template #bar let-b let-list="list">
   <button *ngIf="store.editor; else readBar" type="button" class="sch-bar sch-bar-edit" [class.sch-bar-list]="list"
           [class.sch-bar-before]="b.before && !list" [class.sch-bar-after]="b.after && !list"
-          [style.grid-column]="list ? null : b.col + 1 + ' / span ' + b.span" [attr.aria-label]="'On call: ' + store.nameOf(b.shift.userId)"
-          [tbTip]="barTip(b)" (click)="store.editShift(b.shift)">
+          [style.grid-column]="list ? null : b.col + 1 + ' / span ' + b.span" [attr.aria-label]="'On call: ' + store.nameOf(b.shift.userId) + ', ' + store.shiftDays(b.shift)"
+          (click)="store.editShift(b.shift)">
     <ng-container *ngTemplateOutlet="barContent; context: { $implicit: b, list: list }"></ng-container>
   </button>
   <ng-template #readBar>
     <span class="sch-bar" [class.sch-bar-list]="list" [class.sch-bar-before]="b.before && !list" [class.sch-bar-after]="b.after && !list"
-          [style.grid-column]="list ? null : b.col + 1 + ' / span ' + b.span" [tbTip]="barTip(b)">
+          [style.grid-column]="list ? null : b.col + 1 + ' / span ' + b.span" [attr.aria-label]="'On call: ' + store.nameOf(b.shift.userId) + ', ' + store.shiftDays(b.shift)">
       <ng-container *ngTemplateOutlet="barContent; context: { $implicit: b, list: list }"></ng-container>
     </span>
   </ng-template>

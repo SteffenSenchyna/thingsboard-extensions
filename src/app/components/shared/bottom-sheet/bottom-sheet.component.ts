@@ -124,6 +124,20 @@ export class BottomSheetComponent implements AfterViewInit, OnChanges, OnDestroy
    * bar stay (its Alarms tab lit), no back, no swipe; another tab, or the app's back, closes it.
    */
   @HostBinding("class.bs-tab") @Input() tab = false;
+  /**
+   * From the bottom: a tall sheet, as iOS's page sheet — the screen's height but the title bar's (the IoTA app's title bar, its pills
+   * too, stays showing over it, washed), its top corners rounded; in the app a card up from the foot (`kind: "sheet"`: the tab bar
+   * steps aside, a tap on the title bar's wash or the app's back closes it). Dragged down from its header, or its content at its top,
+   * it closes (the filters' sheet).
+   */
+  @HostBinding("class.bs-tall") @Input() tall = false;
+  /**
+   * With `[tall]`: the whole screen, from just under the status bar — over the IoTA app's title bar too, which steps out of the way
+   * as for a drawer (`kind: "drawer"`): a compose sheet (an alarm's comment).
+   */
+  @HostBinding("class.bs-full") @Input() full = false;
+  /** No drag to close, and no grab handle: its close button (or Escape) alone — a compose sheet, its text kept from a stray swipe. */
+  @HostBinding("class.bs-fixed") @Input() fixed = false;
   /** Dismissed: a tap off it, its close button, Escape or a drag down (from the right: rightwards). */
   @Output() closed = new EventEmitter<void>();
 
@@ -225,10 +239,11 @@ export class BottomSheetComponent implements AfterViewInit, OnChanges, OnDestroy
    * comes back.
    */
   private syncPushed(gone = false): void {
-    const up = this.open && (this.pushed || this.drawer) && !gone;
+    const tall = this.tall && !this.fromRight;
+    const up = this.open && (this.pushed || this.drawer || tall) && !gone;
     if (up && !this.unpush) {
       this.unpush = MOBILE_PAGES.push({
-        kind: this.tab ? "tab" : this.pushed ? "page" : "drawer",
+        kind: this.tab ? "tab" : this.pushed ? "page" : tall && !this.full ? "sheet" : "drawer",
         title: this.title,
         el: this.host,
         close: () => this.zone.run(() => this.closed.emit()),
@@ -273,7 +288,7 @@ export class BottomSheetComponent implements AfterViewInit, OnChanges, OnDestroy
     };
     const start = (fromBody: boolean) => (e: TouchEvent) => {
       // From the bottom, the content's drag starts at its top only; from the right, any (a move across tells it apart).
-      if (!this.open || this.tab || e.touches.length !== 1 || (fromBody && !this.fromRight && scrolled(e.target))) {
+      if (!this.open || this.tab || this.fixed || e.touches.length !== 1 || (fromBody && !this.fromRight && scrolled(e.target))) {
         return;
       }
       const { clientX: x, clientY: y } = e.touches[0];

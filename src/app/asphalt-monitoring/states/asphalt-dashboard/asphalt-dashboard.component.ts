@@ -67,7 +67,8 @@ import { homeAppApplication } from "../../../components/shared/dashboard/home-ap
 import { DashboardRootDirective } from "../../../components/shared/dashboard/dashboard-root.directive";
 import { DashboardLoadingComponent, FirstLoad } from "../../../components/shared/dashboard-loading/dashboard-loading.component";
 import { SectionNavComponent } from "../../../components/shared/section-nav/section-nav.component";
-import { SegmentOption, SegmentedControlComponent } from "../../../components/shared/segmented-control/segmented-control.component";
+import { SegmentOption } from "../../../components/shared/segmented-control/segmented-control.component";
+import { PageViewsComponent } from "../../../components/shared/page-views/page-views.component";
 import { SidebarLayoutComponent } from "../../../components/shared/sidebar-layout/sidebar-layout.component";
 import { StateTimelineComponent, StateTimelineState } from "../../../components/shared/state-timeline/state-timeline.component";
 import { StatusPillComponent } from "../../../components/shared/status-pill/status-pill.component";
@@ -170,7 +171,7 @@ function burnerStateRank(state: { fault: boolean | null } | undefined): number |
   imports: [
     CommonModule,
     SharedModule,
-    SegmentedControlComponent,
+    PageViewsComponent,
     AlarmListComponent,
     AlarmPanelComponent,
     AsphaltReportsComponent,

@@ -74,7 +74,8 @@ import { LOCATION_KEYS, NamedAsset, loadOrganizationNames } from "../../../compo
 import { siteFilterTree, siteTreeIds } from "../../../components/shared/organization/organization.models";
 import { keepsSidePanelOpen } from "../../../components/shared/detail-panel/side-panel-outside-click";
 import { EntityDetailPanelComponent, HISTORY_TAB, INSIGHTS_TAB, SETTINGS_TAB } from "../../../components/shared/entity-detail-panel/entity-detail-panel.component";
-import { SegmentOption, SegmentedControlComponent } from "../../../components/shared/segmented-control/segmented-control.component";
+import { SegmentOption } from "../../../components/shared/segmented-control/segmented-control.component";
+import { PageViewsComponent } from "../../../components/shared/page-views/page-views.component";
 import { TB_CUSTOM_TIMEFRAME, TB_WINDOW_TIMEFRAMES, TB_WINDOW_TIMEFRAME_OPTIONS, TimeframePickerComponent } from "../../../components/shared/timeframe-picker/timeframe-picker.component";
 import { CheckFilterComponent } from "../../../components/shared/check-filter/check-filter.component";
 import type { TrendPoint } from "../../../components/shared/trend-chart/trend-chart.component";
@@ -301,7 +302,7 @@ function probeTrouble(ts: Record<string, { value?: unknown } | undefined>, chann
   imports: [
     CommonModule,
     SharedModule,
-    SegmentedControlComponent,
+    PageViewsComponent,
     DataTableComponent,
     TableLinksComponent,
     DataTableCellDirective,

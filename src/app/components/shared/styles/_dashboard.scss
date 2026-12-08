@@ -98,6 +98,11 @@ $frame-padding: 16px;
       --tb-page-min-height: auto;
       // Its cards rounder, as UniFi's inset cards.
       --tb-card-radius: #{card.$phone-card-radius};
+
+      // On light, a grey canvas under the white cards (`theme.$canvas-light-phone`).
+      &:not(.dark) {
+        --c-bg-neutral-min: #{theme.$canvas-light-phone};
+      }
     }
 
     // A phone: the main column is the page's one scroll, from the screen's top — its content starting under the title bar (the

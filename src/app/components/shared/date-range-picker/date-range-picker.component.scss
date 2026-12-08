@@ -33,7 +33,9 @@ $day: 28px;
 // the small "Starts at" / "Ends at" labels.
 $text-size: 13px;
 $label-size: 11px;
-$band: color-mix(in srgb, var(--c-bg-brand-normal) 22%, transparent);
+// The picked days' blue is the brand accent (light in dark mode, the user's pick), the text on it dark there.
+$band: color-mix(in srgb, var(--c-brand-accent) 22%, transparent);
+$on-accent: light-dark(#fff, var(--c-bg-neutral-min));
 
 .tbdr {
   @include card.tb-card-shell(0);
@@ -177,12 +179,12 @@ $band: color-mix(in srgb, var(--c-bg-brand-normal) 22%, transparent);
   }
 
   &.in {
-    color: var(--c-text-brand-normal);
+    color: var(--c-brand-accent);
   }
 
   &.edge {
-    background: var(--c-bg-brand-normal);
-    color: #fff;
+    background: var(--c-brand-accent);
+    color: $on-accent;
   }
 
   &:disabled {
@@ -320,8 +322,8 @@ $field-font: Inter, Lato, Arial, sans-serif;
   }
 
   &:focus {
-    background: var(--c-text-brand-semilight);
-    color: #fff;
+    background: var(--c-brand-accent);
+    color: $on-accent;
   }
 }
 

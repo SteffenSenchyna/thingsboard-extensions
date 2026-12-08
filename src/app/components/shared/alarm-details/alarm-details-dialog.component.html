@@ -1,7 +1,79 @@
 <!-- An alarm's details: its type over its device (no severity pill — the user's pick, 7 December 2026; the facts have it); the facts, the assignee, the activity;
-     Acknowledge and Clear at the foot (for who may change alarms). -->
+     Acknowledge and Clear at the foot (for who may change alarms). In the IoTA app on a phone (`asPage`) it's a page pushed over the
+     dashboard instead (a `tb-detail-panel`: the app's title bar its back button and the alarm's type), Acknowledge and Clear under
+     the facts and the activity. -->
+<tb-detail-panel *ngIf="asPage; else asDialog" [open]="open && !!alarm" [pageTitle]="alarm?.type || ''" [title]="alarm?.type || ''"
+                 [bareInApp]="true" (closed)="close()">
+  <!-- Its actions (Acknowledge, Comment, Clear) are the app's title bar's "…" menu (`syncActionMenu`). -->
+  <div #pageBody class="adt-page">
+    <ng-container *ngTemplateOutlet="body"></ng-container>
+  </div>
+</tb-detail-panel>
+
+<!-- The page's sheets, up from the foot as the filters': the assignee's pick, and a comment's whole-screen box. -->
+<ng-container *ngIf="asPage">
+  <tb-bottom-sheet [tall]="true" icon="person" title="Assignee" [subtitle]="alarm?.type || ''" [open]="assigneeOpen"
+                   (closed)="assigneeOpen = false">
+    <div class="adt-sheet">
+      <input class="adt-sheet-search" type="search" name="assigneeSearch" placeholder="Search" autocomplete="off" data-1p-ignore
+             [(ngModel)]="assigneeSearch" />
+      <div class="adt-pick-list">
+        <button *ngFor="let o of assigneeList; trackBy: trackByValue" type="button" class="adt-pick" [disabled]="busy"
+                (click)="pickAssignee(o.value)">
+          <span class="adt-pick-label">{{ o.label }}</span>
+          <mat-icon *ngIf="o.value === assigneeId" class="adt-pick-check">check</mat-icon>
+        </button>
+      </div>
+    </div>
+  </tb-bottom-sheet>
+  <tb-bottom-sheet [tall]="true" [full]="true" [fixed]="true" icon="chat_bubble" title="Add comment" [subtitle]="alarm?.type || ''"
+                   [open]="commentOpen" (closed)="closeComment()">
+    <div class="adt-sheet adt-sheet-fill">
+      <div class="adt-compose-bar">
+        <button type="button" class="adt-compose-close" aria-label="Close" (click)="closeComment()"><mat-icon>close</mat-icon></button>
+        <div class="adt-compose-title">Add comment</div>
+        <button type="button" class="adt-submit" [disabled]="busy || !comment.trim()" (click)="postComment()">Submit</button>
+      </div>
+      <textarea #commentBox class="adt-comment-area" name="commentText" placeholder="Write a comment" data-1p-ignore
+                [(ngModel)]="comment" [disabled]="busy"></textarea>
+    </div>
+  </tb-bottom-sheet>
+  <!-- Asked first, as an iOS alert over the whole screen and its sheets: the assignee picked, and a comment written then closed. -->
+  <ng-container *ngIf="alert as a">
+    <div class="adt-alert-scrim" aria-hidden="true" (click)="cancelAlert()"></div>
+    <div class="adt-alert" role="alertdialog" [style.top.px]="alertMid" aria-modal="true" [attr.aria-label]="a.heading">
+      <div class="adt-alert-text">
+        <div class="adt-alert-heading">{{ a.heading }}</div>
+        <div class="adt-alert-message">{{ a.message }}</div>
+      </div>
+      <div class="adt-alert-actions">
+        <button type="button" class="adt-alert-btn" (click)="cancelAlert()">{{ a.cancel }}</button>
+        <button type="button" class="adt-alert-btn adt-alert-confirm" [class.adt-alert-danger]="a.danger" (click)="confirmAlert()">
+          {{ a.confirm }}
+        </button>
+      </div>
+    </div>
+  </ng-container>
+</ng-container>
+
+<ng-template #asDialog>
 <tb-ext-dialog [open]="open && !!alarm" icon="notifications" [heading]="alarm?.type || ''" [subtitle]="alarm?.originatorName || ''"
                [narrow]="true" [fit]="true" (closed)="close()">
+  <ng-container *ngTemplateOutlet="body"></ng-container>
+
+  <button *ngIf="!loading && canWrite && alarm && !alarm.acknowledged && !alarm.cleared" dialog-footer type="button" class="adt-ack" [disabled]="busy"
+          (click)="acknowledge()">
+    <mat-icon>check</mat-icon>
+    Acknowledge
+  </button>
+  <button *ngIf="!loading && canWrite && alarm && !alarm.cleared" dialog-footer type="button" class="adt-clear" [disabled]="busy" (click)="clear()">
+    <mat-icon>close</mat-icon>
+    Clear
+  </button>
+</tb-ext-dialog>
+</ng-template>
+
+<ng-template #body>
   <div *ngIf="alarm" class="adt-body">
     <tb-detail-card [wireframe]="loading" [wireframeRows]="wireframeRows">
       <tb-detail-row label="Originator">
@@ -21,9 +93,13 @@
       <tb-detail-row *ngIf="acknowledgedAt" label="Acknowledged">{{ acknowledgedAt }}</tb-detail-row>
       <tb-detail-row *ngIf="alarm.detailsData" label="Details" [stacked]="alarm.detailsData.length > 24">{{ alarm.detailsData }}</tb-detail-row>
       <tb-detail-row label="Assignee" [divider]="true">
-        <tb-select *ngIf="canWrite; else assigneeText" class="adt-assignee" [options]="assigneeOptions" [searchable]="true"
+        <!-- The app's page: the name and a chevron; a tap opens the assignee's sheet. -->
+        <button *ngIf="asPage && canWrite" type="button" class="adt-assignee-link" [disabled]="busy" (click)="openAssignee()">
+          <span>{{ assigneeName }}</span><mat-icon>chevron_right</mat-icon>
+        </button>
+        <tb-select *ngIf="!asPage && canWrite; else assigneeText" class="adt-assignee" [options]="assigneeOptions" [searchable]="true"
                    label="Assignee" [ngModel]="assigneeId" (ngModelChange)="setAssignee($event)" [disabled]="busy"></tb-select>
-        <ng-template #assigneeText>{{ assigneeName }}</ng-template>
+        <ng-template #assigneeText><ng-container *ngIf="!canWrite">{{ assigneeName }}</ng-container></ng-template>
       </tb-detail-row>
     </tb-detail-card>
 
@@ -31,7 +107,7 @@
     <tb-skeleton-card *ngIf="(loading || activityLoading) && !activity.length; else timeline" kind="list" [rows]="4"></tb-skeleton-card>
     <ng-template #timeline>
       <tb-collapsible-card title="Activity" [collapsible]="false">
-        <form *ngIf="canWrite" class="adt-comment" (submit)="$event.preventDefault(); postComment()">
+        <form *ngIf="canWrite && !asPage" class="adt-comment" (submit)="$event.preventDefault(); postComment()">
           <input class="adt-comment-input" type="text" name="comment" placeholder="Add a comment" autocomplete="off" data-1p-ignore
                  [(ngModel)]="comment" [disabled]="busy" (keydown)="onCommentKey($event)" />
           <button type="submit" class="adt-send" [disabled]="busy || !comment.trim()" aria-label="Post comment" [tbTip]="'Post'">
@@ -42,14 +118,4 @@
       </tb-collapsible-card>
     </ng-template>
   </div>
-
-  <button *ngIf="!loading && canWrite && alarm && !alarm.acknowledged && !alarm.cleared" dialog-footer type="button" class="adt-ack" [disabled]="busy"
-          (click)="acknowledge()">
-    <mat-icon>check</mat-icon>
-    Acknowledge
-  </button>
-  <button *ngIf="!loading && canWrite && alarm && !alarm.cleared" dialog-footer type="button" class="adt-clear" [disabled]="busy" (click)="clear()">
-    <mat-icon>close</mat-icon>
-    Clear
-  </button>
-</tb-ext-dialog>
+</ng-template>

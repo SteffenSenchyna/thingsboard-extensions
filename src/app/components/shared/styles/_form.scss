@@ -77,13 +77,15 @@ $info-icon-size-phone: 18px;
 /// UniFi's, as the IoTA app's app picker draws its own: the filters' drawer's, the alarms page's (`[capsule]`).
 $search-capsule-height: 44px;
 $phone-fill: var(--c-bg-neutral-extralight);
+// The search capsule's: on light a grey a step under the phone's grey canvas (UniFi's), the cards' colour on dark.
+$phone-search-fill: light-dark(var(--c-bg-neutral-semilight), var(--c-bg-neutral-extralight));
 
 @mixin tb-search-capsule {
   height: $search-capsule-height;
   padding: 0 14px;
   border: 0;
   border-radius: $search-capsule-height * 0.5;
-  background: $phone-fill;
+  background: $phone-search-fill;
 
   input {
     font-size: 17px;

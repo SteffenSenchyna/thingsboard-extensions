@@ -52,7 +52,11 @@ export function chartTooltipStyle(styles: CSSStyleDeclaration): Record<string, u
  * never `off` ECharts' own events.
  */
 export function hideChartTooltipOnLeave(
-  chart: { dispatchAction: (action: Record<string, unknown>) => void; isDisposed?: () => boolean },
+  chart: {
+    dispatchAction: (action: Record<string, unknown>) => void;
+    isDisposed?: () => boolean;
+    containPixel?: (finder: unknown, point: number[]) => boolean;
+  },
   el: HTMLElement
 ): void {
   let io: IntersectionObserver | null = null;
@@ -91,6 +95,116 @@ export function hideChartTooltipOnLeave(
     });
     io.observe(el);
   }
+  holdForChartTooltip(chart, el);
+}
+
+/** A finger held this long (ms) on a chart's plot shows its tooltip; a move this far (px) first is a scroll, not a hold. */
+const TOOLTIP_HOLD_MS = 350;
+const TOOLTIP_HOLD_SLOP_PX = 8;
+
+/**
+ * A finger on a chart's plot (a phone): its tooltip only once the finger has been held there a moment (iOS Stocks' charts), not
+ * at the first touch — a touch that moves first scrolls the page, a quick tap does nothing. Once shown, it follows the finger (the
+ * page stays put) and goes as the finger lifts. ECharts reads a phone's touches as touch events (never pointer ones off Edge): a
+ * touch on the plot is kept from it, on the chart's element, the tooltip moved by this instead; one off the plot (a legend's)
+ * reaches it as ever.
+ */
+function holdForChartTooltip(
+  chart: { dispatchAction: (action: Record<string, unknown>) => void; containPixel?: (finder: unknown, point: number[]) => boolean },
+  el: HTMLElement
+): void {
+  let timer = 0;
+  /** The touch being held (not yet a hold, or a hold): where it started, on the chart; none: no touch gated. */
+  let start: { x: number; y: number } | null = null;
+  let held = false;
+  /** The touch moved before it was held: the page's scroll, to its end. */
+  let scrolling = false;
+  /** Where the finger is now, on the chart. */
+  let last = { x: 0, y: 0 };
+  const at = (t: Touch) => {
+    const box = el.getBoundingClientRect();
+    return { x: t.clientX - box.left, y: t.clientY - box.top };
+  };
+  const onPlot = (p: { x: number; y: number }) => {
+    try {
+      return !!chart.containPixel?.({ gridIndex: 0 }, [p.x, p.y]);
+    } catch {
+      return false; // no grid (a doughnut): its own touches as ever
+    }
+  };
+  // A held finger is the chart's, not the page's: no text selection, loupe or callout (iOS's long press).
+  el.style.setProperty("-webkit-user-select", "none");
+  el.style.setProperty("user-select", "none");
+  el.style.setProperty("-webkit-touch-callout", "none");
+  /** Where the touch started: its later moves and its end go to it alone — even once ECharts has redrawn it out of the page. */
+  let target: EventTarget | null = null;
+  const reset = () => {
+    clearTimeout(timer);
+    target?.removeEventListener("touchmove", onMove as EventListener);
+    target?.removeEventListener("touchend", onEnd as EventListener);
+    target?.removeEventListener("touchcancel", onEnd as EventListener);
+    target = null;
+    start = null;
+    held = false;
+    scrolling = false;
+  };
+  const onMove = (e: TouchEvent) => {
+    if (!start || e.touches.length !== 1) {
+      return;
+    }
+    last = at(e.touches[0]);
+    e.stopPropagation();
+    if (held) {
+      // The tooltip follows the finger; the page doesn't scroll under it.
+      e.preventDefault();
+      chart.dispatchAction({ type: "showTip", x: last.x, y: last.y });
+    } else if (!scrolling && Math.hypot(last.x - start.x, last.y - start.y) > TOOLTIP_HOLD_SLOP_PX) {
+      // A scroll: no hold now, and ECharts still sees none of it (it would show its tooltip as the finger passes).
+      scrolling = true;
+      clearTimeout(timer);
+    }
+  };
+  const onEnd = (e: TouchEvent) => {
+    if (held) {
+      // Its box and its axis line both (the line stays up after a `hideTip` alone).
+      chart.dispatchAction({ type: "hideTip" });
+      chart.dispatchAction({ type: "updateAxisPointer", currTrigger: "leave" });
+    }
+    // ECharts never saw the touch; nor does it see the mouse events a browser makes of a tap after.
+    e.stopPropagation();
+    if (e.cancelable && !scrolling) {
+      e.preventDefault();
+    }
+    reset();
+  };
+  el.addEventListener(
+    "touchstart",
+    (e) => {
+      reset();
+      if (e.touches.length !== 1) {
+        return;
+      }
+      const p = at(e.touches[0]);
+      if (!onPlot(p)) {
+        return;
+      }
+      start = p;
+      last = p;
+      e.stopPropagation();
+      target = e.target;
+      target?.addEventListener("touchmove", onMove as EventListener, { passive: false });
+      target?.addEventListener("touchend", onEnd as EventListener, { passive: false });
+      target?.addEventListener("touchcancel", onEnd as EventListener, { passive: false });
+      timer = window.setTimeout(() => {
+        if (!start) {
+          return;
+        }
+        held = true;
+        chart.dispatchAction({ type: "showTip", x: last.x, y: last.y });
+      }, TOOLTIP_HOLD_MS);
+    },
+    { capture: true, passive: true }
+  );
 }
 
 /**

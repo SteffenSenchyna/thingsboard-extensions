@@ -1161,6 +1161,20 @@ mat-icon.dt-empty-icon {
   min-width: 0;
 }
 
+// The row's icon (an iconOf name: a device's profile icon) as tall as the name and its muted line (.cell-meta) beside it on a
+// phone, as a phone's own lists' — not the wide table's 16px glyph, lost next to two lines.
+:host-context(.tb-phone) .dt-icon-line:has(.cell-meta),
+.dt-pn-name .dt-icon-line {
+  gap: 12px;
+
+  > mat-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 28px;
+    line-height: 28px;
+  }
+}
+
 .dt-pn-badge {
   display: inline-flex;
   flex: 0 0 auto;

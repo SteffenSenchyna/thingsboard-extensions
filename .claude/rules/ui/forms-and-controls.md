@@ -229,7 +229,8 @@ native date input's value; `future`, `min`) or `mode="range"`
 (`TbDateRange`). Nothing picked shows a blank box, as a select, or what the
 empty value means (`placeholder="Never"`). It opens the dashboards' one
 calendar, `tb-date-range-picker` (a range, or `mode="day"`: one month, a
-day), through `tb-date-picker-host` — placed in the dashboard root of
+day — its picked days, range and focused segment in `--c-brand-accent`, light blue in dark mode with dark text on it, the
+user's pick), through `tb-date-picker-host` — placed in the dashboard root of
 every dashboard with a date field, so no side panel clips it.
 
 ## File fields

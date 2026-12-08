@@ -26,6 +26,7 @@ export * from "./dialog/dialog.component";
 export * from "./widget-header/widget-header.component";
 export * from "./trend-chart/trend-chart.component";
 export * from "./segmented-control/segmented-control.component";
+export * from "./page-views/page-views.component";
 export * from "./map-card/map-card.component";
 export * from "./detail-panel/detail-panel.component";
 export * from "./entity-detail-panel/entity-detail-panel.component";

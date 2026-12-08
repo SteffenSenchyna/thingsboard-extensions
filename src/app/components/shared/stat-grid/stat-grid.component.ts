@@ -126,6 +126,8 @@ export interface StatAction {
 export class StatGridComponent implements OnChanges {
   @Input() items: StatItem[] = [];
   @Input() columns = 2;
+  /** On a phone: this many columns instead (none: {@link columns} there too) — a Reports page's This period vs last, two by two. */
+  @Input() phoneColumns: number | null = null;
   /** The strip's headline figure (none: a plain grid of figures). */
   @Input() headline: StatHeadline | null = null;
 

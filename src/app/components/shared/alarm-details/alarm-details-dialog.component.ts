@@ -14,7 +14,7 @@
 /// limitations under the License.
 ///
 
-import { ChangeDetectorRef, Component, DestroyRef, Input, inject } from "@angular/core";
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, Input, NgZone, ViewChild, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { Subscription, forkJoin, of } from "rxjs";
@@ -22,6 +22,11 @@ import { catchError } from "rxjs/operators";
 import { SharedModule } from "@shared/public-api";
 import { WidgetContext } from "@home/models/widget-component.models";
 import { DialogComponent } from "../dialog/dialog.component";
+import { DetailPanelComponent } from "../detail-panel/detail-panel.component";
+import { BottomSheetComponent } from "../bottom-sheet/bottom-sheet.component";
+import { PHONE_TITLE_ACTIONS, PhoneTitleAction } from "../dashboard/phone-title-actions";
+import { inMobileShell } from "../dashboard/mobile-app";
+import { isPhoneLayout } from "../dashboard/dashboard-root.directive";
 import { DetailCardComponent, DetailRowComponent } from "../detail-rows/detail-rows.component";
 import { SeverityBarComponent } from "../severity-boxes/severity-bar.component";
 import { SelectComponent, TbSelectOption } from "../select/select.component";
@@ -80,6 +85,8 @@ const UNASSIGNED = "__unassigned";
     CommonModule,
     SharedModule,
     DialogComponent,
+    DetailPanelComponent,
+    BottomSheetComponent,
     DetailCardComponent,
     DetailRowComponent,
     SeverityBarComponent,
@@ -96,6 +103,32 @@ export class AlarmDetailsDialogComponent {
 
   /** The alarm shown (null: closed). */
   alarm: AlarmListItem | null = null;
+  /** In the IoTA app on a phone: a page pushed over the dashboard (`tb-detail-panel`), not a dialog — set as it opens. */
+  asPage = false;
+  /** The page's sheets: the assignee's pick (its search), and a comment's box. */
+  assigneeOpen = false;
+  assigneeSearch = "";
+  commentOpen = false;
+  /** What's asked first (an iOS alert): the assignee picked in the sheet, or a comment written then closed. */
+  alert: {
+    heading: string;
+    message: string;
+    cancel: string;
+    confirm: string;
+    danger?: boolean;
+    run: () => void;
+  } | null = null;
+  /**
+   * The alert's middle in the app: the screen's, not the page's — the page is shorter while the keyboard is up, and the alert
+   * would jump down as it goes. Null elsewhere (the page's middle).
+   */
+  get alertMid(): number | null {
+    return this.asPage && typeof screen !== "undefined" ? screen.height / 2 : null;
+  }
+  @ViewChild("pageBody") private pageBody?: ElementRef<HTMLElement>;
+  @ViewChild("commentBox") private commentBox?: ElementRef<HTMLTextAreaElement>;
+  private actionMenu: PhoneTitleAction | null = null;
+  private removeActionMenu: (() => void) | null = null;
   open = false;
   canWrite = false;
   loading = false;
@@ -117,6 +150,12 @@ export class AlarmDetailsDialogComponent {
   private openTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly cd = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+  private readonly zone = inject(NgZone);
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.removeActionMenu?.());
+  }
 
   show(alarm: AlarmListItem, handlers: AlarmDetailsHandlers): void {
     const ctx = this.ctx;
@@ -124,6 +163,7 @@ export class AlarmDetailsDialogComponent {
       return;
     }
     this.runCloseListeners();
+    this.asPage = inMobileShell() && isPhoneLayout(this.host);
     this.alarm = { ...alarm };
     this.handlers = handlers;
     // Opened once everything is in (its facts, assignees, activity and permissions together), so nothing pops in after; a slow
@@ -179,6 +219,7 @@ export class AlarmDetailsDialogComponent {
         this.clearOpenTimer();
         this.open = true;
         this.cd.detectChanges();
+        this.syncActionMenu();
       });
   }
 
@@ -197,6 +238,10 @@ export class AlarmDetailsDialogComponent {
   close(): void {
     this.clearOpenTimer();
     this.open = false;
+    this.assigneeOpen = false;
+    this.commentOpen = false;
+    this.alert = null;
+    this.syncActionMenu();
     this.reads?.unsubscribe();
     this.handlers = null;
     this.runCloseListeners();
@@ -312,6 +357,7 @@ export class AlarmDetailsDialogComponent {
         next: () => {
           this.busy = false;
           this.comment = "";
+          this.commentOpen = false;
           this.readActivity();
         },
         error: (err) => this.failed(err, "Couldn't add the comment"),
@@ -390,6 +436,131 @@ export class AlarmDetailsDialogComponent {
     this.handlers?.changed(this.alarm, change);
     this.buildActivity();
     this.cd.detectChanges();
+    this.syncActionMenu();
+  }
+
+  /**
+   * The app's page: its actions as the title bar's "…" menu ({@link PhoneTitleAction.menu}) — Acknowledge (till it is), Comment,
+   * Clear (till it is) — for who may change alarms; none while it loads, closed or as a dialog.
+   */
+  private syncActionMenu(): void {
+    const el = this.pageBody?.nativeElement;
+    const alarm = this.alarm;
+    const options =
+      this.asPage && this.open && el && alarm && this.canWrite && !this.loading
+        ? [
+            ...(!alarm.acknowledged && !alarm.cleared ? [{ id: "ack", label: "Acknowledge", icon: "check_circle" }] : []),
+            { id: "comment", label: "Comment", icon: "chat_bubble" },
+            ...(!alarm.cleared ? [{ id: "clear", label: "Clear", icon: "close" }] : []),
+          ]
+        : [];
+    if (!options.length || !el) {
+      this.removeActionMenu?.();
+      this.removeActionMenu = null;
+      this.actionMenu = null;
+      return;
+    }
+    if (this.actionMenu?.el === el && this.actionMenu.menu) {
+      this.actionMenu.menu.options = options;
+      PHONE_TITLE_ACTIONS.update();
+      return;
+    }
+    this.removeActionMenu?.();
+    this.actionMenu = {
+      id: "alarm-actions",
+      icon: "more_horiz",
+      label: "Actions",
+      el,
+      run: () => undefined,
+      menu: { options, selected: "", pick: (id) => this.zone.run(() => this.runAction(id)) },
+    };
+    this.removeActionMenu = PHONE_TITLE_ACTIONS.add(this.actionMenu);
+  }
+
+  private runAction(id: string): void {
+    if (id === "ack") {
+      this.acknowledge();
+    } else if (id === "clear") {
+      this.clear();
+    } else if (id === "comment") {
+      this.commentOpen = true;
+      this.cd.detectChanges();
+      // The keyboard up with the box, once the sheet's in.
+      setTimeout(() => this.commentBox?.nativeElement.focus(), 350);
+    }
+    this.cd.markForCheck();
+  }
+
+  openAssignee(): void {
+    this.assigneeSearch = "";
+    this.assigneeOpen = true;
+  }
+
+  /** The assignee's sheet: everyone who may be (nobody first), those matching the search. */
+  get assigneeList(): TbSelectOption[] {
+    const q = this.assigneeSearch.trim().toLowerCase();
+    return q ? this.assigneeOptions.filter((o) => o.label.toLowerCase().includes(q)) : this.assigneeOptions;
+  }
+
+  trackByValue(_: number, o: TbSelectOption): string {
+    return o.value;
+  }
+
+  /** A pick in the assignee's sheet: the same one closes it; another is asked first. */
+  pickAssignee(value: string): void {
+    if (value === this.assigneeId) {
+      this.assigneeOpen = false;
+      this.cd.detectChanges();
+      return;
+    }
+    const type = this.alarm?.type || "this alarm";
+    const name = this.assigneeOptions.find((o) => o.value === value)?.label ?? "";
+    const run = (): void => {
+      this.assigneeOpen = false;
+      this.setAssignee(value);
+    };
+    this.alert =
+      value === UNASSIGNED
+        ? { heading: "Unassign alarm?", message: `${type} will have no assignee.`, cancel: "Cancel", confirm: "Unassign", run }
+        : { heading: "Assign alarm?", message: `Assign ${type} to ${name}.`, cancel: "Cancel", confirm: "Assign", run };
+    this.cd.detectChanges();
+  }
+
+  cancelAlert(): void {
+    this.alert = null;
+    this.cd.detectChanges();
+  }
+
+  confirmAlert(): void {
+    const run = this.alert?.run;
+    this.alert = null;
+    run?.();
+    this.cd.detectChanges();
+  }
+
+  /** The comment sheet's X, a swipe down or the app's back: with words written, asked first. */
+  closeComment(): void {
+    if (this.comment.trim() && !this.busy) {
+      this.alert = {
+        heading: "Discard comment?",
+        message: "What you've written will be lost.",
+        cancel: "Keep writing",
+        confirm: "Discard",
+        danger: true,
+        run: () => this.discardComment(),
+      };
+      // The keyboard goes as the alert comes, not after it.
+      this.commentBox?.nativeElement.blur();
+    } else {
+      this.commentOpen = false;
+    }
+    this.cd.detectChanges();
+  }
+
+  discardComment(): void {
+    this.comment = "";
+    this.commentOpen = false;
+    this.cd.detectChanges();
   }
 
   private failed(err: unknown, title: string): void {
@@ -427,15 +598,20 @@ export function registerAlarmDetails(host: Element, dialog: () => AlarmDetailsDi
   HOSTS.set(host, dialog);
 }
 
-/** The details dialog nearest above an element: a child of one of its ancestors (its dashboard root's `tb-alarm-panel`). */
+/**
+ * The details dialog for an element: the outermost dashboard root's above it (a child of one of its ancestors, that root's
+ * `tb-alarm-panel`). A nested app (QC Lab in Home) has a root and an alarm panel of its own, but its rows open Home's dialog, so
+ * the card sits where Home's Alarms page puts it (centred on the whole dashboard, not on the app's area right of the menu).
+ */
 export function findAlarmDetails(from: HTMLElement): AlarmDetailsDialogComponent | null {
+  let found: AlarmDetailsDialogComponent | null = null;
   for (let el = from.parentElement; el; el = el.parentElement) {
     for (const child of Array.from(el.children)) {
       const dialog = child.tagName === "TB-ALARM-PANEL" ? HOSTS.get(child)?.() : undefined;
       if (dialog) {
-        return dialog;
+        found = dialog;
       }
     }
   }
-  return null;
+  return found;
 }

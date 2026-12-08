@@ -131,11 +131,6 @@ export class AlarmScheduleComponent implements AfterViewInit, OnDestroy {
     return `${n} alarm${n === 1 ? "" : "s"} · ${this.store.monthActive} active`;
   }
 
-  /** A shift's bar's tooltip: who, which days. */
-  barTip(b: ShiftBar): string {
-    return `${this.store.nameOf(b.shift.userId)} · ${this.store.shiftDays(b.shift)}`;
-  }
-
   /** The device an alarm is for: its label, else its name. */
   device(a: ScheduleAlarm): string {
     return a.originatorName || "Unknown device";
@@ -144,25 +139,6 @@ export class AlarmScheduleComponent implements AfterViewInit, OnDestroy {
   /** A phone's week heading ("Dec 7 – Dec 13"). */
   weekLabel(w: ScheduleWeek): string {
     return this.store.shiftDays({ id: "", userId: "", start: w.days[0].key, end: w.days[6].key });
-  }
-
-  /** An editor's click on a day (its cell, number or alarms' space — not a chip, a bar, "+N more"): the shift there, else a new one. */
-  @HostListener("click", ["$event"])
-  onDayClick(event: Event): void {
-    const target = event.target as Element | null;
-    if (!this.store.editor || this.phone || !target?.closest || target.closest("button, .sch-more-wrap, .sch-bar")) {
-      return;
-    }
-    const day = target.closest("[data-day]")?.getAttribute("data-day");
-    if (!day) {
-      return;
-    }
-    const shift = this.store.shifts.find((x) => x.start <= day && day <= x.end);
-    if (shift) {
-      this.store.editShift(shift);
-    } else {
-      this.store.addShift(day);
-    }
   }
 
   /** A day's "+N more": its list, floating on the window under the link (over it with no room below), within the window. */

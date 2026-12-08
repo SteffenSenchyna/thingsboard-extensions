@@ -70,7 +70,7 @@ export class DialogComponent implements AfterViewChecked, OnChanges {
   /** How many dialogs were open under this one when it opened: it stacks above them. */
   depth = 0;
 
-  @ViewChild("closeBtn") private closeBtn?: ElementRef<HTMLButtonElement>;
+  @ViewChild("card") private card?: ElementRef<HTMLElement>;
   private focused = false;
 
   constructor() {
@@ -106,11 +106,15 @@ export class DialogComponent implements AfterViewChecked, OnChanges {
     DialogComponent.stack = DialogComponent.stack.filter((d) => d !== this);
   }
 
-  /** Focus the close button once each time the dialog opens (the keyboard starts inside it). */
+  /**
+   * Focus the card once each time the dialog opens: the keyboard starts inside it (Tab reaches the close button first), with no
+   * focus ring. Focusing the close button itself drew the browser's ring around it whenever the opening click came after a key
+   * press or from a menu (QC Lab's device panel), so the same dialog looked different depending on where it was opened from.
+   */
   ngAfterViewChecked(): void {
-    if (this.open && !this.focused && this.closeBtn) {
+    if (this.open && !this.focused && this.card) {
       this.focused = true;
-      this.closeBtn.nativeElement.focus();
+      this.card.nativeElement.focus({ preventScroll: true });
     } else if (!this.open) {
       this.focused = false;
     }

@@ -23,12 +23,14 @@ import {
   HostBinding,
   Input,
   NgZone,
+  OnChanges,
   OnDestroy,
   Output,
   inject,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { DashboardRootDirective } from "../dashboard/dashboard-root.directive";
+import { inMobileShell } from "../dashboard/mobile-app";
 import { PHONE_TITLE_ACTIONS, PhoneTitleAction } from "../dashboard/phone-title-actions";
 import { SegmentedControlComponent, SegmentOption } from "../segmented-control/segmented-control.component";
 
@@ -81,12 +83,17 @@ export const TB_TIMEFRAME_OPTIONS: SegmentOption[] = [
   standalone: true,
   imports: [SegmentedControlComponent],
 })
-export class TimeframePickerComponent implements AfterViewInit, OnDestroy {
+export class TimeframePickerComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() options: SegmentOption[] = TB_TIMEFRAME_OPTIONS;
   @Input() selected = "1D";
   /** Add the calendar (custom range) segment. */
   @Input() customRange = false;
   @Input() @HostBinding("class.tbtf-full") fullWidth = false;
+  /**
+   * In the IoTA app, on a pushed page (a device's panel): not here, but a round clock button in the page's title bar, whose menu
+   * lists the windows by name ("1 day", "1 week", "1 month"), the one picked ticked ({@link PhoneTitleAction.menu}).
+   */
+  @Input() titleMenu = false;
   @Output() selectedChange = new EventEmitter<string>();
   /** The calendar segment was clicked — emits that button: open a date-range picker at it. */
   @Output() customClick = new EventEmitter<HTMLElement>();
@@ -102,7 +109,52 @@ export class TimeframePickerComponent implements AfterViewInit, OnDestroy {
   private readonly root = inject(DashboardRootDirective, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
+  private menuAction: PhoneTitleAction | null = null;
+  private removeMenuAction: (() => void) | null = null;
+
+  ngOnChanges(): void {
+    if (this.menuAction?.menu) {
+      this.menuAction.menu.selected = this.selected;
+      this.menuAction.menu.options = this.menuOptions;
+      PHONE_TITLE_ACTIONS.update();
+    }
+  }
+
+  /** The windows by name, for the title bar's menu: "1D" — "1 day", "2W" — "2 weeks". */
+  private get menuOptions(): { id: string; label: string }[] {
+    const units: Record<string, string> = { H: "hour", D: "day", W: "week", M: "month", Y: "year" };
+    return this.options.map((o) => {
+      const m = /^(\d+)([HDWMY])$/.exec(o.id);
+      const label = m ? `${m[1]} ${units[m[2]]}${m[1] === "1" ? "" : "s"}` : o.label ?? o.id;
+      return { id: o.id, label };
+    });
+  }
+
+  /** In the app, as {@link titleMenu}: out of the page, the title bar's menu. */
+  private syncTitleMenu(): void {
+    if (!this.titleMenu || !inMobileShell() || this.menuAction) {
+      return;
+    }
+    const el = this.host.nativeElement;
+    el.style.display = "none";
+    this.menuAction = {
+      id: "timeframe-menu",
+      icon: "schedule",
+      label: "Time range",
+      el,
+      // Its menu does the work: a tap only opens it.
+      run: () => undefined,
+      menu: {
+        options: this.menuOptions,
+        selected: this.selected,
+        pick: (id) => this.zone.run(() => this.onSelect(id)),
+      },
+    };
+    this.removeMenuAction = PHONE_TITLE_ACTIONS.add(this.menuAction);
+  }
+
   ngAfterViewInit(): void {
+    this.syncTitleMenu();
     // Projected into the filters page once laid out (and moved out of it, and back, as the dashboard goes wide and narrow).
     const sync = () => requestAnimationFrame(() => this.syncLifted());
     sync();
@@ -115,7 +167,7 @@ export class TimeframePickerComponent implements AfterViewInit, OnDestroy {
     const lift = this.customRange && !!el.closest(".sl-sheet");
     // Set on the element, inline: it lands at once (not with a change detection), over a layout's own `display` for it.
     el.classList.toggle("tbtf-lifted", lift);
-    el.style.display = lift ? "none" : "";
+    el.style.display = lift || this.menuAction ? "none" : "";
     if (lift && !this.titleAction) {
       this.titleAction = {
         id: "timeframe",
@@ -140,6 +192,7 @@ export class TimeframePickerComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.removeTitleAction?.();
+    this.removeMenuAction?.();
   }
 
   get segments(): SegmentOption[] {

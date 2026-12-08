@@ -1,0 +1,82 @@
+///
+/// Copyright © 2016-2025 The Thingsboard Authors
+///
+/// Licensed under the Apache License, Version 2.0 (the "License");
+/// you may not use this file except in compliance with the License.
+/// You may obtain a copy of the License at
+///
+///     http://www.apache.org/licenses/LICENSE-2.0
+///
+/// Unless required by applicable law or agreed to in writing, software
+/// distributed under the License is distributed on an "AS IS" BASIS,
+/// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+/// See the License for the specific language governing permissions and
+/// limitations under the License.
+///
+
+// A phone's iOS switch (UniFi's): its track and knob — a settings form's heading switches and checkboxes on a phone
+// (`tb-setting-stack`), the filters' "Group by Market" in their sheet.
+
+// A switch's track: grey off, the brand accent on (UniFi's / iOS's).
+$phone-switch-off: light-dark(#e3e5ea, #4a4b51);
+
+@mixin phone-switch-track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 51px;
+  height: 31px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 999px;
+  background: $phone-switch-off;
+  transition: background 0.25s ease;
+}
+
+@mixin phone-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+// A `tb-ext-switch` (labelFirst) as a phone's row: its label at the start, the iOS switch at the end.
+@mixin phone-switch-row($text-size: 15px) {
+  .sw {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .sw-label {
+    order: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: $text-size;
+    text-align: left;
+  }
+
+  .sw-track {
+    order: 1;
+    @include phone-switch-track;
+  }
+
+  .sw-thumb {
+    @include phone-switch-knob;
+    transform: none;
+  }
+
+  .sw.checked .sw-track {
+    background: var(--c-brand-accent);
+  }
+
+  .sw.checked .sw-thumb {
+    background: #fff;
+    transform: translateX(20px);
+  }
+}

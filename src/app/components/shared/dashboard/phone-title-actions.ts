@@ -47,6 +47,12 @@ export interface PhoneTitleAction {
   /** A tap opens a card up from the screen's foot (the calendar's Time Range card), not a page: the IoTA app doesn't start its
    *  tab bar under a page for it (as it does for the filters', whose page slides in over the bar). */
   card?: boolean;
+  /**
+   * A pick of one of a few (the Insights tab's window: 1 day, 1 week, 1 month): in the IoTA app a pushed page's title bar shows it as
+   * a round button whose menu lists `options`, the `selected` one ticked; a pick runs `pick` with its id. Not shown in the
+   * dashboard's own title bar.
+   */
+  menu?: { options: { id: string; label: string; icon?: string }[]; selected: string; pick: (id: string) => void };
 }
 
 const actions = new Set<PhoneTitleAction>();

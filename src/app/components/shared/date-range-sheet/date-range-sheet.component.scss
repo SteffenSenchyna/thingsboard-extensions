@@ -175,8 +175,10 @@ $control-height: 36px;
   margin-top: 4px;
   border: 0;
   border-radius: 25px;
-  background: var(--c-bg-brand-normal);
-  color: #fff;
+  // The brand accent: the brand blue in light mode, the light blue in dark (as the title bar's selected pill), its text the page's
+  // dark canvas there, as the pill's is.
+  background: var(--c-brand-accent);
+  color: light-dark(#fff, var(--c-bg-neutral-min));
   font: inherit;
   font-size: 17px;
   font-weight: 600;

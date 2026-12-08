@@ -164,7 +164,7 @@ export function paletteCharts(charts: MetricChartSection[]): MetricChartSection[
 }
 
 /**
- * Reusable "metric chart" card: a collapsible card with a 1H/1D/1W time picker
+ * Reusable "metric chart" card: a card with a 1H/1D/1W time picker
  * over one or more stacked line charts (separated by a divider). A single
  * native ThingsBoard timeseries subscription feeds every chart, so they all
  * share the selected window — it holds that window's keys alone (a month's stored
@@ -255,8 +255,8 @@ export class MetricChartCardComponent implements OnChanges, OnDestroy {
   @Input() range: { start: number; end: number } | null = null;
   /** Hide the 1D | 1W | 1M picker (the window is then fixed by `timeframe`). */
   @Input() showTimeframePicker = true;
-  /** `false` pins the card open with a plain caption (no chevron), e.g. on a full details page. */
-  @Input() collapsible = true;
+  /** `true` lets its title fold the card away (a chevron); by default it's pinned open with a plain caption. */
+  @Input() collapsible = false;
   /** Animate the lines as they draw (default); `false` paints them at once. */
   @Input() animated = true;
   private readonly windowByTf: Record<string, number> = Object.fromEntries(TB_WINDOW_TIMEFRAMES.map((t) => [t.id, t.ms]));

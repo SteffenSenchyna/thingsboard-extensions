@@ -4,8 +4,7 @@
 <tb-sidebar-layout [(open)]="sidebarOpen" [width]="300" [collapseToggle]="true">
   <div sidebar class="am-sidebar">
     <!-- The page's views: Alarms | Schedule (a phone: atop the page instead), as QC Lab's Temperature | Ambience. -->
-    <tb-segmented-control *ngIf="!phone" class="am-views" [options]="viewOptions" [selected]="view" [showActiveLabel]="true"
-                          [fullWidth]="true" tooltipPosition="below" (selectedChange)="pickView($event)"></tb-segmented-control>
+    <tb-page-views place="sidebar" [options]="viewOptions" [selected]="view" (selectedChange)="pickView($event)"></tb-page-views>
     <div *ngIf="view === 'alarms'" class="am-filters">
       <tb-search-box titleSearch="Search Alarms" [(terms)]="searchTerms" [(text)]="searchText" (searchChange)="setSearch($event)"></tb-search-box>
       <!-- When they started: All, the last day … month, or a range from the calendar (the dashboards' window picker). -->
@@ -67,8 +66,7 @@
   </div>
 
   <!-- A phone (the sidebar a sheet): Alarms | Schedule above the page. -->
-  <tb-segmented-control *ngIf="phone" class="am-phone-views" [pinned]="true" [options]="viewOptions" [selected]="view"
-                        [showActiveLabel]="true" [fullWidth]="true" tooltipPosition="below" (selectedChange)="pickView($event)"></tb-segmented-control>
+  <tb-page-views place="page" [options]="viewOptions" [selected]="view" (selectedChange)="pickView($event)"></tb-page-views>
 
   <div *ngIf="view === 'schedule' && schedule" class="am-view">
     <tb-ext-alarm-schedule [store]="schedule"></tb-ext-alarm-schedule>

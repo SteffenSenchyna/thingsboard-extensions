@@ -1,10 +1,8 @@
 <div class="lc-wrap">
   <div *ngIf="title" class="lc-title">
     <span class="lc-title-text">{{ title }}</span>
-    <span *ngIf="titleInfo" class="lc-info" tabindex="0" role="img" aria-label="Info">
-      <mat-icon>info</mat-icon>
-      <span class="lc-info-tip">{{ titleInfo }}</span>
-    </span>
+    <!-- The dashboards' info icon: its bubble on hover, on a phone the info sheet (as the settings' notes). -->
+    <tb-info-icon *ngIf="titleInfo" [text]="titleInfo"></tb-info-icon>
     <!-- A time picked elsewhere (pointerTime, a synced hover): its readings at the title row's end. -->
     <ng-container *ngIf="pointerReadings.length" [ngTemplateOutlet]="readout"></ng-container>
   </div>

@@ -63,15 +63,6 @@
   color: var(--c-text-neutral-light);
 }
 
-// The views' switch: atop the filters column (its own row, the filters' inset), a phone's atop the page.
-.am-views {
-  flex: 0 0 auto;
-}
-
-.am-phone-views {
-  flex: 0 0 auto;
-}
-
 // The Schedule's "Create new schedule", under the search and the severities.
 .am-create {
   @include button.tb-button-outline;

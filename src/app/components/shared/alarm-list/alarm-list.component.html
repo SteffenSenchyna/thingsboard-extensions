@@ -57,9 +57,10 @@
 
 <ng-template #alarmCell let-row>
   <!-- A click anywhere on a row with text cut opens it out (or closes it); keyboard users have its "More" / "Less" button. -->
-  <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
-  <div class="al-cell" [attr.data-alarm-id]="row.id" [class.al-expanded]="isExpanded(row)" [class.al-expandable]="isExpandable(row)"
-       (click)="toggleExpanded(row)">
+  <!-- In the app on a phone (`linkRows`) a row is a link: a chevron for its actions, a tap opens its details page. -->
+  <div class="al-cell" [attr.data-alarm-id]="row.id" [class.al-expanded]="isExpanded(row)" [class.al-expandable]="isExpandable(row) && !linkRows"
+       [class.al-link]="linkRows" [attr.role]="linkRows ? 'button' : null" [attr.tabindex]="linkRows ? 0 : null"
+       (keydown.enter)="linkRows && openDetails(row)" (click)="rowClick(row)">
     <div class="al-main">
       <div class="al-title al-clip">{{ row.type }}</div>
       <!-- Severity and how long it's been active on one line — and the device, a list of several devices' (a station's PLC and
@@ -81,7 +82,7 @@
         </ng-container>
       </div>
       <div *ngIf="row.detailsData && isMessage(row)" class="al-message al-clip">{{ row.detailsData }}</div>
-      <button *ngIf="isExpandable(row)" type="button" class="al-more" [attr.aria-expanded]="isExpanded(row)"
+      <button *ngIf="isExpandable(row) && !linkRows" type="button" class="al-more" [attr.aria-expanded]="isExpanded(row)"
               (click)="toggleExpanded(row); $event.stopPropagation()">
         {{ isExpanded(row) ? "Less" : "More" }}
         <mat-icon>{{ isExpanded(row) ? "expand_less" : "expand_more" }}</mat-icon>
@@ -89,7 +90,8 @@
     </div>
     <!-- The row's actions (ThingsBoard's alarm table's): the assignee, Acknowledge — marks for who may only look — and the "more"
          menu (Acknowledge, Assign to me, Open details, then Clear in red). -->
-    <div class="al-actions">
+    <mat-icon *ngIf="linkRows" class="al-chevron">chevron_right</mat-icon>
+    <div *ngIf="!linkRows" class="al-actions">
       <ng-container *ngIf="shownRow(row) as v">
         <ng-container *ngIf="canWrite; else marks">
           <button type="button" class="al-action al-assign" [class.al-assigned]="!!v.assigneeId" [disabled]="row.cleared"

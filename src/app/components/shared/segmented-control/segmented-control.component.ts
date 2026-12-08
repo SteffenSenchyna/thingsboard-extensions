@@ -18,6 +18,7 @@ import { AfterViewInit, Component, ElementRef, EventEmitter, HostBinding, Input,
 import { CommonModule } from "@angular/common";
 import { SharedModule } from "@shared/public-api";
 import { TipDirective } from "../tip/tip.directive";
+import { MOBILE_VIEWS, inMobileShell } from "../dashboard/mobile-app";
 
 /** An option in the {@link SegmentedControlComponent}. */
 export interface SegmentOption {
@@ -47,6 +48,14 @@ export class SegmentedControlComponent implements OnChanges, AfterViewInit, OnDe
   @ViewChild("group", { static: true }) private groupRef!: ElementRef<HTMLElement>;
   @ViewChild("thumb", { static: true }) private thumbRef!: ElementRef<HTMLElement>;
   private readonly zone = inject(NgZone);
+  private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+  /** Takes it out of the app's pills again ({@link MOBILE_VIEWS}). */
+  private leaveApp?: () => void;
+
+  /** A phone's page tabs ({@link pinned}) in the IoTA app: the app shows them as pills beside the page's, and this one hides. */
+  @HostBinding("class.seg-in-app") get inApp(): boolean {
+    return !!this.leaveApp;
+  }
   private resize?: ResizeObserver;
   private frame = 0;
 
@@ -70,6 +79,8 @@ export class SegmentedControlComponent implements OnChanges, AfterViewInit, OnDe
    * phone only.
    */
   @Input() @HostBinding("class.seg-pinned") pinned = false;
+  /** Handed to the IoTA app's pills as a pinned one is, with none of its band (a phone's detail page's tabs). */
+  @Input() appPills = false;
   @Output() selectedChange = new EventEmitter<string>();
   /** Every option click, including on the already-selected one (e.g. to reopen something). */
   @Output() optionClick = new EventEmitter<string>();
@@ -77,6 +88,27 @@ export class SegmentedControlComponent implements OnChanges, AfterViewInit, OnDe
   ngOnChanges(changes: SimpleChanges): void {
     if (changes["selected"] || changes["options"]) {
       this.placeThumb();
+      MOBILE_VIEWS.changed();
+    }
+    if (changes["pinned"] || changes["appPills"]) {
+      this.followApp();
+    }
+  }
+
+  /** Pinned on a phone in the app: handed to the app's pills (once); else its own again. */
+  private followApp(): void {
+    const inApp = (this.pinned || this.appPills) && inMobileShell();
+    if (inApp && !this.leaveApp) {
+      this.leaveApp = MOBILE_VIEWS.push({
+        el: this.host,
+        options: () =>
+          this.options.map(({ id, label, icon, badge }) => ({ id, label, ...(icon ? { icon } : {}), ...(badge ? { badge } : {}) })),
+        selected: () => this.selected,
+        select: (id) => this.select(id),
+      });
+    } else if (!inApp && this.leaveApp) {
+      this.leaveApp();
+      this.leaveApp = undefined;
     }
   }
 
@@ -90,6 +122,7 @@ export class SegmentedControlComponent implements OnChanges, AfterViewInit, OnDe
   }
 
   ngOnDestroy(): void {
+    this.leaveApp?.();
     this.resize?.disconnect();
     cancelAnimationFrame(this.frame);
   }

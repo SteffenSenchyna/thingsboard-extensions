@@ -79,10 +79,30 @@
   }
 }
 
+// The severities' pills across the list's whole width, each a quarter (the user's pick, 8 December 2026).
+tb-severity-boxes {
+  --svb-pill-flex: 1 1 0;
+}
+
 /* ---- Alarm row ----------------------------------------------------------- */
 
 // The event lists' row (styles/_event-row.scss): the type over its severity bar, time and reading; a long message under it.
 @include event-row.tb-event-row-classes("al");
+
+// A link row (the app on a phone): the whole row takes the tap, a chevron at its end.
+.al-link {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.al-cell .al-chevron {
+  flex: 0 0 auto;
+  align-self: center;
+  font-size: 22px;
+  width: 22px;
+  height: 22px;
+  color: var(--c-text-neutral-light);
+}
 
 // The row's actions at its end: the assignee, Acknowledge, then the "more" menu.
 .al-actions {

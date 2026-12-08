@@ -11,8 +11,7 @@
       <!-- Sidebar: the Tanks page's search and filters; the Reports page's window and filters; the Settings page's sections. -->
       <div sidebar class="asph-sidebar">
         <!-- The Devices page's lists: Tanks | Burners (a phone: atop the page instead, below), as the Fuel Activity page's. -->
-        <tb-segmented-control *ngIf="page === 'devices' && !phone" [options]="viewOptions" [selected]="view" [showActiveLabel]="true"
-                              [fullWidth]="true" tooltipPosition="below" (selectedChange)="selectView($event)"></tb-segmented-control>
+        <tb-page-views place="sidebar" [options]="page === 'devices' ? viewOptions : null" [selected]="view" (selectedChange)="selectView($event)"></tb-page-views>
         <!-- The filters (or the Settings sections), scrolling under the tab group (outside their scroll). -->
         <div class="asph-filters">
         <!-- Tanks page: the table's search lives here (the table has no header of its own). -->
@@ -75,8 +74,7 @@
       </div>
 
       <!-- A phone: Tanks | Burners atop the page, over its list. -->
-      <tb-segmented-control *ngIf="page === 'devices' && phone" class="asph-phone-views" [pinned]="true" [options]="viewOptions" [selected]="view"
-                            [showActiveLabel]="true" [fullWidth]="true" tooltipPosition="below" (selectedChange)="selectView($event)"></tb-segmented-control>
+      <tb-page-views place="page" [options]="page === 'devices' ? viewOptions : null" [selected]="view" (selectedChange)="selectView($event)"></tb-page-views>
 
       <!-- Burners: beside the sidebar (its group atop it). -->
       <ng-container *ngIf="view === 'burners'" [ngTemplateOutlet]="burnersView"></ng-container>
