@@ -73,7 +73,7 @@
   </div>
 
   <div *ngIf="view === 'alarms'" class="am-view">
-    <tb-data-table [showHeader]="false" [columns]="columns" [rows]="rows" [loading]="loading" [wireframe]="loading && !rows.length" [fillPage]="true"
+    <tb-data-table [showHeader]="false" [columns]="columns" [rows]="rows" [loading]="loading || clearedLoading" [wireframe]="(loading || clearedLoading) && !rows.length" [fillPage]="true"
                    [search]="searchTerms" [searchKeys]="searchKeys" [sortable]="true" [sort]="sort" (sortChange)="sort = $event" saveSortAs="homeAlarms"
                    trackByKey="id" [selectable]="true" [selectedKey]="detailsId" (rowClick)="openRow($event)"
                    [emptyText]="emptyText" emptyIcon="notifications_off" loadingText="Loading alarms…">
@@ -81,7 +81,7 @@
         <tb-severity-bar [severity]="row.severity" [tbTip]="row.severityLabel"></tb-severity-bar>
       </ng-template>
       <ng-template tbDataTableCell="status" let-row>
-        <tb-status-pill [tone]="row.acknowledged ? 'success' : 'neutral'">{{ row.status }}</tb-status-pill>
+        <tb-status-pill [tone]="row.cleared ? 'sky' : row.acknowledged ? 'success' : 'neutral'">{{ row.status }}</tb-status-pill>
       </ng-template>
       <ng-template tbDataTableCell="assignee" let-row>
         <span *ngIf="row.assignee; else nobody">{{ row.assignee }}</span>

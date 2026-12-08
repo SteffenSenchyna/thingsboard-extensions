@@ -395,9 +395,8 @@ export class AlarmDetailsDialogComponent {
   }
 
   /**
-   * The timeline, newest first (a comment posted lands at the top, under the box it was typed in): still active, a pending step —
-   * how long it's been active —, each note and comment, then "Raised as <severity>" at its start (in that severity's colour —
-   * ThingsBoard notes no creation).
+   * The timeline, newest first (a comment posted lands at the top, under the box it was typed in): each note and comment, then
+   * "Raised as <severity>" at its start (in that severity's colour — ThingsBoard notes no creation).
    */
   private buildActivity(): void {
     const alarm = this.alarm;
@@ -405,9 +404,6 @@ export class AlarmDetailsDialogComponent {
       return;
     }
     const steps: TimelineItem[] = [];
-    if (!alarm.cleared) {
-      steps.push({ id: "now", icon: "schedule", tone: "neutral", time: "Now", title: `Active for ${this.duration}`, pending: true });
-    }
     for (const c of this.comments) {
       steps.push({ id: c.id, ...alarmActivityMark(c), time: formatWhen(c.createdTime), title: c.text, sub: c.author });
     }

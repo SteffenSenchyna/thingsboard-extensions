@@ -1631,7 +1631,12 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
    * {@link ALARM_SLICES} slices read side by side, each a page at a time; each alarm once (a page shifted by an alarm raised
    * meanwhile lists one twice).
    */
-  private tenantAlarmsIn(window: { startTime: string; endTime: string }): Observable<number[]> {
+  private tenantAlarmsIn(window: AlarmWindow): Observable<number[]> {
+    return this.tenantAlarmsRaw(window).pipe(map((all) => uniqueAlarms(all.map(alarmStart)).map((a) => a.ts)));
+  }
+
+  /** The tenant's device alarms (ThingsBoard's) created in the window, of the statuses given (none: every one) — see {@link tenantAlarmsIn}. */
+  private tenantAlarmsRaw(window: AlarmWindow, statusList?: string): Observable<any[]> {
     const from = Number(window.startTime);
     const to = Number(window.endTime);
     const step = Math.ceil((to - from) / ALARM_SLICES);
@@ -1640,7 +1645,15 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
         this.ctx.http
           .get<{ data: any[]; hasNext: boolean }>(
             "/api/v2/alarms",
-            this.silent({ startTime: String(start), endTime: String(end), pageSize: String(ALARM_PAGE), page: String(n), sortProperty: "createdTime", sortOrder: "DESC" })
+            this.silent({
+              startTime: String(start),
+              endTime: String(end),
+              pageSize: String(ALARM_PAGE),
+              page: String(n),
+              sortProperty: "createdTime",
+              sortOrder: "DESC",
+              ...(statusList ? { statusList } : {}),
+            })
           )
           .pipe(catchError(() => of({ data: [] as any[], hasNext: false })));
       return page(0).pipe(expand((res, i) => (res.hasNext && i + 1 < ALARM_PAGES ? page(i + 1) : EMPTY)));
@@ -1648,19 +1661,18 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
     // Slices end a millisecond before the next starts: the bounds are inclusive.
     const slices = Array.from({ length: ALARM_SLICES }, (_, i) => slice(from + i * step, i === ALARM_SLICES - 1 ? to : from + (i + 1) * step - 1));
     return merge(...slices).pipe(
-      reduce(
-        (all, res) => [
-          ...all,
-          ...(res.data ?? []).filter((a) => a?.originator?.entityType === EntityType.DEVICE).map((a) => ({ id: String(a.id?.id ?? a.id), ts: Number(a.createdTime) })),
-        ],
-        [] as { id: string; ts: number }[]
-      ),
-      map((all) => uniqueAlarms(all).map((a) => a.ts))
+      reduce((all, res) => [...all, ...(res.data ?? []).filter((a) => a?.originator?.entityType === EntityType.DEVICE)], [] as any[])
     );
   }
 
   /** Each of the user's devices' alarms created in the window: their start times (a few devices at a time). */
-  private deviceAlarmsIn(window: { startTime: string; endTime: string }): Observable<number[]> {
+  private deviceAlarmsIn(window: AlarmWindow): Observable<number[]> {
+    // Each alarm once: a pump's (propagated to its station's PLC) is listed under both devices.
+    return this.deviceAlarmsRaw(window).pipe(map((all) => uniqueAlarms(all.map(alarmStart)).map((a) => a.ts)));
+  }
+
+  /** Each of the user's devices' alarms (ThingsBoard's) created in the window, of the statuses given (none: every one), a few devices at a time. */
+  private deviceAlarmsRaw(window: AlarmWindow, statusList?: string): Observable<any[]> {
     const devices = [...this.devices.values()];
     if (!devices.length) {
       return of([]);
@@ -1669,18 +1681,31 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
       mergeMap(
         (d) =>
           this.ctx.http
-            .get<{ data: any[] }>(`/api/v2/alarm/DEVICE/${d.id}`, this.silent({ ...window, pageSize: String(ALARM_PAGE), page: "0" }))
+            .get<{ data: any[] }>(
+              `/api/v2/alarm/DEVICE/${d.id}`,
+              this.silent({ ...window, pageSize: String(ALARM_PAGE), page: "0", ...(statusList ? { statusList } : {}) })
+            )
             .pipe(
-              map((res) => (res?.data ?? []).map((a) => ({ id: String(a.id?.id ?? a.id), ts: Number(a.createdTime) }))),
-              catchError(() => of([] as { id: string; ts: number }[]))
+              map((res) => (res?.data ?? []).map((a) => ({ ...a, originatorName: a.originatorName || d.name }))),
+              catchError(() => of([] as any[]))
             ),
         DEVICE_READS_AT_ONCE
       ),
-      reduce((all, list) => [...all, ...list], [] as { id: string; ts: number }[]),
-      // Each alarm once: a pump's (propagated to its station's PLC) is listed under both devices.
-      map((all) => uniqueAlarms(all).map((a) => a.ts))
+      reduce((all, list) => [...all, ...list], [] as any[])
     );
   }
+
+  /**
+   * The Alarms page's cleared alarms: those created from `from` to `to` that were cleared since — the tenant's (a tenant
+   * administrator's), else the user's devices' one by one (as the active alarms' fallback) — newest first, each once.
+   */
+  readonly loadClearedAlarms = (from: number, to: number): Observable<DashboardAlarm[]> => {
+    const window = { startTime: String(Math.floor(from)), endTime: String(Math.ceil(to)) };
+    const read = this.isTenantAdmin ? this.tenantAlarmsRaw(window, "CLEARED") : this.deviceAlarmsRaw(window, "CLEARED");
+    return read.pipe(
+      map((all) => uniqueAlarms(all.sort((a, b) => (b.createdTime ?? 0) - (a.createdTime ?? 0)).map(toDashboardAlarm)).filter((a) => a.cleared))
+    );
+  };
 
   /**
    * The heatmap's counts: the days the backend keeps — a tenant
@@ -1863,6 +1888,17 @@ export class HomeDashboardComponent implements OnInit, OnDestroy {
     this.cd.detectChanges();
   }
 
+}
+
+/** A window of creation times, as the alarm queries take it (epoch ms). */
+interface AlarmWindow {
+  startTime: string;
+  endTime: string;
+}
+
+/** An alarm (ThingsBoard's) by its id and its start. */
+function alarmStart(a: any): { id: string; ts: number } {
+  return { id: String(a.id?.id ?? a.id), ts: Number(a.createdTime) };
 }
 
 /** A count's name in the charts: its label, else its code. */

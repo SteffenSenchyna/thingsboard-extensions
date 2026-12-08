@@ -14,8 +14,11 @@
 /// limitations under the License.
 ///
 
-import { ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Input, NgZone, OnChanges, OnDestroy, OnInit, Output, inject } from "@angular/core";
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Input, NgZone, OnChanges, OnDestroy, OnInit, Output, SimpleChanges, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { Observable, Subject, of } from "rxjs";
+import { catchError, switchMap } from "rxjs/operators";
 import { FormsModule } from "@angular/forms";
 import { WidgetContext } from "@home/models/widget-component.models";
 import { DataTableCellDirective, DataTableColumn, DataTableComponent, DataTableSort } from "../../../components/shared/data-table/data-table.component";
@@ -42,7 +45,7 @@ import { AlarmListItem, AlarmNotices } from "../../../components/shared/alarm-li
 import { AlarmSites } from "../../../components/shared/alarm-panel/alarm-sites";
 import { findAlarmDetails } from "../../../components/shared/alarm-details/alarm-details-dialog.component";
 import { currentAssignee } from "../../../components/shared/alarm-details/alarm-actions";
-import { alarmSeverityRank } from "../../../components/shared/dashboard/dashboard-alarms";
+import { DashboardAlarm, alarmSeverityRank, uniqueAlarms } from "../../../components/shared/dashboard/dashboard-alarms";
 import { formatDateTime, formatDuration } from "../../../components/shared/time-format";
 
 /** The window picker's first option: every active alarm, whenever it started (the page's default). */
@@ -54,6 +57,13 @@ export type AlarmsView = "alarms" | "schedule";
 /** The status filter's values. */
 const UNACKED = "unacknowledged";
 const ACKED = "acknowledged";
+const CLEARED = "cleared";
+
+/** How far back "All" reads the cleared alarms (the active ones: whenever they started). */
+const CLEARED_ALL_TIME_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Reads the alarms created in a window that were cleared since (the dashboard's). */
+export type ClearedAlarmsLoader = (from: number, to: number) => Observable<DashboardAlarm[]>;
 
 /** The assignee filter's value for nobody, and for the viewer. */
 const NOBODY = "__nobody";
@@ -79,8 +89,14 @@ interface AlarmRow extends AlarmListItem {
   activeFor: string;
   activeMs: number;
   started: string;
+  clearTs?: number | null;
   status: string;
   assignee: string;
+}
+
+/** A row's value in the status filter. */
+function statusOf(r: AlarmListItem): string {
+  return r.cleared ? CLEARED : r.acknowledged ? ACKED : UNACKED;
 }
 
 /** "CRITICAL" → "Critical". */
@@ -93,7 +109,9 @@ function titleCase(s: string): string {
  * table, the filters beside it as every dashboard page's (the search; when they started — All, 1D … 1M or a range from the
  * calendar, `tb-timeframe-picker`; the severities' dotted boxes, `tb-severity-boxes`; then Statuses, Assignees, Types and Sites,
  * each counted; "Clear filters"). The Severity column is the same dotted bar (`tb-severity-bar`). The worst first, then the longest active; every column sorts. A row opens the alarm's details
- * (the dashboard root's `tb-alarm-details-dialog`: acknowledge, assign, comment, clear there). A cleared alarm leaves the table.
+ * (the dashboard root's `tb-alarm-details-dialog`: acknowledge, assign, comment, clear there). A cleared alarm leaves the table —
+ * unless Statuses' Cleared is picked: then the alarms created in the window that were cleared since are read ({@link loadCleared};
+ * "All": the last 30 days) and listed, their "Active for" how long they were.
  */
 @Component({
   selector: "tb-alarm-manager",
@@ -128,6 +146,8 @@ export class AlarmManagerComponent implements OnInit, OnChanges, OnDestroy {
   /** Every active alarm the user can see (Home's). */
   @Input() alarms: AlarmListItem[] = [];
   @Input() loading = false;
+  /** Reads the cleared alarms in a window (the dashboard's) — none: no Cleared status to pick. */
+  @Input() loadCleared: ClearedAlarmsLoader | null = null;
   /** The dashboard's toasts (the details dialog's). */
   @Input() notices: AlarmNotices | null = null;
   /** Clear was pressed (the details dialog's): the dashboard clears it, as from its panel (greyed out at once, then gone). */
@@ -177,6 +197,12 @@ export class AlarmManagerComponent implements OnInit, OnChanges, OnDestroy {
   typeOptions: FilterListOption[] = [];
   siteOptions: FilterListOption[] = [];
 
+  /** The cleared alarms in the window (read while Statuses' Cleared is picked), and whether they're being read. */
+  cleared: DashboardAlarm[] = [];
+  clearedLoading = false;
+  private clearedRead = false;
+  private readonly clearedReads = new Subject<{ from: number; to: number }>();
+
   /** The alarm whose details are open (its row lit). */
   detailsId: string | null = null;
 
@@ -206,6 +232,18 @@ export class AlarmManagerComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.clearedReads
+      .pipe(
+        switchMap(({ from, to }) => (this.loadCleared ? this.loadCleared(from, to) : of([])).pipe(catchError(() => of([] as DashboardAlarm[])))),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((alarms) => {
+        this.cleared = alarms;
+        this.clearedLoading = false;
+        this.clearedRead = true;
+        this.build();
+        this.cd.markForCheck();
+      });
     // "Active for" moves on: every minute, outside Angular's zone (nothing else to check).
     this.zone.runOutsideAngular(() => {
       this.ticker = setInterval(() => {
@@ -215,7 +253,7 @@ export class AlarmManagerComponent implements OnInit, OnChanges, OnDestroy {
     });
   }
 
-  ngOnChanges(): void {
+  ngOnChanges(changes: SimpleChanges): void {
     if (this.ctx) {
       this.sites ??= new AlarmSites(this.ctx, this.destroyRef, () => {
         this.build();
@@ -229,6 +267,10 @@ export class AlarmManagerComponent implements OnInit, OnChanges, OnDestroy {
       if (change && Object.entries(change).every(([k, v]) => (a as any)[k] === v)) {
         this.changes.delete(a.id);
       }
+    }
+    // An alarm cleared meanwhile (here, from its details): among the cleared ones.
+    if (changes["alarms"] && !changes["alarms"].firstChange && this.wantsCleared) {
+      this.readCleared();
     }
     this.build();
   }
@@ -251,6 +293,7 @@ export class AlarmManagerComponent implements OnInit, OnChanges, OnDestroy {
   setTimeframe(id: string): void {
     this.timeframe = id;
     this.range = null;
+    this.readCleared();
     this.applyFilters();
   }
 
@@ -264,6 +307,7 @@ export class AlarmManagerComponent implements OnInit, OnChanges, OnDestroy {
     this.rangePickerOpen = false;
     this.timeframe = TB_CUSTOM_TIMEFRAME;
     this.range = range;
+    this.readCleared();
     this.applyFilters();
   }
 
@@ -272,7 +316,11 @@ export class AlarmManagerComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   setFilter(key: keyof AlarmFilters, selected: string[]): void {
+    const hadCleared = this.wantsCleared;
     this.filters = { ...this.filters, [key]: selected };
+    if (this.wantsCleared !== hadCleared) {
+      this.readCleared();
+    }
     this.applyFilters();
   }
 
@@ -282,13 +330,43 @@ export class AlarmManagerComponent implements OnInit, OnChanges, OnDestroy {
     this.filters = NO_FILTERS;
     this.timeframe = ALL_TIME;
     this.range = null;
+    this.readCleared();
     this.applyFilters();
+  }
+
+  /** Statuses' Cleared is picked: the cleared alarms are read and listed. */
+  private get wantsCleared(): boolean {
+    return this.filters.statuses.includes(CLEARED);
+  }
+
+  /** The window the alarms started in: the calendar's range, the last day … month, or (All) every time — the cleared, the last 30 days. */
+  private window(forCleared = false): { from: number; to: number } {
+    const custom = this.timeframe === TB_CUSTOM_TIMEFRAME ? this.range : null;
+    const windowMs = TB_WINDOW_TIMEFRAMES.find((t) => t.id === this.timeframe)?.ms ?? (forCleared ? CLEARED_ALL_TIME_MS : 0);
+    const now = Date.now();
+    return {
+      from: custom ? custom.start : windowMs ? now - windowMs : -Infinity,
+      to: custom ? custom.end : forCleared ? now : Infinity,
+    };
+  }
+
+  /** The cleared alarms in the window, read again — or, Cleared not picked, none. */
+  private readCleared(): void {
+    if (this.wantsCleared && this.loadCleared) {
+      this.clearedLoading = true;
+      this.clearedReads.next(this.window(true));
+    } else if (this.cleared.length || this.clearedLoading || this.clearedRead) {
+      this.cleared = [];
+      this.clearedLoading = false;
+      this.clearedRead = false;
+      this.build();
+    }
   }
 
   /** A row: its alarm's details, in the dashboard root's dialog. */
   openRow(row: Record<string, any>): void {
     const dialog = this.ctx ? findAlarmDetails(this.host) : null;
-    const alarm = this.alarms.find((a) => a.id === row["id"]);
+    const alarm = this.alarms.find((a) => a.id === row["id"]) ?? this.cleared.find((a) => a.id === row["id"]);
     if (!dialog || !alarm) {
       return;
     }
@@ -309,7 +387,7 @@ export class AlarmManagerComponent implements OnInit, OnChanges, OnDestroy {
     });
   }
 
-  private withChanges(a: AlarmListItem): AlarmListItem {
+  private withChanges<T extends AlarmListItem>(a: T): T {
     const change = this.changes.get(a.id);
     return change ? { ...a, ...change } : a;
   }
@@ -317,11 +395,12 @@ export class AlarmManagerComponent implements OnInit, OnChanges, OnDestroy {
   /** The rows from the alarms (with what was done here, and their sites), then the filters' options and the rows shown. */
   private build(): void {
     const now = Date.now();
-    this.all = this.alarms
-      .filter((a) => !a.cleared)
+    // The cleared ones first: an alarm cleared that the live list still holds shows as cleared.
+    this.all = uniqueAlarms<AlarmListItem & { clearTs?: number | null }>([...this.cleared, ...this.alarms.filter((a) => !a.cleared)])
       .map((source) => {
         const a = this.withChanges(source);
-        const activeMs = a.createdTime ? Math.max(0, now - a.createdTime) : 0;
+        const end = a.cleared && a.clearTs ? a.clearTs : now;
+        const activeMs = a.createdTime ? Math.max(0, end - a.createdTime) : 0;
         return {
           ...a,
           site: this.sites?.codeOf(a.originatorId) ?? "",
@@ -330,8 +409,10 @@ export class AlarmManagerComponent implements OnInit, OnChanges, OnDestroy {
           severityLabel: titleCase(a.severity),
           activeFor: a.createdTime ? formatDuration(activeMs) : "—",
           activeMs,
-          started: a.createdTime ? `Started ${formatDateTime(a.createdTime)}` : "",
-          status: a.acknowledged ? "Acknowledged" : "Unacknowledged",
+          started: [a.createdTime ? `Started ${formatDateTime(a.createdTime)}` : "", a.cleared && a.clearTs ? `Cleared ${formatDateTime(a.clearTs)}` : ""]
+            .filter((s) => !!s)
+            .join(" · "),
+          status: a.cleared ? "Cleared" : a.acknowledged ? "Acknowledged" : "Unacknowledged",
           assignee: a.assigneeName || "",
         };
       });
@@ -345,10 +426,12 @@ export class AlarmManagerComponent implements OnInit, OnChanges, OnDestroy {
       this.all.forEach((r) => n.set(pick(r), (n.get(pick(r)) ?? 0) + 1));
       return n;
     };
-    const byStatus = count((r) => (r.acknowledged ? ACKED : UNACKED));
+    const byStatus = count(statusOf);
     this.statusOptions = [
       { id: UNACKED, label: "Unacknowledged", count: byStatus.get(UNACKED) ?? 0 },
       { id: ACKED, label: "Acknowledged", count: byStatus.get(ACKED) ?? 0 },
+      // Counted once read (they're read only while it's picked).
+      ...(this.loadCleared ? [{ id: CLEARED, label: "Cleared", count: this.clearedRead ? byStatus.get(CLEARED) ?? 0 : undefined }] : []),
     ];
     const me = this.ctx ? currentAssignee(this.ctx) : null;
     const byAssignee = count((r) => r.assigneeId || NOBODY);
@@ -372,16 +455,15 @@ export class AlarmManagerComponent implements OnInit, OnChanges, OnDestroy {
   private applyFilters(): void {
     const f = this.filters;
     const has = (picked: string[], value: string) => !picked.length || picked.includes(value);
-    const custom = this.timeframe === TB_CUSTOM_TIMEFRAME ? this.range : null;
-    const windowMs = TB_WINDOW_TIMEFRAMES.find((t) => t.id === this.timeframe)?.ms;
-    const from = custom ? custom.start : windowMs ? Date.now() - windowMs : -Infinity;
-    const to = custom ? custom.end : Infinity;
+    const { from, to } = this.window();
+    // No status picked: the active ones (as before Cleared); else those of the statuses picked.
+    const statusOk = (r: AlarmRow) => (f.statuses.length ? f.statuses.includes(statusOf(r)) : !r.cleared);
     this.rows = this.all.filter(
       (r) =>
         r.createdTime >= from &&
         r.createdTime <= to &&
         has(f.severities, r.severity.toUpperCase()) &&
-        has(f.statuses, r.acknowledged ? ACKED : UNACKED) &&
+        statusOk(r) &&
         has(f.assignees, r.assigneeId || NOBODY) &&
         has(f.types, r.type) &&
         has(f.sites, r.site)
